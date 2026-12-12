@@ -1,6 +1,6 @@
 # Steam, from a mine pump to a turbine
 
-Run `npm run dev` and open one of the local links below. Choose **Physics → Explore steam** to inspect the cycle. The **Steam flow** overlay marks supply in orange, receiver flow in amber, spent steam in pale blue and cold water in cyan. **Thermal** distinguishes the slowly warming metal from the working fluid.
+Run `npm run dev` and open one of the local links below. Choose **Physics → Explore steam** to inspect the cycle. The pressure, cut-off and supply controls directly above each plot update the live settings. Only the trial wheel is a temporary comparison. The **Steam flow** overlay marks supply in orange, receiver flow in amber, spent steam in pale blue and cold water in cyan. **Thermal** distinguishes the slowly warming metal from the working fluid.
 
 | Machine | What to watch | Try this |
 | --- | --- | --- |
@@ -124,7 +124,7 @@ The limiting torque at zero speed is finite even though delivered power vanishes
 
 ![Marine working states and partial saturation curves on a temperature–entropy diagram](water.jpg)
 
-The **Water path** plot connects calculated stations for orientation. The dashed saturation guides stop at 16 MPa. For the rotating engines, the [Rankine cycle](https://ocw.mit.edu/courses/res-2-008-thermodynamics-and-climate-change-summer-2020/mitres-2-008su22_book_new.pdf#page=162) bookkeeping is
+The **Water path** plot samples constant-pressure heating and connects the other calculated stations for orientation. The dashed saturation guides stop at 16 MPa. For the rotating engines, the [Rankine cycle](https://ocw.mit.edu/courses/res-2-008-thermodynamics-and-climate-change-summer-2020/mitres-2-008su22_book_new.pdf#page=162) bookkeeping is
 
     w_pump = v_feed (p_boiler − p_return) / 0.78
     h_pump = h_feed + w_pump

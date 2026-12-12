@@ -1,6 +1,6 @@
 import { Range } from "./range";
 import { createRoot } from "react-dom/client";
-import { useEffect, useState, useRef, useMemo } from "react";
+import { useEffect, useLayoutEffect, useState, useRef, useMemo } from "react";
 import {
   BookOpen,
   Box,
@@ -101,6 +101,13 @@ function App() {
     [renderError, fail] = useState(false);
   const [f, update] = useState(() => initial(m, p)),
     frame = useRef(f);
+  const work = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    // On small screens the controls sit below the model. Starting a
+    // lesson from there must reveal its heading, not the old scroll offset.
+    window.scrollTo(0, 0);
+    work.current?.querySelector(".page")?.scrollTo(0, 0);
+  }, [page, m.id]);
   const canvas = useRef<HTMLCanvasElement>(null),
     layer = useRef<HTMLDivElement>(null),
     stage = useRef<Stage | null>(null),
@@ -428,7 +435,7 @@ function App() {
         </div>
       </header>
       <main>
-        <div className="work">
+        <div className="work" ref={work}>
           <div className={"stageArea " + (page ? "hidden" : "")}>
             <div
               className={
@@ -843,6 +850,7 @@ function App() {
           {modal === "Steam cycle" && (
             <SteamLab
               {...shared}
+              tune={setParams}
               start={stageForPart(part)}
               inspect={(angle) => {
                 setPage(0);

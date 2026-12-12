@@ -8,7 +8,7 @@ import {
   Waves,
   ScanLine,
 } from "lucide-react";
-import type { Machine, Params } from "./sim/catalog";
+import { controls, type Machine, type Params } from "./sim/catalog";
 import type { Frame } from "./sim/bench";
 import { mod } from "./sim/common";
 import {
@@ -20,7 +20,7 @@ import {
 import { flywheel } from "./sim/flywheel";
 import { saturation } from "./sim/water";
 import { steamStory, steamPhase } from "./steamData";
-import { fmt, csv, colors } from "./widgets";
+import { fmt, csv, colors, precision } from "./widgets";
 import { Plot } from "./pages";
 import { Instrument } from "./instruments";
 import "./steam.css";
@@ -149,18 +149,26 @@ function WaterPath({ s }: { s: SteamState }) {
     );
     return [sat.map((a) => a.liquid), sat.map((a) => a.vapor)];
   }, []);
-  const high = saturation(s.inlet.P);
+  const heating = useMemo(
+    () => heatingTable(s).rows,
+    [s.inlet.P, s.inlet.h, s.pump.h],
+  );
   const x = (v: number) => 54 + 56 * v;
   const y = (v: number) =>
     245 - (205 * v) / Math.max(s.inlet.T - 273.15 + 25, 377);
   const pairs = states.map((a) => [a.entropy_kJ_kgK, a.temperature_C]);
   const knots = [
-    ...pairs.slice(0, 2),
-    [high.liquid.s / 1000, high.T - 273.15],
-    [high.vapor.s / 1000, high.T - 273.15],
-    ...pairs.slice(2),
+    pairs[0],
+    ...heating.map((row) => [row.entropy_kJ_kgK, row.temperature_C]),
+    ...pairs.slice(3),
   ];
-  if (s.closed) knots.push(pairs[0]);
+  if (s.closed) {
+    if (s.outlet.quality === undefined) {
+      const low = saturation(s.outlet.P);
+      knots.push([low.vapor.s / 1000, low.T - 273.15]);
+    }
+    knots.push(pairs[0]);
+  }
   return (
     <>
       <div className="waterPlot">
@@ -272,9 +280,10 @@ function WaterPath({ s }: { s: SteamState }) {
         </div>
       </div>
       <p>
-        Dashed curves mark saturated liquid and vapor up to 16 MPa. Orange
-        segments connect calculated states. Liquid and pump outlet points can
-        nearly coincide.{" "}
+        Dashed curves mark saturated liquid and vapor up to 16 MPa. The orange
+        line follows heating at constant pressure. Straight segments join the
+        other calculated stations. Liquid and pump outlet points can nearly
+        coincide.{" "}
         {s.closed
           ? "The condenser returns exhaust to saturated liquid."
           : "This locomotive vents to the atmosphere and draws fresh water."}
@@ -310,6 +319,7 @@ function Indicator({
             : d.rear_bar,
     })),
   );
+  if (pv) for (const line of series) line.push(line[0]);
   return (
     <>
       <div className="chartControls">
@@ -410,7 +420,7 @@ function Indicator({
 function Boiling({ s, m }: { s: SteamState; m: Machine }) {
   const { rows, sensible, latent, superheat, total } = useMemo(
     () => heatingTable(s),
-    [s.inlet, s.pump],
+    [s.inlet.P, s.inlet.h, s.pump.h],
   );
   const [index, seek] = useState(88);
   const row = rows[index];
@@ -474,8 +484,11 @@ function Boiling({ s, m }: { s: SteamState; m: Machine }) {
         </div>
       ))}
       <p>
-        For 1 kg of water at {fmt(s.inlet.P / 1e5, 2)} bar absolute, boiling
-        starts at {fmt(s.boiling - 273.15)}°C.{" "}
+        For 1 kg of water at{" "}
+        {s.mine
+          ? fmt(s.inlet.P / 1000, 1) + " kPa"
+          : fmt(s.inlet.P / 1e5, 2) + " bar"}{" "}
+        absolute, boiling starts at {fmt(s.boiling - 273.15, 2)}°C.{" "}
         {x < 0.00001
           ? "Liquid water heats up until it reaches the boiling point."
           : x < 99.99999
@@ -653,13 +666,69 @@ function Flywheel({
   );
 }
 
+function LiveAdjust({
+  m,
+  p,
+  page,
+  tune,
+}: {
+  m: Machine;
+  p: Params;
+  page: string;
+  tune: (q: Params) => void;
+}) {
+  const pump = m.kind === "newcomen";
+  const fields: Record<string, string[]> = {
+    "Water path": ["boiler", m.kind === "locomotive" ? "superheat" : "backP"],
+    Boiling: pump ? ["airKPa", "ambient"] : ["boiler", "superheat"],
+    "Cylinder ends": ["boiler", "cutoff"],
+    "Pump stroke": ["backP", "lift"],
+    Energy: pump
+      ? ["skin", "rate"]
+      : ["expansion", m.kind === "steamTurbine" ? "steamFlow" : "cutoff"],
+  };
+  const keys = fields[page];
+  if (!keys) return null;
+  const controlsForMachine = controls(m).flatMap((g) => g.items);
+  return (
+    <div className="steamControls" role="group" aria-label="Live settings">
+      {keys.map((key) => {
+        const c = controlsForMachine.find((item) => item.key === key)!;
+        return (
+          <label key={key}>
+            <span>
+              {c.label}
+              <b>
+                {fmt(p[key], precision(c))} {c.unit}
+              </b>
+            </span>
+            <Range
+              min={c.min}
+              max={c.max}
+              step={c.step}
+              value={p[key]}
+              aria-label={c.label}
+              onChange={(e) => tune({ ...p, [key]: +e.target.value })}
+            />
+          </label>
+        );
+      })}
+    </div>
+  );
+}
+
 export function SteamLab({
   m,
   p,
   f,
   start,
+  tune,
   inspect,
-}: Props & { start?: number; inspect: (a: number) => void }) {
+}: Props & {
+  start?: number;
+  tune: (q: Params) => void;
+  inspect: (a: number) => void;
+}) {
   const s = f.r.steam!;
   const [page, set] = useState(
     s.mine
@@ -699,6 +768,7 @@ export function SteamLab({
           </button>
         ))}
       </div>
+      <LiveAdjust m={m} p={p} page={page} tune={tune} />
       {page === "Pump stroke" && s.mine ? (
         <PumpStroke a={s.mine} angle={f.angle} inspect={inspect} />
       ) : page === "Water path" ? (

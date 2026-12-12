@@ -286,6 +286,15 @@ await withChrome(async (browser, base) => {
         m.kind === "newcomen" ? /Mixed drain/ : /Exhaust/,
       );
       await exact("Boiling");
+      const pressure = page.getByRole("dialog").getByRole("slider", {
+        name:
+          m.kind === "newcomen" ? "Atmospheric pressure" : "Boiler pressure",
+      });
+      const initialTemperature = await text(".heating p");
+      await pressure.press("ArrowRight");
+      assert.notEqual(await text(".heating p"), initialTemperature);
+      await pressure.press("ArrowLeft");
+      assert.equal(await text(".heating p"), initialTemperature);
       await page.getByRole("slider", { name: "Heat added" }).press("Home");
       assert.match(await text(".vaporRatio"), /0.00%/);
       await page.getByRole("slider", { name: "Heat added" }).press("End");
@@ -469,6 +478,68 @@ await withChrome(async (browser, base) => {
         ),
         width + " " + name,
       );
+    }
+  }
+  await page.setViewportSize({ width: 360, height: 812 });
+  for (const id of [
+    "liquid",
+    "ion",
+    "sail",
+    "steam",
+    "newcomen",
+    "marine",
+    "steam-turbine",
+    "beam",
+  ]) {
+    const selected = machines.find((m) => m.id === id)!;
+    await page.evaluate((id) => {
+      window.location.hash = id;
+    }, id);
+    await page.locator(".machine").filter({ hasText: selected.name }).waitFor();
+    const overflow = async () => {
+      await check();
+      const extra = await page.evaluate(() => {
+        const els = [
+          document.documentElement,
+          ...document.querySelectorAll("dialog,.page"),
+        ];
+        return Math.max(...els.map((e) => e.scrollWidth - e.clientWidth));
+      });
+      assert.ok(extra <= 1, id + " overflows on mobile by " + extra);
+    };
+    await overflow();
+    if (space(selected)) {
+      await page
+        .locator(".orbitIntro")
+        .getByRole("button", {
+          name: id === "liquid" ? "Gas lab" : "Solar lab",
+        })
+        .click();
+      await page.locator(".pageBody h1").waitFor();
+      assert.equal(
+        await page.evaluate(() => scrollY),
+        0,
+        "lab should open at top",
+      );
+      await overflow();
+      await nav("Learn");
+      await overflow();
+      await nav("Simulator");
+    } else {
+      await exact("Steam cycle");
+      await overflow();
+      await exact("Boiling");
+      await overflow();
+      if (id === "beam" || id === "marine") {
+        await page
+          .getByRole("dialog")
+          .getByRole("button", { name: "Flywheel", exact: true })
+          .click();
+        await overflow();
+        await exact("Cylinder ends");
+        await overflow();
+      }
+      await title("Close");
     }
   }
   console.log("Browser verification passed");
