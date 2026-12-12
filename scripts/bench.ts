@@ -18,7 +18,7 @@ import { flowTable } from "../src/sim/flowLab";
 import { cycleTrace } from "../src/sim/traces";
 import { body, stock } from "../src/sim/materials";
 import { sample } from "../src/sim/recorder";
-import { steamTrace } from "../src/sim/steam";
+import { heatingTable, steamTrace } from "../src/sim/steam";
 import { spaceAxis, spaceTable } from "../src/sim/space";
 import { distribution } from "../src/sim/molecules";
 import { parseSetup } from "../src/sim/setup";
@@ -35,7 +35,7 @@ const [command = "list", target = "i4", ...args] = process.argv.slice(2);
 if (command === "list") {
   console.table(machines.map(({ id, name, group }) => ({ id, name, group })));
   console.log(
-    "npm run --silent bench -- point|sweep|cycle|run|flow|soak|field|molecules|controls ID_OR_FILE [key=value ...]",
+    "npm run --silent bench -- point|sweep|cycle|run|flow|soak|field|boiling|molecules|controls ID_OR_FILE [key=value ...]",
   );
   process.exit();
 }
@@ -107,6 +107,12 @@ if (!parseSetup({ id: machine.id, p, name: "bench" }))
 if (aviation(machine)) x = p.mach;
 if (space(machine)) x = spaceAxis(machine, p).value;
 switch (command) {
+  case "boiling": {
+    const s = initial(machine, p).r.steam;
+    if (!s) fail("A steam engine is required");
+    csv(heatingTable(s).rows);
+    break;
+  }
   case "molecules": {
     if (!gasLab(machine)) fail("A reference gas sample is required");
     csv(distribution(p.sampleTemp));

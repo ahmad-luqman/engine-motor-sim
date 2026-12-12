@@ -247,6 +247,11 @@ await withChrome(async (browser, base) => {
         exact("Stations CSV"),
       ]);
       assert.match(await readFile(await file.path(), "utf8"), /Exhaust/);
+      await exact("Boiling");
+      await page.getByLabel("Heat added").press("Home");
+      assert.match(await text(".vaporRatio"), /0.00%/);
+      await page.getByLabel("Heat added").press("End");
+      assert.match(await text(".vaporRatio"), /100.00%/);
       await exact("Energy");
       await check();
       if (m.kind !== "steamTurbine") {

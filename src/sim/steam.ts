@@ -342,3 +342,35 @@ export function steamTable(s: SteamState) {
     flow_kg_s: s.mass,
   }));
 }
+
+// Ideal equilibrium heating experiment at the boiler pressure. Energy is
+// per kilogram from pump outlet to inlet steam. A vapor mass fraction is
+// well-defined along this entire teaching curve as 0 (liquid), x, or 1.
+export function heatingTable(s: SteamState) {
+  const sat = saturation(s.inlet.P);
+  const sensible = sat.liquid.h - s.pump.h;
+  const latent = sat.vapor.h - sat.liquid.h;
+  const superheat = s.inlet.h - sat.vapor.h;
+  const total = s.inlet.h - s.pump.h;
+  const state = (energy: number) => {
+    const offset = energy - sensible;
+    const x = clamp(offset / latent);
+    const w =
+      energy === total
+        ? s.inlet
+        : energy === 0
+          ? s.pump
+          : atPressure(sat, "h", s.pump.h + energy);
+    const volume = x === 0 ? 0 : x === 1 ? 1 : (x * sat.vapor.v) / w.v;
+    return {
+      energy_kJ_kg: energy / 1000,
+      temperature_C: w.T - 273.15,
+      vapor_mass_pct: x * 100,
+      vapor_volume_pct: volume * 100,
+      specific_m3_kg: w.v,
+      entropy_kJ_kgK: w.s / 1000,
+    };
+  };
+  const rows = Array.from({ length: 201 }, (_, i) => state(total * (i / 200)));
+  return { sensible, latent, superheat, total, rows };
+}

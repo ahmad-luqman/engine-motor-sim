@@ -9,7 +9,12 @@ import {
 import type { Machine, Params } from "./sim/catalog";
 import type { Frame } from "./sim/bench";
 import { mod } from "./sim/common";
-import { steamTable, steamTrace, type SteamState } from "./sim/steam";
+import {
+  heatingTable,
+  steamTable,
+  steamTrace,
+  type SteamState,
+} from "./sim/steam";
 import { saturation } from "./sim/water";
 import { steamStory, steamPhase } from "./steamData";
 import { fmt, csv, colors } from "./widgets";
@@ -399,6 +404,87 @@ function Indicator({
   );
 }
 
+function Boiling({ s, m }: { s: SteamState; m: Machine }) {
+  const { rows, sensible, latent, superheat, total } = useMemo(
+    () => heatingTable(s),
+    [s.inlet, s.pump],
+  );
+  const [index, seek] = useState(88);
+  const row = rows[index];
+  const x = row.vapor_mass_pct;
+  return (
+    <div className="heating">
+      <div className="heatingKey">
+        {[sensible, latent, superheat].map((v, i) => (
+          <div key={i}>
+            <span>{["Warm water", "Vaporize", "Superheat"][i]}</span>
+            <b style={{ color: colors[[1, 2, 0][i]] }}>
+              {fmt(v / 1000, 1)} <small>kJ/kg</small>
+            </b>
+          </div>
+        ))}
+      </div>
+      <div className="heatBand">
+        {[sensible, latent, superheat].map((v, i) => (
+          <i
+            key={i}
+            style={{
+              width: (100 * v) / total + "%",
+              background: colors[[1, 2, 0][i]],
+            }}
+          />
+        ))}
+      </div>
+      <Plot
+        series={[rows.map((a) => ({ x: a.energy_kJ_kg, y: a.temperature_C }))]}
+        xLabel="Heat added (kJ/kg)"
+        yLabel="Temperature (°C)"
+        select={seek}
+        index={index}
+      />
+      <input
+        aria-label="Heat added"
+        type="range"
+        min={0}
+        max={200}
+        value={index}
+        onChange={(e) => seek(+e.target.value)}
+      />
+      <div className="labHeader">
+        <strong>
+          {fmt(row.energy_kJ_kg)} kJ/kg · {fmt(row.temperature_C)}°C
+        </strong>
+        <button className="text" onClick={() => csv(rows, m.id + "-boiling")}>
+          <Download />
+          Heating CSV
+        </button>
+      </div>
+      {[
+        ["Vapor by mass", x],
+        ["Vapor by volume", row.vapor_volume_pct],
+      ].map(([label, value]) => (
+        <div className="vaporRatio" key={label}>
+          <span>{label}</span>
+          <div>
+            <i style={{ width: value + "%" }} />
+          </div>
+          <b>{fmt(+value, 2)}%</b>
+        </div>
+      ))}
+      <p>
+        For 1 kg of water at {fmt(s.inlet.P / 1e5, 2)} bar absolute, boiling
+        starts at {fmt(s.boiling - 273.15)}°C.{" "}
+        {x < 0.00001
+          ? "Liquid water heats up until it reaches the boiling point."
+          : x < 99.99999
+            ? "On the flat part of the curve, heat turns liquid into vapor while temperature stays constant."
+            : "Once all the liquid has boiled, adding more heat raises the temperature of the vapor."}{" "}
+        This is an equilibrium heating curve at fixed pressure.
+      </p>
+    </div>
+  );
+}
+
 export function SteamLab({
   m,
   p,
@@ -425,6 +511,7 @@ export function SteamLab({
       <div className="pills">
         {[
           "Water path",
+          "Boiling",
           ...(s.stages.length ? ["Cylinder ends"] : []),
           "Energy",
         ].map((x) => (
@@ -439,6 +526,8 @@ export function SteamLab({
       </div>
       {page === "Water path" ? (
         <WaterPath s={s} />
+      ) : page === "Boiling" ? (
+        <Boiling s={s} m={m} />
       ) : page === "Energy" ? (
         <>
           <Instrument f={f} />

@@ -134,3 +134,68 @@
 .steamPanel .scienceRows {
   margin-top: 14px;
 }
+.heatingKey {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  padding-top: 18px;
+}
+.heatingKey div,
+.vaporRatio {
+  font-size: 12px;
+  color: #b7bfca;
+}
+.heatingKey b,
+.vaporRatio b {
+  font: 600 13px var(--mono);
+}
+.heatingKey b {
+  display: block;
+  margin: 5px 0;
+}
+.heatingKey small {
+  font-size: 10px;
+}
+.heatBand,
+.vaporRatio div {
+  display: flex;
+  height: 7px;
+  overflow: hidden;
+  border-radius: 5px;
+}
+.heating .labHeader {
+  margin: 12px 0;
+}
+.vaporRatio {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin: 8px 0;
+}
+.vaporRatio span {
+  width: 109px;
+}
+.vaporRatio div {
+  background: #314354;
+  flex: 1;
+}
+.vaporRatio i {
+  background: #af91ff;
+}
+.vaporRatio b {
+  width: 72px;
+  text-align: right;
+  color: white;
+}
+@media (max-width: 480px) {
+  .heatingKey b {
+    font-size: 11px;
+  }
+  .heatingKey small {
+    display: block;
+  }
+  .vaporRatio {
+    font-size: 11px;
+    gap: 7px;
+  }
+}

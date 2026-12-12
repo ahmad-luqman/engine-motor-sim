@@ -122,3 +122,30 @@ test("beam pins, crossheads and links maintain fixed lengths throughout a turn",
     }
   }
 });
+
+import { heatingTable } from "../src/sim/steam";
+test("water heating separates sensible, latent and superheat energy and gives a boiling plateau", () => {
+  for (const m of machines.filter(steamEngine)) {
+    const p = defaults(m),
+      f = initial(m, p),
+      s = f.r.steam!;
+    const { sensible, latent, superheat, total, rows } = heatingTable(s);
+    near(sensible + latent + superheat, total);
+    near(total * s.mass, s.boiler);
+    near(rows[0].temperature_C, s.pump.T - 273.15);
+    near(rows.at(-1)!.temperature_C, s.inlet.T - 273.15);
+    near(rows.at(-1)!.vapor_mass_pct, 100);
+    for (const [i, row] of rows.entries()) {
+      assert.ok(row.vapor_volume_pct >= row.vapor_mass_pct - 1e-8);
+      if (i)
+        assert.ok(row.temperature_C + 0.000001 >= rows[i - 1].temperature_C);
+      if (row.vapor_mass_pct > 0.00001 && row.vapor_mass_pct < 99.99999) {
+        near(row.temperature_C, s.boiling - 273.15);
+        near(
+          row.vapor_mass_pct,
+          ((row.energy_kJ_kg * 1000 - sensible) / latent) * 100,
+        );
+      }
+    }
+  }
+});

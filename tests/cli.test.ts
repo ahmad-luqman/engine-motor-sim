@@ -81,3 +81,16 @@ test("steam path, individual cylinder indicators and compact point output", () =
   assert.equal(point.steam.closed, true);
   assert.ok(!("head" in point.steam.stages[0]));
 });
+test("boiling exports water properties at the chosen pressure", () => {
+  const { status, stdout, stderr } = run("boiling", "beam");
+  assert.equal(status, 0, stderr);
+  const rows = stdout.trim().split("\n");
+  assert.equal(rows.length, 202);
+  assert.match(
+    rows[0],
+    /energy_kJ_kg,temperature_C,vapor_mass_pct,vapor_volume_pct/,
+  );
+  assert.deepEqual(rows[1].split(",").slice(2, 4), ["0", "0"]);
+  assert.deepEqual(rows.at(-1)!.split(",").slice(2, 4).map(Number), [100, 100]);
+  assert.equal(run("boiling", "ion").status, 1);
+});
