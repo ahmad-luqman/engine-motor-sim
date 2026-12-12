@@ -36,8 +36,10 @@ type Sensor = (f: Frame, p: Params) => number;
 const station =
   (key: string): Sensor =>
   (f) =>
-    (f.r.stations?.find((s) => s.label === key)?.temp ?? f.r.stream!.intakeT) -
-    273.15;
+    (f.r.fuel
+      ? (f.r.stations?.find((s) => s.label === key)?.temp ??
+        f.r.stream!.intakeT)
+      : f.r.stream!.ambient) - 273.15;
 const intake: Sensor = (f) => f.r.stream!.intakeT - 273.15;
 const exhaust: Sensor = (f) => f.r.stream!.outletT - 273.15;
 const metal: Sensor = (f) => f.body.temp;
@@ -67,7 +69,8 @@ function sensors(m: Machine): Record<string, Sensor> {
     return {
       "Cold cylinder": (_, p) => p.cold - 273.15,
       "Hot cylinder": surface,
-      Regenerator: (_, p) => 0.5 * (p.hot + p.cold) - 273.15,
+      Regenerator: (_, p) =>
+        (p.hot - p.cold) / Math.log(p.hot / p.cold) - 273.15,
     };
   return {
     Piston: surface,

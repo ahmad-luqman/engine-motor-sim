@@ -16,6 +16,7 @@ import {
   type Params,
 } from "./sim/catalog";
 import { stock, materialInertia } from "./sim/materials";
+import { helium } from "./sim/transport";
 import { phaseCurrents } from "./sim/electric";
 import { clamp, mod } from "./sim/common";
 import { Adjustment, fmt } from "./widgets";
@@ -43,7 +44,8 @@ function Rows({ data }: { data: Fields }) {
 }
 function GasPath({ m, p, f }: Data) {
   const { stream: s, stations } = f.r;
-  if (!s)
+  if (!s) {
+    const gas = helium(m, p, f.r, f.angle);
     return (
       <section>
         <h3>
@@ -55,19 +57,21 @@ function GasPath({ m, p, f }: Data) {
             ["Cold space", deg(p.cold), "°C"],
             ["Hot space", deg(p.hot), "°C"],
             ["Mean charge pressure", p.charge, "bar"],
-            [
-              "Pressure now",
-              f.r.cycle[Math.floor(mod(f.angle, 360))].pressure / 1e5,
-              "bar",
-            ],
+            ["Pressure now", gas.pressure / 1e5, "bar", 2],
+            ["Hot end", gas.hot * 1000, "g", 3],
+            ["Regenerator", gas.regen * 1000, "g", 3],
+            ["Cold end", gas.cold * 1000, "g", 3],
+            ["Midpoint flow", gas.transfer * 1000, "g/s", 2],
           ]}
         />
         <p>
-          Helium passes back and forth through the regenerator as the two swept
-          volumes change. No fresh air enters the working spaces.
+          Positive flow moves helium toward the cold cylinder. A negative value
+          means gas is returning to the hot side. The total charge stays
+          constant.
         </p>
       </section>
     );
+  }
   const jet = turbine(m);
   const rate = jet ? 1 : 1000,
     unit = jet ? "kg/s" : "g/s";
@@ -150,7 +154,10 @@ function GasPath({ m, p, f }: Data) {
       <p>
         {jet
           ? f.r.fuel
-            ? "Internal stations use total conditions. Exit values are static. Bypass air stays separate from the core."
+            ? "Internal stations use total conditions. Exit values are static." +
+              (m.kind === "turbofan"
+                ? " Bypass air stays separate from the core."
+                : "")
             : "No powered exhaust at this operating point. Intermediate stations show the trial cycle."
           : "Mass flow is cycle-averaged. Exhaust temperature estimates blowdown and mixing, including air pumped by disabled cylinders."}
       </p>
@@ -612,6 +619,13 @@ export function Probe({ m, p, f, part }: Data & { part: string }) {
     (part === "Burner liner" && m.kind === "ramjet")
   )
     return tag(stock(m, p).name, fmt(b.temp) + "°C · " + fmt(b.growth) + " µm");
+  if (m.kind === "stirling" && part === "Regenerator") {
+    const gas = helium(m, p, r, f.angle);
+    return tag(
+      "Helium",
+      fmt(gas.regen * 1000, 3) + " g · " + fmt(gas.transfer * 1000, 2) + " g/s",
+    );
+  }
   if (m.kind === "stirling" && part === "Cold cylinder")
     return tag("Cold gas", fmt(deg(p.cold)) + "°C");
   if (r.stations) {
@@ -628,7 +642,8 @@ export function Probe({ m, p, f, part }: Data & { part: string }) {
       "Tail cone": "Core exit",
     };
     const point = r.stations.find((s) => s.label === labels[part]);
-    if (point) return tag("Gas", gas(point.temp, point.pressure));
+    if (point)
+      return tag(r.fuel ? "Gas" : "Trial gas", gas(point.temp, point.pressure));
   }
   const index = Number(part.match(/^Cylinder (\d+)$/)?.[1]) - 1;
   if (index >= 0 && r.cycle.length) {

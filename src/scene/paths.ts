@@ -1,6 +1,7 @@
 import { phaseCurrents } from "../sim/electric";
 import * as T from "three";
-import { offset, turbine, type Machine, type Params } from "../sim/catalog";
+import { helium, port } from "../sim/transport";
+import { turbine, type Machine, type Params } from "../sim/catalog";
 import type { Frame } from "../sim/bench";
 import { clamp, mod, rad } from "../sim/common";
 import { vec, dispose, tau, type Parent, type View } from "./parts";
@@ -91,7 +92,7 @@ function trace(
 }
 function flow(root: Parent, m: Machine, v: View): Effect {
   const elements: T.Group[] = [],
-    update: ((f: Frame) => void)[] = [];
+    update: Effect["update"][] = [];
   function mount(parent: Parent) {
     const node = new T.Group();
     elements.push(node);
@@ -108,12 +109,12 @@ function flow(root: Parent, m: Machine, v: View): Effect {
     const host = mount(o);
     if (m.kind === "stirling") {
       const draw = trace(host, points, 0.052, amber, blue, 5);
-      update.push((f) => {
-        const a = (f.angle - 45) * rad;
+      update.push((f, p) => {
+        const q = helium(m, p, f.r, f.angle);
         draw(
-          1.8 * Math.sin(a),
-          0.4 + 0.6 * Math.abs(Math.cos(a)),
-          Math.sign(Math.cos(a)) || 1,
+          5 * q.progress,
+          0.2 + 0.8 * Math.sqrt(q.relative),
+          Math.sign(q.transfer) || 1,
         );
       });
       return;
@@ -129,15 +130,11 @@ function flow(root: Parent, m: Machine, v: View): Effect {
       color,
       intake || rotary ? 3 : 5,
     );
-    update.push((f) => {
-      const phase = rotary
-        ? mod(f.angle + index * 180 - (intake ? 0 : 810), 360) / 270
-        : mod(f.angle - offset(m, index) - (intake ? 0 : 540), 720) / 180;
-      const open = phase <= 1 ? Math.sin(phase * Math.PI) : 0;
-      const flow = f.r.stream?.air ?? 0;
+    update.push((f, p) => {
+      const q = port(m, p, f.r, f.angle, index, intake);
       draw(
-        phase * (intake || rotary ? 3 : 5),
-        flow > 0 ? 0.22 + 0.78 * Math.sqrt(open) : 0.08,
+        q.progress * (intake || rotary ? 3 : 5),
+        f.r.stream?.air ? 0.22 + 0.78 * Math.sqrt(q.relative) : 0.08,
       );
     });
   });
@@ -199,7 +196,7 @@ function flow(root: Parent, m: Machine, v: View): Effect {
     }
   }
   return {
-    update: (f) => update.forEach((u) => u(f)),
+    update: (f, p) => update.forEach((u) => u(f, p)),
     dispose() {
       elements.forEach((node) => {
         node.removeFromParent();
@@ -214,11 +211,10 @@ function magnetic(root: Parent, m: Machine, p: Params, v: View): Effect {
   const group = new T.Group(),
     arcs: ReturnType<typeof trace>[] = [];
   const pairs = p.pairs ?? 1,
-    dc = m.kind === "dc";
-  group.position.x =
-    v === "Exploded" ? (dc || m.kind === "induction" ? -1.7 : 1.5) : 0;
+    outer = m.kind === "dc" || m.kind === "induction";
+  group.position.x = v === "Exploded" ? (outer ? -1.7 : 1.5) : 0;
   root.add(group);
-  const poleRadius = dc ? 1.134 : 0.735;
+  const poleRadius = outer ? 1.134 : 0.735;
   for (let i = 0; i < pairs; i++) {
     for (const side of [-1, 1]) {
       for (let j = 0; j < 4; j++) {
@@ -232,7 +228,7 @@ function magnetic(root: Parent, m: Machine, p: Params, v: View): Effect {
               pairs;
           const r =
             poleRadius +
-            (dc ? -1 : 1) * (0.83 - j * 0.16) * Math.sin(u * Math.PI);
+            (outer ? -1 : 1) * (0.83 - j * 0.16) * Math.sin(u * Math.PI);
           points.push(
             vec(
               1.065 + 0.092 * j + 0.059 * Math.sin(u * Math.PI),

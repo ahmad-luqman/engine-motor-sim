@@ -35,6 +35,7 @@ export function FieldLab({ m, p, f }: { m: Machine; p: Params; f: Frame }) {
   const [x, y] = at(84 + fraction * 0.37, angle * rad);
   const max = Math.max(0.001, field.peak);
   const positions = (p.pairs ?? 1) * 2;
+  const visiblePoles = field.peak > 0 ? positions : 0;
   const exportMap = () =>
     csv(
       Array.from({ length: 360 }, (_, angle) => {
@@ -160,7 +161,7 @@ export function FieldLab({ m, p, f }: { m: Machine; p: Params; f: Frame }) {
                     <path
                       d="M170 49v37"
                       stroke={sign * v.radial >= 0 ? north : south}
-                      opacity={0.095 + 0.69 * mag}
+                      opacity={visiblePoles ? 0.095 + 0.69 * mag : 0}
                       strokeWidth="4.4"
                     />
                     {i % 5 === 0 && mag > 0.045 && (
@@ -180,7 +181,7 @@ export function FieldLab({ m, p, f }: { m: Machine; p: Params; f: Frame }) {
                   </g>
                 );
               })}
-              {Array.from({ length: positions }, (_, i) => {
+              {Array.from({ length: visiblePoles }, (_, i) => {
                 const [x, y] = at(
                   field.outerSource ? 132 : 71,
                   (i * 2 * Math.PI) / positions,
@@ -196,7 +197,7 @@ export function FieldLab({ m, p, f }: { m: Machine; p: Params; f: Frame }) {
                 );
               })}
             </g>
-            {Array.from({ length: positions }, (_, i) => {
+            {Array.from({ length: visiblePoles }, (_, i) => {
               const [x, y] = at(
                 field.outerSource ? 132 : 71,
                 (i * 2 * Math.PI) / positions + field.phase,
@@ -243,8 +244,14 @@ export function FieldLab({ m, p, f }: { m: Machine; p: Params; f: Frame }) {
             />
           </svg>
           <div className="mapKey">
-            <span style={{ color: north }}>● North</span>
-            <span style={{ color: south }}>● South</span>
+            {visiblePoles ? (
+              <>
+                <span style={{ color: north }}>● North</span>
+                <span style={{ color: south }}>● South</span>
+              </>
+            ) : (
+              <span>No excitation</span>
+            )}
             <span>○ Probe</span>
           </div>
         </div>
