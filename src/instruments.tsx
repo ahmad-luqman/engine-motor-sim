@@ -55,7 +55,7 @@ export function Instrument({ f }: { f: Frame }) {
       name: generation ? "Electrical return" : "Shaft output",
       value: Math.max(0, generation ? -r.input : r.power),
     },
-    { name: "Copper loss", value: copper },
+    { name: "Winding loss", value: copper },
     { name: "Mechanical loss", value: drag },
   ];
   const total = items.reduce((a, b) => a + b.value, 0);

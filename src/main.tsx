@@ -30,6 +30,7 @@ import {
 import "@fontsource-variable/inter";
 import "@fontsource-variable/jetbrains-mono";
 import "./style.css";
+import { Science } from "./science";
 import { Stage } from "./scene/stage";
 import type { View } from "./scene/parts";
 import {
@@ -70,6 +71,7 @@ function App() {
     [audio, toggle] = useState(false);
   const [full, expand] = useState(false),
     [labels, label] = useState(false),
+    [physics, togglePanel] = useState(false),
     [part, pick] = useState(""),
     [view, setView] = useState<View>("Cutaway");
   const [saved, setSaved] = useState(readSaved),
@@ -493,7 +495,15 @@ function App() {
             <Learn {...shared} />
           )}
         </div>
-        <Parameters angle={f.angle} m={m} p={p} set={setParams} save={save} />
+        <Parameters
+          physics={physics && <Science m={m} p={p} f={f} set={setParams} />}
+          togglePanel={togglePanel}
+          angle={f.angle}
+          m={m}
+          p={p}
+          set={setParams}
+          save={save}
+        />
       </main>
       {modal && (
         <Modal

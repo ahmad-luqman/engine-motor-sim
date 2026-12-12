@@ -1,0 +1,429 @@
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  Atom,
+  Magnet,
+  Thermometer,
+  Wind,
+  Activity,
+} from "lucide-react";
+import type { Frame } from "./sim/bench";
+import {
+  controls,
+  electric,
+  turbine,
+  type Machine,
+  type Params,
+} from "./sim/catalog";
+import { stock, materialInertia } from "./sim/materials";
+import { phaseCurrents } from "./sim/electric";
+import { clamp, mod } from "./sim/common";
+import { Adjustment, fmt } from "./widgets";
+import "./science.css";
+
+type Data = { m: Machine; p: Params; f: Frame };
+type Fields = (readonly [string, number, string, number?])[];
+const hot = "#ff8454",
+  cool = "#61ccff",
+  phaseColors = [hot, cool, "#c5a0ff"];
+const deg = (k: number) => k - 273.15;
+function Rows({ data }: { data: Fields }) {
+  return (
+    <dl className="scienceRows">
+      {data.map(([name, v, unit, dec]) => (
+        <div key={name}>
+          <dt>{name}</dt>
+          <dd>
+            {fmt(v, dec ?? 1)} <small>{unit}</small>
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+function GasPath({ m, p, f }: Data) {
+  const { stream: s, stations } = f.r;
+  if (!s)
+    return (
+      <section>
+        <h3>
+          <Wind />
+          Sealed helium circuit
+        </h3>
+        <Rows
+          data={[
+            ["Cold space", deg(p.cold), "°C"],
+            ["Hot space", deg(p.hot), "°C"],
+            ["Mean charge pressure", p.charge, "bar"],
+            [
+              "Pressure now",
+              f.r.cycle[Math.floor(mod(f.angle, 360))].pressure / 1e5,
+              "bar",
+            ],
+          ]}
+        />
+        <p>
+          Helium passes back and forth through the regenerator as the two swept
+          volumes change. No fresh air enters the working spaces.
+        </p>
+      </section>
+    );
+  const jet = turbine(m);
+  const rate = jet ? 1 : 1000,
+    unit = jet ? "kg/s" : "g/s";
+  return (
+    <section>
+      <h3>
+        <Wind />
+        {jet ? "Core flow" : "Gas exchange"}
+      </h3>
+      <div className="ports">
+        {[false, true].map((out) => {
+          const Icon = out ? ArrowUpRight : ArrowDownLeft;
+          const flow = out ? s.out : s.air;
+          return (
+            <div key={String(out)} style={{ color: out ? hot : cool }}>
+              <span>
+                <Icon />
+                {out
+                  ? jet
+                    ? "Core exit"
+                    : "Exhaust"
+                  : jet
+                    ? "Diffuser"
+                    : "Intake"}
+              </span>
+              <b>
+                {jet && out && !flow
+                  ? "—"
+                  : fmt(deg(out ? s.outletT : s.intakeT)) + "°C"}
+              </b>
+              <small>{fmt((out ? s.outletP : s.intakeP) / 1000)} kPa</small>
+              <small>
+                {fmt(rate * flow, 2)} {unit}
+              </small>
+            </div>
+          );
+        })}
+      </div>
+      <Rows
+        data={[
+          ["Ambient air", deg(s.ambient), "°C"],
+          ["Intake rise", s.intakeT - s.ambient, "K"],
+          ["Fuel added", f.r.fuel * rate, unit, 3],
+          ...(m.kind === "turbofan"
+            ? [["Bypass air", s.bypass ?? 0, unit, 2] as const]
+            : []),
+          ...(jet
+            ? [["Exit speed", s.velocity ?? 0, "m/s"] as const]
+            : [
+                [
+                  "Manifold density",
+                  s.intakeP / (287.05 * s.intakeT),
+                  "kg/m³",
+                  3,
+                ] as const,
+              ]),
+        ]}
+      />
+      {stations && (
+        <div className="stationStrip">
+          {stations
+            .filter(
+              (z) => !["Ambient", "Diffuser", "Core exit"].includes(z.label),
+            )
+            .map(({ label, temp }) => (
+              <div key={label}>
+                <label>{label}</label>
+                <span>
+                  <i style={{ width: 100 * clamp(temp / 2000) + "%" }} />
+                </span>
+                {fmt(deg(temp), 0)}°C
+              </div>
+            ))}
+        </div>
+      )}
+      <p>
+        {jet
+          ? f.r.fuel
+            ? "Internal stations use total conditions. Exit values are static. Bypass air stays separate from the core."
+            : "No powered exhaust at this operating point. Intermediate stations show the trial cycle."
+          : "Mass flow is cycle-averaged. Exhaust temperature estimates blowdown and mixing, including air pumped by disabled cylinders."}
+      </p>
+    </section>
+  );
+}
+function Phases({ m, p, f }: Data) {
+  const r = f.r,
+    B = r.field!,
+    dc = m.kind === "dc",
+    ac = m.kind === "induction",
+    block = m.kind === "bldc";
+  const at = (a: number) =>
+    phaseCurrents(m, p, a, r.current, B.slip, B.resistance);
+  const current = at(f.fieldAngle);
+  const peaks = Math.max(0.01, r.current * (ac ? Math.SQRT2 : 1));
+  const phase = mod(f.fieldAngle * (p.pairs || 1), 360);
+  const wave = Array.from({ length: 181 }, (_, i) =>
+    at((i * 2) / (p.pairs || 1)),
+  );
+  const data: Fields = [
+    ["Gap flux density", B.flux, "T", 3],
+    ["Gap energy density", B.flux ** 2 / (8 * Math.PI * 1e-4), "kJ/m³", 2],
+    [ac ? "Rotor EMF" : "Back EMF", B.emf, "V", 2],
+    ["Field speed", B.fieldRPM, "rpm", 0],
+    [dc ? "Armature frequency" : "Electrical frequency", B.frequency, "Hz"],
+    [
+      dc
+        ? "Armature current"
+        : ac
+          ? "Phase current RMS"
+          : block
+            ? "DC link current"
+            : "q-axis current",
+      r.current,
+      "A",
+      2,
+    ],
+    ["Resistance", B.resistance, "Ω", 4],
+    ["Reactance", B.reactance, "Ω", 3],
+    ["Resistive heating", r.heat, "W"],
+  ];
+  if (ac)
+    data.splice(
+      4,
+      0,
+      ["Slip", B.slip * 100, "%", 2],
+      ["Slip frequency", Math.abs(B.slip) * B.frequency, "Hz", 2],
+    );
+  return (
+    <section>
+      <h3>
+        <Magnet />
+        Electromagnetism
+      </h3>
+      {!dc && (
+        <div className="scope">
+          <div>
+            <strong>Phase currents</strong>
+            <span>{Math.floor(phase)}° electrical</span>
+          </div>
+          <svg
+            viewBox="0 0 264 86"
+            role="img"
+            aria-label="Phase currents over one electrical period"
+          >
+            {[4, 23, 43, 63, 82].map((y) => (
+              <path key={y} stroke="#343a44" d={`M0 ${y}h264`} />
+            ))}
+            {current.map((_, i) => (
+              <polyline
+                key={i}
+                stroke={phaseColors[i]}
+                fill="none"
+                strokeWidth="1.65"
+                points={wave
+                  .map((row, j) =>
+                    [(j * 264) / 180, 43 - (row[i] / peaks) * 37].join(","),
+                  )
+                  .join(" ")}
+              />
+            ))}
+            <path
+              stroke="#bdc6d2"
+              strokeDasharray="2,3"
+              d={`M${(phase / 360) * 264} 0v86`}
+            />
+            {current.map((v, i) => (
+              <circle
+                fill={phaseColors[i]}
+                stroke="#15181e"
+                key={i}
+                cx={(phase / 360) * 264}
+                cy={43 - (v / peaks) * 37}
+                r={3.2}
+              />
+            ))}
+          </svg>
+          <div>
+            {current.map((v, i) => (
+              <small key={i} style={{ color: phaseColors[i] }}>
+                {"ABC"[i]} {fmt(v)} A
+              </small>
+            ))}
+          </div>
+        </div>
+      )}
+      <Rows data={data} />
+      <p>
+        {ac
+          ? "Supply frequency sets field speed. Slip drives rotor EMF. Flux uses an ideal sinusoidal winding and ignores saturation."
+          : dc
+            ? "The permanent field stays fixed while brushes reverse rotor coil polarity."
+            : "The magnet field follows the rotor. " +
+              (block
+                ? "Traces use ideal six-step commutation."
+                : "A sinusoidal q-axis command gives balanced phase currents.")}{" "}
+        Field lines show a pole pattern, with the gap enlarged for visibility.
+      </p>
+    </section>
+  );
+}
+
+function Solid({ m, p, f }: Data) {
+  const b = f.body,
+    metal = stock(m, p),
+    e = electric(m);
+  const delta = b.equilibrium - b.temp;
+  const range = Math.max(1, Math.abs(delta));
+  const y = (s: number) =>
+    delta >= 0 ? 56 - (49 * s * delta) / range : 7 - (49 * s * delta) / range;
+  const points = Array.from({ length: 81 }, (_, i) =>
+    [i * 3.25, y(1 - Math.exp(-i * 0.05))].join(","),
+  ).join(" ");
+  const inertia = materialInertia(m, p);
+  const data: Fields = [
+    ["Bulk temperature", b.temp, "°C"],
+    ...(!e ? [["Hot face", b.temp + b.gradient, "°C"] as const] : []),
+    ["Time constant", b.tau, "s"],
+    ["Thermal capacity", b.capacity, "J/K", 0],
+    ["Modelled mass", b.mass * 1000, "g"],
+    ["Growth over " + b.length + " mm", b.growth, "µm"],
+  ];
+  if (b.clearance !== undefined)
+    data.push(["Diametral clearance", b.clearance, "µm"]);
+  if (inertia)
+    data.push(["Total shaft inertia", p.inertia + inertia, "kg·m²", 4]);
+  return (
+    <section>
+      <h3>
+        <Thermometer />
+        {b.name}
+        <span>{metal.name}</span>
+      </h3>
+      <div className="scope">
+        <div>
+          <strong>Thermal response</strong>
+          <span>
+            {fmt(b.temp)} → {fmt(b.equilibrium)}°C
+          </span>
+        </div>
+        <svg
+          viewBox="0 0 260 62"
+          role="img"
+          aria-label="Projected temperature at constant conditions, scaled from current to equilibrium"
+        >
+          <defs>
+            <linearGradient id="areaHeat" x1="0" y1="0" x2="0" y2="1">
+              <stop stopColor={delta > 0 ? hot : cool} stopOpacity=".34" />
+              <stop
+                offset="1"
+                stopColor={delta > 0 ? hot : cool}
+                stopOpacity="0"
+              />
+            </linearGradient>
+          </defs>
+          <polygon
+            fill="url(#areaHeat)"
+            points={"0,62 " + points + " 260,62"}
+          />
+          <path
+            d="M65,0v62M130,0v62M195,0v62"
+            stroke="#464a54"
+            strokeDasharray="3,3"
+          />
+          <polyline
+            stroke={delta >= 0 ? hot : cool}
+            strokeWidth="1.9"
+            fill="none"
+            points={points}
+          />
+          <circle cx="65" cy={y(1 - 1 / Math.E)} r="3.2" fill="#e8edf5" />
+        </svg>
+        <div>
+          <small>Now</small>
+          <small>4τ · {fmt(4 * b.tau)} s</small>
+        </div>
+      </div>
+      <Rows data={data} />
+      {b.clearance !== undefined && b.clearance <= 0 && (
+        <p className="limit">
+          Estimated interference. The ideal shaft model continues to turn.
+        </p>
+      )}
+      <p>
+        Projection holds heat input and cooling conditions fixed. The dot marks
+        one time constant. Growth is free expansion from 20°C.
+        {b.clearance !== undefined &&
+          " Clearance assumes an iron bore at coolant temperature."}
+      </p>
+    </section>
+  );
+}
+export function Science({ m, p, f, set }: { set: (v: Params) => void } & Data) {
+  const metal = stock(m, p);
+  const groups = controls(m);
+  const items = (title: string) => {
+    const list = groups.find((g) => g.title === title)?.items;
+    return list?.length ? (
+      <div className="params">
+        {list.map((c) => (
+          <Adjustment
+            key={c.key}
+            c={c}
+            v={p[c.key]}
+            change={(v) => set({ ...p, [c.key]: v })}
+          />
+        ))}
+      </div>
+    ) : null;
+  };
+  return (
+    <div className="scroll science" key={m.id}>
+      {electric(m) ? (
+        <Phases m={m} p={p} f={f} />
+      ) : (
+        <GasPath m={m} p={p} f={f} />
+      )}
+      <section>
+        <h3>
+          <Atom />
+          Material properties
+        </h3>
+        {items("Materials")}
+        <Rows
+          data={[
+            ["Density", metal.rho, "kg/m³", 0],
+            ["Specific heat", metal.cp, "J/kg·K", 0],
+            ["Conductivity", metal.k, "W/m·K"],
+            [
+              "Thermal diffusivity",
+              (metal.k * 1e6) / metal.rho / metal.cp,
+              "mm²/s",
+              2,
+            ],
+            ["Expansion coefficient", metal.alpha, "µm/m·K"],
+          ]}
+        />
+        <p>Approximate room-temperature properties for a fixed geometry.</p>
+      </section>
+      <Solid m={m} p={p} f={f} />
+      {groups.some((g) => g.title === "Gas exchange") && (
+        <section>
+          <h3>
+            <Wind />
+            Intake and exhaust
+          </h3>
+          {items("Gas exchange")}
+        </section>
+      )}
+      <section>
+        <h3>
+          <Activity />
+          Operating point
+        </h3>
+        {items(groups[0].title)}
+      </section>
+    </div>
+  );
+}

@@ -10,6 +10,7 @@ import {
   ChevronDown,
   RotateCcw,
   SlidersHorizontal,
+  Atom,
   Activity,
   Download,
   Gauge,
@@ -171,7 +172,7 @@ export function Library({
 }
 export const precision = (c: Control) =>
   String(c.step).split(".")[1]?.length ?? 0;
-function Adjustment({
+export function Adjustment({
   c,
   v,
   change,
@@ -257,6 +258,8 @@ export function Parameters({
   p,
   set,
   save,
+  physics,
+  togglePanel,
   angle,
 }: {
   m: Machine;
@@ -264,76 +267,86 @@ export function Parameters({
   set: (p: Params) => void;
   save: () => void;
   angle: number;
+  physics: ReactNode;
+  togglePanel: (v: boolean) => void;
 }) {
   return (
     <aside>
       <div className="panelTitle">
-        <h2>
-          <SlidersHorizontal />
-          Parameters
-        </h2>
+        <div className="switchPanel">
+          <button aria-pressed={!physics} onClick={() => togglePanel(false)}>
+            <SlidersHorizontal />
+            Parameters
+          </button>
+          <button aria-pressed={!!physics} onClick={() => togglePanel(true)}>
+            <Atom />
+            Physics
+          </button>
+        </div>
         <button className="text" onClick={() => set(defaults(m))}>
           <RotateCcw />
           Reset
         </button>
       </div>
-      <div className="scroll" key={m.id}>
-        {controls(m).map((s, i) => (
-          <details key={s.title} open={i < 2}>
-            <summary>
-              {s.title}
-              <ChevronDown />
-            </summary>
-            <div className="params">
-              {s.items.map((c) => (
-                <Adjustment
-                  key={c.key}
-                  v={p[c.key]}
-                  c={c}
-                  change={(v) => set({ ...p, [c.key]: v })}
-                />
-              ))}
-            </div>
-          </details>
-        ))}
-        {piston(m) && (
-          <details>
-            <summary>
-              Firing order
-              <ChevronDown />
-            </summary>
-            <div className="firing">
-              {m.order.map((n, j) => {
-                const phase = mod(angle - (720 * j) / m.n, 720);
-                const active = enabled(p, n - 1);
-                return (
-                  <button
-                    key={n}
-                    aria-pressed={active}
-                    title={
-                      (active ? "Cut fuel to" : "Enable") + " cylinder " + n
-                    }
-                    className={
-                      active
-                        ? phase >= 360 && phase < 540
-                          ? "firingNow"
-                          : ""
-                        : "off"
-                    }
-                    onClick={() => set({ ...p, cut: p.cut ^ (1 << (n - 1)) })}
-                  >
-                    {n}
-                  </button>
-                );
-              })}
-            </div>
-            <p>
-              Toggle fuel to each cylinder. Disabled cylinders still compress
-              and pump air.
-            </p>
-          </details>
-        )}
-      </div>
+      {physics || (
+        <div className="scroll" key={m.id}>
+          {controls(m).map((s, i) => (
+            <details key={s.title} open={i < 2}>
+              <summary>
+                {s.title}
+                <ChevronDown />
+              </summary>
+              <div className="params">
+                {s.items.map((c) => (
+                  <Adjustment
+                    key={c.key}
+                    v={p[c.key]}
+                    c={c}
+                    change={(v) => set({ ...p, [c.key]: v })}
+                  />
+                ))}
+              </div>
+            </details>
+          ))}
+          {piston(m) && (
+            <details>
+              <summary>
+                Firing order
+                <ChevronDown />
+              </summary>
+              <div className="firing">
+                {m.order.map((n, j) => {
+                  const phase = mod(angle - (720 * j) / m.n, 720);
+                  const active = enabled(p, n - 1);
+                  return (
+                    <button
+                      key={n}
+                      aria-pressed={active}
+                      title={
+                        (active ? "Cut fuel to" : "Enable") + " cylinder " + n
+                      }
+                      className={
+                        active
+                          ? phase >= 360 && phase < 540
+                            ? "firingNow"
+                            : ""
+                          : "off"
+                      }
+                      onClick={() => set({ ...p, cut: p.cut ^ (1 << (n - 1)) })}
+                    >
+                      {n}
+                    </button>
+                  );
+                })}
+              </div>
+              <p>
+                Toggle fuel to each cylinder. Disabled cylinders still compress
+                and pump air.
+              </p>
+            </details>
+          )}
+        </div>
+      )}
       <div className="save">
         <button onClick={save}>
           <BookmarkPlus />

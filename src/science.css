@@ -1,0 +1,181 @@
+.switchPanel,
+.switchPanel button {
+  display: flex;
+  gap: 6px;
+  height: 100%;
+  align-items: center;
+  font-weight: 600;
+  font-size: 13px;
+  letter-spacing: -0.2px;
+}
+.switchPanel button {
+  position: relative;
+  padding-inline: 4px;
+  color: var(--muted);
+}
+.switchPanel button[aria-pressed="true"] {
+  color: #f5f7fa;
+}
+.switchPanel button[aria-pressed="true"] svg,
+.science h3 svg {
+  color: var(--hot);
+}
+.switchPanel button[aria-pressed="true"]:after {
+  content: "";
+  position: absolute;
+  height: 2px;
+  background: var(--hot);
+  left: 0;
+  right: 0;
+  bottom: -1px;
+}
+.switchPanel svg,
+.science h3 svg {
+  width: 16px;
+}
+aside > .panelTitle {
+  padding-left: 16px;
+  padding-right: 15px;
+}
+.science {
+  font-size: 12px;
+}
+.science section {
+  padding: 19px 21px 18px;
+  border-bottom: 1px solid var(--stroke);
+}
+.science h3 {
+  margin: 0 0 17px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 580;
+  letter-spacing: -0.13px;
+}
+.science h3 span {
+  margin-left: auto;
+  color: #b8c2d1;
+  font-weight: 450;
+  font-size: 12px;
+}
+.science p {
+  font-size: 11.5px;
+  line-height: 1.56;
+  margin: 13px 0 0;
+  color: var(--muted);
+}
+.science .limit {
+  color: var(--hot);
+}
+.science section > div:last-child {
+  padding-bottom: 0;
+}
+.scienceRows {
+  display: grid;
+  gap: 9px;
+  margin: 0;
+  color: #b2b8c5;
+}
+.scienceRows > div,
+.scope > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.scienceRows dd {
+  font: 500 12px var(--mono);
+  margin: 0;
+  color: #e9edf1;
+}
+.scienceRows small {
+  font-size: 10.5px;
+  color: #a0a8b6;
+}
+.ports {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 17px;
+}
+.ports > div,
+.scope {
+  border: 1px solid #2f333c;
+  background: #1b1e24;
+  border-radius: 8px;
+  padding: 12px;
+}
+.ports span {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 580;
+}
+.ports svg {
+  width: 14px;
+  height: 14px;
+}
+.ports b {
+  display: block;
+  margin: 6px 0;
+  font-weight: 570;
+  letter-spacing: -0.5px;
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.ports small {
+  display: block;
+  color: #c1c8d6;
+  font: 11px var(--mono);
+  margin-top: 4px;
+}
+.scope {
+  margin-bottom: 16px;
+  font-size: 11px;
+}
+.scope > div strong {
+  font-weight: 530;
+  color: #e6eaf0;
+}
+.scope > div span,
+.scope > div small {
+  font: 10px var(--mono);
+  color: #adb4c2;
+}
+.scope > svg {
+  margin: 11px 0 6px;
+  width: 100%;
+  height: auto;
+}
+.stationStrip {
+  margin-top: 15px;
+  display: grid;
+  gap: 7px;
+}
+.stationStrip > div {
+  display: grid;
+  grid-template-columns: 79px minmax(0, 1fr) 53px;
+  align-items: center;
+  gap: 6px;
+  font: 11px var(--mono);
+  text-align: right;
+}
+.stationStrip label {
+  font:
+    11px "Inter Variable",
+    sans-serif;
+  color: #aeb5c3;
+  text-align: left;
+}
+.stationStrip span {
+  border-radius: 6px;
+  height: 5px;
+  background: #343944;
+}
+.stationStrip i {
+  height: 5px;
+  display: block;
+  border-radius: 6px;
+  background: linear-gradient(to right, #e56d3d, #ffd195);
+}
