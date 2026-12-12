@@ -392,7 +392,7 @@ export function controls(m: Machine): Section[] {
       c("ambient", "Ambient temperature", 25, -15, 55, "°C"),
       c(
         "inertia",
-        "Inertia",
+        combustionEngine(m) ? "Base inertia" : "Inertia",
         s ? 0.08 : electric(m) ? (pm ? 0.12 : 0.025) : 0.08 + 0.035 * m.n,
         0.005,
         1,

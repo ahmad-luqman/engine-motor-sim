@@ -42,7 +42,7 @@ import {
   displacement,
   type Machine,
 } from "./sim/catalog";
-import { initial, advance, sweep, evaluate } from "./sim/bench";
+import { initial, advance, sweep, retune, scrub } from "./sim/bench";
 import { Library, MachineIcon, Modal, Parameters, Telemetry } from "./widgets";
 import { Builder } from "./builder";
 import { Sound } from "./audio";
@@ -152,7 +152,7 @@ function App() {
     frame.current =
       m.kind === "ramjet"
         ? advance(m, p, current, 0.02, rate)
-        : { ...current, angle: degrees ?? (current.angle + 5) % period };
+        : scrub(m, current, degrees ?? (current.angle + 5) % period);
     stage.current?.draw(frame.current, true);
     update(frame.current);
   }
@@ -191,6 +191,8 @@ function App() {
     p.rod,
     p.cr,
     p.pairs,
+    p.material,
+    p.magnet,
     p.diameter,
     p.ecc,
     p.radius,
@@ -229,11 +231,7 @@ function App() {
   useEffect(() => {
     if (!play) {
       const old = frame.current;
-      if (previousSettings.current !== p)
-        frame.current = {
-          ...old,
-          r: evaluate(m, p, aviation(m) ? p.mach : old.r.rpm, old.temp),
-        };
+      if (previousSettings.current !== p) frame.current = retune(m, p, old);
       update(frame.current);
       stage.current?.draw(frame.current, true);
     }

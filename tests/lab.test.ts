@@ -101,3 +101,39 @@ test("every preset retains legacy parameter import and finite thermal state", ()
     }
   }
 });
+import { scrub, retune } from "../src/sim/bench";
+import { phaseCurrents } from "../src/sim/electric";
+test("shaft scrubbing follows PM flux while an independent field stays put", () => {
+  for (const id of ["bldc", "pmsm", "induction", "dc"]) {
+    const m = getMachine(id),
+      p = defaults(m);
+    const f = initial(m, p),
+      next = scrub(m, f, 517);
+    near(next.fieldAngle, ["dc", "induction"].includes(id) ? 0 : 157);
+    for (let a = 0; a < 360; a += 11) {
+      const currents = phaseCurrents(m, p, a, 23, 0.2, 0.4);
+      if (id !== "dc")
+        near(
+          currents.reduce((a, b) => a + b, 0),
+          0,
+        );
+      if (id === "pmsm")
+        near(
+          currents.reduce((a, b) => a + b * b, 0),
+          1.5 * 23 ** 2,
+        );
+      if (id === "bldc")
+        near(
+          currents.reduce((a, b) => a + Math.abs(b), 0),
+          46,
+        );
+    }
+  }
+});
+test("tuning at rest changes heat transfer without advancing the wall temperature", () => {
+  const s = initial(i4, base);
+  const t = retune(i4, { ...base, cooling: 150, material: 2 }, s);
+  assert.notEqual(s.body.tau, t.body.tau);
+  near(t.body.temp, s.body.temp);
+  near(t.time, s.time);
+});

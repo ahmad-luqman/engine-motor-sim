@@ -76,7 +76,8 @@ export const initial = (m: Machine, p: Params): Frame => {
       0,
       p.ambient,
     ),
-    fieldAngle: 0,
+    fieldAngle:
+      electric(m) && m.kind !== "dc" && m.kind !== "induction" ? 78 : 0,
     time: 0,
     flow: 0,
     angle: 438,
@@ -168,5 +169,28 @@ export function advance(
     r,
     temp,
     load,
+  };
+}
+
+// Parameter edits at rest change the operating point and heat flux, while
+// preserving stored energy in the thermal node and its elapsed time.
+export function retune(m: Machine, p: Params, f: Frame): Frame {
+  const r = evaluate(m, p, aviation(m) ? p.mach : f.r.rpm, f.temp);
+  return {
+    ...f,
+    r,
+    body: body(m, p, r, f.body.temp, 0, f.temp),
+    load: aviation(m) ? 0 : brake(m, p, r.rpm),
+  };
+}
+export function scrub(m: Machine, frame: Frame, angle: number): Frame {
+  // A manual shaft adjustment leaves the AC supply phase unchanged.
+  return {
+    ...frame,
+    angle,
+    fieldAngle:
+      m.kind === "bldc" || m.kind === "pmsm"
+        ? mod(angle, 360)
+        : frame.fieldAngle,
   };
 }

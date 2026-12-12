@@ -89,7 +89,7 @@ export function motor(
   details.push(
     [pm ? "q-axis current" : "Current", current, "A"],
     ["Resistance", R, "Ω"],
-    ["Copper loss", heat, "W"],
+    [ac ? "Total winding loss" : "Winding loss", heat, "W"],
     ["Mechanical loss", drag * w, "W"],
     ["Winding temperature", temp, "°C"],
     ["Supply power", input / 1000, "kW"],
@@ -125,4 +125,42 @@ export function motor(
           ? clamp(((torque - drag) * w) / input)
           : 0,
   });
+}
+
+// Instantaneous phase references for the display. The balanced winding
+// basis uses the rotor d-axis (PM) or the rotating supply flux (induction).
+// BLDC uses ideal 120° block commutation. No switching ripple is resolved.
+export function phaseCurrents(
+  m: Machine,
+  p: Params,
+  fieldAngle: number,
+  amps: number,
+  slip: number,
+  resistance: number,
+) {
+  if (m.kind === "dc") return [amps];
+  const theta = ((fieldAngle * Math.PI) / 180) * p.pairs;
+  if (m.kind === "bldc") {
+    const sector = ((Math.floor((theta * 3) / Math.PI + 0.5) % 6) + 6) % 6;
+    return [
+      [0, 1, -1],
+      [-1, 1, 0],
+      [-1, 0, 1],
+      [0, -1, 1],
+      [1, -1, 0],
+      [1, 0, -1],
+    ][sector].map((v) => v * amps);
+  }
+  const ac = m.kind === "induction";
+  const X = ac ? Math.PI * 2 * p.freq * p.inductance * 0.001 : 0;
+  const lag = ac
+    ? Math.atan2(
+        X * Math.abs(slip),
+        p.rotorR * Math.sign(slip) + resistance * Math.abs(slip),
+      )
+    : 0;
+  const peak = ac ? Math.SQRT2 * amps : amps;
+  return [0, 1, 2].map(
+    (i) => -peak * Math.sin(theta - (i * 2 * Math.PI) / 3 - lag),
+  );
 }
