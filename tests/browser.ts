@@ -287,6 +287,26 @@ await withChrome(async (browser, base) => {
     await title("Close");
     console.log("OK", m.name);
   }
+  await page.setViewportSize({ width: 390, height: 845 });
+  await click(".machine");
+  await page.locator(".choices button").first().click();
+  await title("Part labels (L)");
+  await page.locator(".labels").getByText("Exhaust header").click();
+  await page.locator(".partProbe").waitFor();
+  assert.ok(
+    await page.evaluate(() => {
+      const scene = document.querySelector("canvas")!.getBoundingClientRect();
+      const card = document.querySelector(".part")!.getBoundingClientRect();
+      const labels = document.querySelector(".labels")!.getBoundingClientRect();
+      return (
+        card.top >= scene.bottom &&
+        Math.abs(scene.top - labels.top) < 1 &&
+        Math.abs(scene.height - labels.height) < 1
+      );
+    }),
+  );
+  await title("Dismiss");
+  await title("Part labels (L)");
   for (const width of [360, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 840 });
     for (const name of ["Simulator", "Dyno", "Learn"]) {

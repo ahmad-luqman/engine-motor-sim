@@ -185,6 +185,13 @@ main {
   flex-direction: column;
   position: relative;
 }
+.stageArea {
+  display: flex;
+  position: relative;
+  min-height: 0;
+  flex-direction: column;
+  flex: 1;
+}
 .viewport {
   flex: 1;
   min-height: 0;
@@ -1092,9 +1099,37 @@ kbd {
   summary {
     height: 44px;
   }
-  .expanded .viewport {
+  .stageArea {
+    flex: none;
+  }
+  .expanded .stageArea {
     height: 100dvh;
   }
+  .expanded .viewport {
+    flex: 1;
+    min-height: 350px;
+  }
+  .labels {
+    inset: 12% 0 10%;
+  }
+  .part {
+    position: relative;
+    width: 100%;
+    left: auto;
+    bottom: auto;
+    border-radius: 0;
+    border-width: 1px 0 0;
+    padding: 14px 17px;
+    font-size: 13px;
+  }
+  .part p {
+    font-size: 12px;
+    margin-top: 6px;
+  }
+  .partProbe {
+    gap: 8px;
+  }
+
   .choices button {
     gap: 7px;
     padding: 7px;

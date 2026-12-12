@@ -76,7 +76,8 @@ export function fit(
     map = bounds(".mapButtons"),
     values = bounds(".liveProbe"),
     play = bounds(".playback");
-  const machine = viewport.parentElement
+  const machine = viewport
+    .closest(".work")
     ?.querySelector(".machine")
     ?.getBoundingClientRect();
   const mobile = window.matchMedia("(max-width:780px)").matches;

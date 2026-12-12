@@ -387,149 +387,151 @@ function App() {
       </header>
       <main>
         <div className="work">
-          <div className={"viewport " + (page ? "hidden" : "")}>
-            <div className="floor"></div>
-            <div className="shadow"></div>
-            <canvas ref={canvas} aria-label="3D machine assembly" />
-            {renderError && (
-              <p className="no3d">
-                WebGL 2 is unavailable. The solver, dyno and data tools remain
-                active.
-              </p>
-            )}
-            <div
-              ref={layer}
-              className={"labels " + (labels ? "visible" : "")}
-            />
-            <Maps
-              {...shared}
-              mode={mode}
-              change={setMode}
-              inspect={() => {
-                expand(false);
-                togglePanel(true);
-              }}
-            />
-            <div className="views">
-              {views.map((s, i) => {
-                const Icon = [Layers, Box, Boxes][i];
-                return (
-                  <button
-                    className={s === view ? "current" : ""}
-                    key={s}
-                    onClick={() => setView(s)}
-                    title={s}
-                  >
-                    <Icon />
-                    <span>{s}</span>
-                  </button>
-                );
-              })}
-            </div>
-            {showLight && (
-              <LightingPanel
-                light={light}
-                set={setLight}
-                close={() => openLight(false)}
-              />
-            )}
-            <div className="tools">
-              <button
-                title="Reset camera"
-                onClick={() => stage.current?.home()}
-              >
-                <Scan />
-              </button>
-              <button
-                title="Axial view"
-                onClick={() => stage.current?.axial(m)}
-              >
-                <ScanLine />
-              </button>
-              <button
-                className={labels ? "on" : ""}
-                title="Part labels (L)"
-                onClick={() => label(!labels)}
-              >
-                <Tags />
-              </button>
-              <button
-                title="Lighting and quality"
-                aria-expanded={showLight}
-                className={showLight ? "on" : ""}
-                onClick={() => openLight(!showLight)}
-              >
-                <SunMedium />
-              </button>
-              <button title="Save transparent PNG" onClick={screenshot}>
-                <Camera />
-              </button>
-              <button
-                title={full ? "Exit focus mode" : "Focus mode"}
-                onClick={() => expand(!full)}
-              >
-                {full ? <Minimize /> : <Maximize />}
-              </button>
-            </div>
-            <div className="status">
-              <i className={play ? "" : "paused"} />
-              {play ? "Running" : "Paused"}
-              {f.r.warning && <span>{f.r.warning}</span>}
-            </div>
-            <div className="playback">
-              <button title="Restart" onClick={reset}>
-                <RotateCcw />
-              </button>
-              <button
-                className="transport"
-                title={play ? "Pause" : "Play"}
-                onClick={() => setPlay(!play)}
-              >
-                {play ? (
-                  <Pause fill="currentColor" />
-                ) : (
-                  <Play fill="currentColor" />
-                )}
-              </button>
-              <button
-                title={m.kind === "ramjet" ? "Step flow" : "Step 5°"}
-                onClick={() => step()}
-              >
-                <StepForward />
-              </button>
-              <div className="divider" />
-              {!play && m.kind !== "ramjet" ? (
-                <label className="scrub">
-                  <input
-                    type="range"
-                    aria-label="Shaft angle"
-                    min={0}
-                    max={period - 1}
-                    value={Math.floor(f.angle % period)}
-                    onChange={(e) => step(+e.target.value)}
-                  />
-                  {Math.floor(f.angle % period)}°
-                </label>
-              ) : (
-                <label title="Visual shaft speed">
-                  <select
-                    aria-label="Visual shaft speed"
-                    value={rate}
-                    onChange={(e) => setRate(+e.target.value)}
-                  >
-                    {[256, 128, 64, 32, 16, 8, 4, 2, 1].map((n) => (
-                      <option key={n} value={1 / n}>
-                        {n === 1 ? "1" : "1/" + n}×
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown />
-                </label>
+          <div className={"stageArea " + (page ? "hidden" : "")}>
+            <div className="viewport">
+              <div className="floor"></div>
+              <div className="shadow"></div>
+              <canvas ref={canvas} aria-label="3D machine assembly" />
+              {renderError && (
+                <p className="no3d">
+                  WebGL 2 is unavailable. The solver, dyno and data tools remain
+                  active.
+                </p>
               )}
-            </div>
-            <div className="orbitHint">
-              <Mouse />
-              Drag to orbit
+              <div
+                ref={layer}
+                className={"labels " + (labels ? "visible" : "")}
+              />
+              <Maps
+                {...shared}
+                mode={mode}
+                change={setMode}
+                inspect={() => {
+                  expand(false);
+                  togglePanel(true);
+                }}
+              />
+              <div className="views">
+                {views.map((s, i) => {
+                  const Icon = [Layers, Box, Boxes][i];
+                  return (
+                    <button
+                      className={s === view ? "current" : ""}
+                      key={s}
+                      onClick={() => setView(s)}
+                      title={s}
+                    >
+                      <Icon />
+                      <span>{s}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {showLight && (
+                <LightingPanel
+                  light={light}
+                  set={setLight}
+                  close={() => openLight(false)}
+                />
+              )}
+              <div className="tools">
+                <button
+                  title="Reset camera"
+                  onClick={() => stage.current?.home()}
+                >
+                  <Scan />
+                </button>
+                <button
+                  title="Axial view"
+                  onClick={() => stage.current?.axial(m)}
+                >
+                  <ScanLine />
+                </button>
+                <button
+                  className={labels ? "on" : ""}
+                  title="Part labels (L)"
+                  onClick={() => label(!labels)}
+                >
+                  <Tags />
+                </button>
+                <button
+                  title="Lighting and quality"
+                  aria-expanded={showLight}
+                  className={showLight ? "on" : ""}
+                  onClick={() => openLight(!showLight)}
+                >
+                  <SunMedium />
+                </button>
+                <button title="Save transparent PNG" onClick={screenshot}>
+                  <Camera />
+                </button>
+                <button
+                  title={full ? "Exit focus mode" : "Focus mode"}
+                  onClick={() => expand(!full)}
+                >
+                  {full ? <Minimize /> : <Maximize />}
+                </button>
+              </div>
+              <div className="status">
+                <i className={play ? "" : "paused"} />
+                {play ? "Running" : "Paused"}
+                {f.r.warning && <span>{f.r.warning}</span>}
+              </div>
+              <div className="playback">
+                <button title="Restart" onClick={reset}>
+                  <RotateCcw />
+                </button>
+                <button
+                  className="transport"
+                  title={play ? "Pause" : "Play"}
+                  onClick={() => setPlay(!play)}
+                >
+                  {play ? (
+                    <Pause fill="currentColor" />
+                  ) : (
+                    <Play fill="currentColor" />
+                  )}
+                </button>
+                <button
+                  title={m.kind === "ramjet" ? "Step flow" : "Step 5°"}
+                  onClick={() => step()}
+                >
+                  <StepForward />
+                </button>
+                <div className="divider" />
+                {!play && m.kind !== "ramjet" ? (
+                  <label className="scrub">
+                    <input
+                      type="range"
+                      aria-label="Shaft angle"
+                      min={0}
+                      max={period - 1}
+                      value={Math.floor(f.angle % period)}
+                      onChange={(e) => step(+e.target.value)}
+                    />
+                    {Math.floor(f.angle % period)}°
+                  </label>
+                ) : (
+                  <label title="Visual shaft speed">
+                    <select
+                      aria-label="Visual shaft speed"
+                      value={rate}
+                      onChange={(e) => setRate(+e.target.value)}
+                    >
+                      {[256, 128, 64, 32, 16, 8, 4, 2, 1].map((n) => (
+                        <option key={n} value={1 / n}>
+                          {n === 1 ? "1" : "1/" + n}×
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown />
+                  </label>
+                )}
+              </div>
+              <div className="orbitHint">
+                <Mouse />
+                Drag to orbit
+              </div>
             </div>
             {part && (
               <div className="part">

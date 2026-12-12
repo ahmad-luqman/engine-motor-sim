@@ -14,7 +14,9 @@ export function placeLabels(
   const viewport = layer.parentElement!;
   const bounds = (key: string) =>
     viewport.querySelector(key)?.getBoundingClientRect();
-  const part = bounds(".part");
+  const part = viewport.parentElement
+    ?.querySelector(".part")
+    ?.getBoundingClientRect();
   const bottom = Math.min(
     rect.height - 17,
     (bounds(".playback")?.top ?? rect.bottom) - rect.top - 19,

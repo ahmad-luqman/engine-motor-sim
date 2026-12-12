@@ -291,7 +291,7 @@ aside > .panelTitle {
   margin-top: 7px;
 }
 .labels.visible ~ .maps .liveProbe,
-.maps:has(~ .part) .liveProbe {
+.stageArea:has(> .part) .liveProbe {
   display: none;
 }
 @media (max-height: 810px) {
