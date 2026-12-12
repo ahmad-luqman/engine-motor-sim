@@ -107,10 +107,14 @@ function GasChart({
   set: (p: Params) => void;
 }) {
   const [index, seek] = useState(40);
+  const [cumulative, toggle] = useState(false);
   const rows = useMemo(() => distribution(p.sampleTemp), [p.sampleTemp]);
   const keys = ["H2O", "CO2", "N2"] as const;
   const series = keys.map((k) =>
-    rows.map((row) => ({ x: row.speed_m_s, y: 1000 * row[k] })),
+    rows.map((row) => ({
+      x: row.speed_m_s / 1000,
+      y: cumulative ? row[`${k}_below_pct`] : 1000 * row[k],
+    })),
   );
   return (
     <>
@@ -135,18 +139,37 @@ function GasChart({
         })}
       </div>
       <div className="chartBox">
-        <div className="legend">
-          <b>{rows[index].speed_m_s} m/s</b>
-          {series.map((s, i) => (
-            <span key={i} style={{ color: colors[i] }}>
-              {species[i].formula} · {fmt(s[index].y, 3)}
-            </span>
-          ))}
+        <div className="distributionDisplay">
+          <div className="legend">
+            <b>≤ {fmt(rows[index].speed_m_s / 1000, 2)} km/s</b>
+            {keys.map((k, i) => (
+              <span key={k} style={{ color: colors[i] }}>
+                {species[i].formula} · {fmt(rows[index][`${k}_below_pct`], 2)}%
+              </span>
+            ))}
+          </div>
+          <div className="pills">
+            {["Density", "Cumulative"].map((label, i) => (
+              <button
+                key={label}
+                aria-pressed={cumulative === !!i}
+                className={cumulative === !!i ? "selected" : ""}
+                onClick={() => toggle(!!i)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
         <Plot
           series={series}
-          xLabel="Molecular speed (m/s)"
-          yLabel="Speed density per km/s"
+          xLabel="Molecular speed (km/s)"
+          yLabel={
+            cumulative
+              ? "Molecules at or below speed (%)"
+              : "Speed density per km/s"
+          }
+          shade={!cumulative}
           index={index}
           select={seek}
         />
@@ -160,8 +183,10 @@ function GasChart({
       </div>
       <p>
         All three samples are at {fmt(p.sampleTemp, 0)} K. Lighter molecules
-        move faster on average. The area under a curve between two speeds gives
-        the fraction of molecules in that range when speed is expressed in km/s.
+        move faster on average.{" "}
+        {cumulative
+          ? "Each curve gives the percentage of molecules at or below the selected speed."
+          : "The shaded area under each curve gives the fraction of molecules at or below the selected speed."}{" "}
         The plot ends at 4 km/s.
       </p>
       <p>
@@ -171,7 +196,7 @@ function GasChart({
       </p>
       <button className="text" onClick={() => csv(rows, m.id + "-molecules")}>
         <Download />
-        Speed densities per m/s
+        Speed densities per m/s and cumulative fractions
       </button>
     </>
   );

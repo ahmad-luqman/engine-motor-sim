@@ -4,6 +4,7 @@ import {
   gasSample,
   species,
   speedDensity,
+  fractionBelow,
   distribution,
   R,
 } from "../src/sim/molecules";
@@ -51,4 +52,22 @@ test("Maxwell distribution normalizes and recovers both tabulated moments", () =
     }
   assert.ok(gasSample(0, 500).mean > gasSample(1, 500).mean);
   assert.equal(distribution(800).length, 201);
+});
+test("cumulative probabilities match integrated gas speed densities through the tail", () => {
+  for (const T of [500, 850, 1200])
+    for (const gas of species.keys()) {
+      const u = gasSample(gas, T).mode;
+      near(fractionBelow(u, -1), 0);
+      near(fractionBelow(u, u), 0.42759329552912, 1e-12);
+      let area = 0;
+      for (let v = 0; v <= 4000; v++) {
+        if (v % 20 === 0) near(fractionBelow(u, v), area, 1e-10);
+        area +=
+          (speedDensity(u, v) +
+            4 * speedDensity(u, v + 0.5) +
+            speedDensity(u, v + 1)) /
+          6;
+      }
+      near(fractionBelow(u, 10 * u), 1);
+    }
 });

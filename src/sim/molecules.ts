@@ -85,11 +85,42 @@ export function speedDensity(mode: number, v: number) {
     : (4 * x * x * Math.exp(-x * x)) / (Math.sqrt(Math.PI) * mode);
 }
 
+// Integral of the Maxwell speed density from zero to v. Expanding
+// P(3/2, x²) in positive terms avoids cancellation near zero.
+export function fractionBelow(mode: number, v: number) {
+  if (v <= 0) return 0;
+  const x = v / mode;
+  if (x >= 6.5) return 1; // omitted tail is below double precision
+  const z = x * x;
+  let term = 1,
+    sum = 1;
+  for (let n = 1; n <= 150; n++) {
+    term *= z / (n + 1.5);
+    sum += term;
+    if (term <= sum * Number.EPSILON) break;
+  }
+  return Math.min(
+    1,
+    (4 * x ** 3 * Math.exp(-z) * sum) / (3 * Math.sqrt(Math.PI)),
+  );
+}
+
 export function distribution(T: number) {
   const modes = species.map((_, i) => gasSample(i, T).mode);
   return Array.from({ length: 201 }, (_, i) => {
     const speed_m_s = i * 20;
     const [H2O, CO2, N2] = modes.map((mode) => speedDensity(mode, speed_m_s));
-    return { speed_m_s, H2O, CO2, N2 };
+    const [H2O_below_pct, CO2_below_pct, N2_below_pct] = modes.map(
+      (mode) => 100 * fractionBelow(mode, speed_m_s),
+    );
+    return {
+      speed_m_s,
+      H2O,
+      CO2,
+      N2,
+      H2O_below_pct,
+      CO2_below_pct,
+      N2_below_pct,
+    };
   });
 }

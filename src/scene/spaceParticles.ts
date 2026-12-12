@@ -65,9 +65,9 @@ export function particles(root: Parent, m: Machine): Effect {
         if (s.type !== "gas") return;
         const t = (f.flow * 64 * s.rms) / 1900;
         g.position.set(
-          0.75 * bounce(4 * seed(i + 31) + t * vx),
-          1.13 * bounce(4 * seed(i + 103) + t * vy),
-          0.84 * bounce(4 * seed(i + 207) + t * vz),
+          0.75 * bounce(4 * seed(i + 31) + (t * vx) / 0.75),
+          1.13 * bounce(4 * seed(i + 103) + (t * vy) / 1.13),
+          0.84 * bounce(4 * seed(i + 207) + (t * vz) / 0.84),
         );
         g.rotation.set(i + t * vx * 1.5, i * 4.3 + t * vz, t * vy);
         const water = s.gas === 0,

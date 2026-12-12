@@ -68,8 +68,10 @@ export function Plot({
   yLabel,
   index,
   select,
+  shade = false,
 }: {
   series: XY[][];
+  shade?: boolean;
   xLabel: string;
   yLabel: string;
   index: number;
@@ -135,6 +137,21 @@ export function Plot({
       <text x={66 + w / 2} y={bottom + 48} textAnchor="middle">
         {xLabel}
       </text>
+      {shade &&
+        series.map((s, i) => (
+          <polygon
+            key={i}
+            fill={colors[i]}
+            fillOpacity={0.14}
+            points={[
+              { x: s[0].x, y: 0 },
+              ...s.slice(0, index + 1),
+              { x: s[index].x, y: 0 },
+            ]
+              .map((pt) => X(pt.x).toFixed(2) + "," + Y(pt.y).toFixed(2))
+              .join(" ")}
+          />
+        ))}
       {series.map((s, i) => (
         <polyline
           key={i}

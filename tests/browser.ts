@@ -344,6 +344,13 @@ await withChrome(async (browser, base) => {
       await check();
       if (m.id === "liquid") {
         await exact("Compare gases");
+        assert.match(await text(".distributionDisplay"), /34.77%/);
+        assert.equal(await page.locator(".chartBox .plot polygon").count(), 3);
+        await exact("Cumulative");
+        await page.getByLabel("Inspect molecular speed").press("Home");
+        assert.match(await text(".distributionDisplay"), /0.00%/);
+        await page.getByLabel("Inspect molecular speed").press("End");
+        await exact("Density");
         await page.locator(".moleculeTiles button").nth(1).click();
         await page.locator("#sampleTemp").press("End");
         await check();
