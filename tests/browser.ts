@@ -172,6 +172,10 @@ await withChrome(async (browser, base) => {
   await page.keyboard.press("Escape");
   await page.getByText("Firing order", { exact: true }).click();
   await title("Cut fuel to cylinder 1");
+  await page
+    .locator(".status")
+    .getByText("3 / 4 enabled", { exact: true })
+    .waitFor();
   assert.match(await text(".status"), /3 . 4/);
   await title("Enable cylinder 1");
   await page.getByText("Details", { exact: true }).click();

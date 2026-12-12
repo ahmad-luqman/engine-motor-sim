@@ -50,6 +50,7 @@ import {
   electric,
   displacement,
   type Machine,
+  type Params,
 } from "./sim/catalog";
 import { initial, advance, sweep, retune, scrub } from "./sim/bench";
 import { Library, MachineIcon, Modal, Parameters, Telemetry } from "./widgets";
@@ -71,7 +72,7 @@ const pages = ["Simulator", "Dyno", "Learn"];
 const views: View[] = ["Cutaway", "Assembled", "Exploded"];
 function App() {
   const [m, setMachine] = useState(() => getMachine(location.hash.slice(1)));
-  const [p, setParams] = useState(() => defaults(m));
+  const [p, assignParams] = useState(() => defaults(m));
   const [page, setPage] = useState(0),
     [modal, show] = useState(""),
     [play, setPlay] = useState(true),
@@ -104,11 +105,20 @@ function App() {
     setPart(name);
     setUnit(index);
   }
+  function setParams(q: Params) {
+    // A paused edit has no subsequent integration step. Publish parameters
+    // and the new operating point in one React update, preserving thermal state.
+    if (!play) {
+      frame.current = retune(m, q, frame.current);
+      update(frame.current);
+    }
+    assignParams(q);
+  }
   function choose(item: Machine, q = defaults(item)) {
     frame.current = initial(item, q);
     recorder.current.reset(frame.current, q);
     setMachine(item);
-    setParams(q);
+    assignParams(q);
     update(frame.current);
     pick("");
     close();
@@ -199,7 +209,6 @@ function App() {
   useEffect(() => {
     stage.current?.configure(light);
   }, [light]);
-  const previousSettings = useRef(p);
   const prev = useRef("");
   useEffect(() => {
     const key = m.id + view;
@@ -277,12 +286,9 @@ function App() {
   useEffect(() => {
     if (stage.current) stage.current.params = p;
     if (!play) {
-      const old = frame.current;
-      if (previousSettings.current !== p) frame.current = retune(m, p, old);
       update(frame.current);
       stage.current?.draw(frame.current, true);
     }
-    previousSettings.current = p;
     let id = 0,
       last = performance.now(),
       report = 0;
