@@ -8,14 +8,14 @@ Run `npm run --silent bench -- point i4 rpm=3600` or substitute an ID and the ov
 
 | ID | Override | Torque or thrust | Output | Efficiency |
 | --- | --- | ---: | ---: | ---: |
-| i4 | rpm=3600 | 107.19 N·m | 40.41 kW | 29.98% |
-| r2 | rpm=3600 | 123.45 N·m | 46.54 kW | 26.34% |
+| i4 | rpm=3600 | 106.89 N·m | 40.30 kW | 29.96% |
+| r2 | rpm=3600 | 123.23 N·m | 46.46 kW | 26.32% |
 | alpha | rpm=1200 | 20.49 N·m | 2.575 kW | 45.29% |
 | dc | rpm=3000 | 2.073 N·m | 0.651 kW | 83.65% |
-| fan | mach=0.78 | 27.094 kN | 6.282 MW | 29.36% |
-| ram | mach=2 | 40.636 kN | 23.981 MW | 23.03% |
+| fan | mach=0.78 | 27.098 kN | 6.283 MW | 29.37% |
+| ram | mach=2 | 40.641 kN | 23.984 MW | 23.04% |
 
-The live brake changes speed until torque balances. The default i4 reaches about 3,800 rpm after five simulated seconds. A dyno point at 3,600 rpm holds that speed externally.
+The live brake changes speed until torque balances. The default i4 reaches about 3,794 rpm after five simulated seconds. A dyno point at 3,600 rpm holds that speed externally.
 
 ## Shaft, traces and time
 
@@ -25,7 +25,7 @@ Internal calculations use Pa, m³, kg, K, J, W and N·m. The interface supplies 
     J dω/dt = τshaft − τbrake + τstarter
     τbrake = τreference (load/100) [0.16 + 4.7 (rpm/rated)²]
 
-The adjustable brake is a test load. Reference torque is 90 N·m/L for piston presets, 150 N·m/L for rotaries, 25 N·m for the Stirling, and 7, 40 or 110 N·m for the electrical families. A starting assist tapers out at 500 rpm for a fueled combustion engine. Reverse rotation is excluded. A numerical bench ceiling of 120% of rated speed is reported explicitly.
+The [material model](MATERIALS.md) adds an estimate of the piston or rotor inertia to the base shaft inertia. The adjustable brake is a test load. Reference torque is 90 N·m/L for piston presets, 150 N·m/L for rotaries, 25 N·m for the Stirling, and 7, 40 or 110 N·m for the electrical families. A starting assist tapers out at 500 rpm for a fueled combustion engine. Reverse rotation is excluded. A numerical bench ceiling of 120% of rated speed is reported explicitly.
 
 The browser limits each elapsed increment to 0.1 s. Maximum substeps are 1/160 s on thermal machines and 1/2000 s on electrical machines. The usual explicit shaft step switches to a bracketed backward Euler solve when the specified thermal or induction torque crosses equilibrium in a step. Very slow rendering can make simulation time fall behind wall time. Pausing stops integration. Stepping or scrubbing a shaft inspects phase at the selected operating point.
 
@@ -60,9 +60,28 @@ A normalized Wiebe curve distributes heat. For elapsed burn fraction z clipped t
     p1 = p0(V0/V1)^γ + (γ − 1) ΔQ/Vm (Vm/V1)^γ
     ΔW = ΔQ + (p0V0 − p1V1)/(γ − 1)
 
-The one-degree loop splits adiabatic compression or expansion around an isochoric pulse at mid-volume. A direct integral of pressure versus volume checks the result. The volume estimate includes clearance gas while fuel mass uses fresh air. Exhaust temperature is an empirical decay from peak temperature. The friction mean effective pressure is 0.68 + 0.58u + 1.1u² bar. Average torque is N times net work per cycle divided by 4π. Disabled cylinders retain their motored loop and friction. The combustion engine power input is fuel mass flow times lower heating value.
+The one-degree loop splits adiabatic compression or expansion around an isochoric pulse at mid-volume. A direct integral of pressure versus volume checks the result. The volume estimate includes clearance gas while fuel mass uses fresh air. The friction mean effective pressure is 0.68 + 0.58u + 1.1u² bar. Average torque is N times net work per cycle divided by 4π. Disabled cylinders retain their motored loop and friction. The combustion engine power input is fuel mass flow times lower heating value.
 
 See [NASA Glenn on Otto-cycle thermodynamics](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/engine-thermodynamic-analysis/) for the ideal-cycle background. TorqueLab adds finite burn duration, pumping and empirical losses.
+
+### Intake, blowdown and port flow
+
+For normalized command c and speed u, let B equal commanded boost in Pa times c. Loss coefficients L and E are the intake and exhaust settings converted from kPa to Pa. The fraction cooled by the intercooler is ε. The assumed compressor efficiency is 0.74.
+
+    intake loss = L u² c²                  (diesel uses L u²)
+    pinlet = max(0.04 pa, pa + B − loss) × (0.2 + 0.8c)
+    ΔTcompressor = Ta [(1 + B/pa)^(2/7) − 1] / 0.74
+    Tinlet = Ta + ΔTsoak + (1 − ε) ΔTcompressor
+    pexhaust = 1.035 pa + E u²
+
+Diesel omits the final throttle multiplier in pinlet. Temperature and absolute pressure set the trapped air mass. Intake pressure losses and exhaust backpressure change the work of the pumping loop. At the end of expansion, gas at Td and pd can cool during blowdown into the exhaust.
+
+    Texpanded = Td min(1, pexhaust/pd)^((γ−1)/γ)
+    Tport = Tinlet + 0.9 (0.4 Td + 0.6 Texpanded − Tinlet)
+
+The 40/60 split and the 10% port heat rejection are empirical. Disabled cylinders contribute air at their own port temperature. The collector takes the mass-weighted mean assuming common specific heat. The default inline-4 at 3,600 rpm admits 45.63 g/s at 37.00°C and exhausts 48.66 g/s at 776.55°C. The difference is fuel mass.
+
+**Explore flow** reconstructs an instantaneous port-rate estimate from the ideal swept-volume derivative. Let q be swept volume divided by displacement. For each cylinder, multiply the mean mass flow through that port by 4π |dq/dθ| during the relevant stroke and zero it when closed. θ is in radians. Each Wankel rotor uses 2π instead of 4π because a port event occurs once per output revolution. The [transport model](../src/sim/transport.ts) allocates air uniformly and fuel only to active cylinders. Integrating over a cycle recovers the original air and exhaust masses. This reconstruction excludes pressure waves, overlap, reverse flow, instantaneous blowdown rates and valve discharge coefficients.
 
 ## Fuel chemistry
 
@@ -101,15 +120,44 @@ Helium occupies hot, cold and regenerator volumes with a common instantaneous pr
 
 Charge is chosen to match mean pressure. Isothermal heat exchange is instantaneous. Regenerator loss increases heater demand while leaving this ideal pressure curve unchanged. With perfect regeneration the indicated efficiency approaches 1 − Tc/Th. A speed-dependent drag reduces brake output. See [Ohio University’s Schmidt analysis](https://people.ohio.edu/urieli/stirling/isothermal/Schmidt.html).
 
+The instantaneous mass of each space is pV/(RHe T) with RHe = 8.314/0.004 J/kg·K. The flow arrows and **Explore flow** use analytical derivatives of these masses with shaft angle. Flow leaving the hot side is −ω dmh/dθ and flow entering the cold side is ω dmc/dθ. Their difference charges or drains the regenerator. The illustrated midpoint assumes equal volumes on each side and uses the mean of the two rates. The integrated transfer over a complete revolution is zero.
+
 ## Electric machines
 
-The copper model uses R(T) = R₂₀ [1 + 0.00393(T − 20°C)]. A lumped thermal mass integrates copper heating minus linear cooling. Assumed heat capacities are 1,800 J/K for DC and BLDC and 15,000 J/K for induction and PMSM. Core loss, magnetic saturation, inverter switching and protection logic are omitted.
+The winding has the same conductor area and length for both metals. The reference resistance is always the copper value at 20°C. The aluminium model scales it by 2.65/1.68. The temperature coefficient α is 0.00393 K⁻¹ for copper and 0.00429 K⁻¹ for aluminium. See [Georgia State’s resistivity table](https://hyperphysics.phy-astr.gsu.edu/hbase/Tables/rstiv.html).
+
+    R(T) = R₂₀,Cu kmetal [1 + α(T − 20°C)]
+    C dT/dt = Presistive − Gcooling (T − Tambient)
+
+Reference copper capacities are 1,800 J/K for DC and BLDC and 15,000 J/K for induction and PMSM. Changing metal scales capacity by the ratio of volumetric heat capacities ρc. The [material comparison](MATERIALS.md) includes the effect of winding temperature on resistance and loss.
+
+For permanent magnets, the model uses a 4 mm magnet, equal magnet and gap areas, relative recoil permeability 1.05, negligible iron reluctance and an assumed leakage factor of 0.84. The magnet temperature is a separate control. Generic NdFeB uses 1.27 T remanence and a reversible slope of −0.0012/K. Ferrite uses 0.41 T and −0.002/K. These coefficients are estimates. For an example of grade-specific values, see [Arnold’s N50 data](https://www.arnoldmagnetics.com/wp-content/uploads/2017/11/N50-151021.pdf#page=1).
+
+    Bgap = 0.84 Br,20 clamp(1 + slope (Tmag − 20°C), 0, 1.12) / (1 + 1.05 gap_mm/4)
+    k = kref Bgap / Bref
+
+The same factor scales PMSM flux linkage ψ. The reference field is the NdFeB value at 20°C with a 0.8 mm gap. The model excludes irreversible demagnetization, core loss, saturation, inverter switching and protection logic.
 
 - **Brushed DC and BLDC** use the averaged law τ = ki and back EMF kω in SI. Target current is clipped between zero and the current limit. It relaxes exponentially with time constant L/R. The BLDC parameter k includes the effects of winding and pole configuration. Electronic commutation is averaged. See the [University of Michigan motor model](https://ctms.engin.umich.edu/CTMS/index.php?example=MotorSpeed&section=SystemModeling).
 - **PMSM** assumes a surface magnet rotor, zero d-axis current and no field weakening. With pole-pair count p and flux linkage ψ, τ = 1.5pψiq. The controller limits iq using (Riq + pωψ)² + (pωLiq)² ≤ Vdc²/3. See [MathWorks on PMSM torque](https://www.mathworks.com/help/simscape-electrical/ref/pmsmtorqueestimator.html).
 - **Induction** uses a balanced three-phase series equivalent circuit. Synchronous speed is ωs = 2πf/p and slip s = 1 − ω/ωs. Phase current magnitude is Vphase |s| / hypot(Rs s + Rr, 2πfLs), where L is the leakage inductance and the final s multiplies L. Air-gap power is 3I²Rr/s and torque is air-gap power divided by ωs. The zero-slip limit is explicit. Negative slip produces braking torque. Electrical export also requires overcoming losses. See [the simplified induction circuit](https://www.mathworks.com/help/simscape-electrical/ref/simplifiedinductionmotor.html).
 
 The power display uses the instantaneous resistive and mechanical balance, excluding the derivative of stored magnetic energy. Viscous drag is proportional to shaft speed. Under electrical generation, efficiency uses exported electrical power divided by mechanical input.
+
+### Excitation and the field probe
+
+The phase display uses 120° block commutation on a BLDC and balanced sinusoidal q-axis currents on a PMSM. The induction current follows the series-circuit impedance angle. Its phase waveform uses peak current √2 times RMS. Induction excitation advances independently at 60f/p rpm. The induction field estimate uses B = Vphase/(4.44 f K) for an assumed sinusoidal effective winding area K = 1.1 m²·turn. Rotor EMF is |s| Vphase referred to the stator. This field estimate is separate from the torque calculation. See [Faraday’s law](https://hyperphysics.phy-astr.gsu.edu/hbase/electric/farlaw.html).
+
+**Explore field** solves one source-free cylindrical harmonic of the excitation field in a smooth annular gap. The rotor radius is 50 mm and the induction gap is fixed at 0.8 mm. Let rm be the mean radius, rp the passive iron radius, φ the field angle and p the number of pole pairs. B₀ is the signed radial fundamental at mid-gap, positive for a rotor source and negative for a stator source. The outer source applies to brushed DC and induction. The inner source applies to BLDC and PMSM. For an axial vector potential,
+
+    Az = (B₀ rm / p) cosh[p ln(r/rp)] sin[p(θ−φ)] / cosh[p ln(rm/rp)]
+    Br = (1/r) ∂Az/∂θ
+    Bθ = −∂Az/∂r
+    energy density = (Br² + Bθ²) / (2μ₀)
+    normal stress = (Br² − Bθ²) / (2μ₀)
+    shear stress = Br Bθ / μ₀
+
+The approximation uses μ₀ = 4π × 10⁻⁷ H/m. Tangential field vanishes at the assumed infinite-permeability passive boundary. Tests check both divergence and curl in the source-free gap. The probe excludes armature reaction, winding harmonics, actual slots and end effects. Its Maxwell stresses are local excitation values. Shaft torque comes from the motor equations above. The [solver](../src/sim/field.ts) uses this analytical potential. See [MIT electrical machines notes on cylindrical fields](https://ocw.mit.edu/courses/6-685-electric-machines-fall-2013/2aec052d0c82b73a7b6c72d78f3a796d_MIT6_685F13_chapter6.pdf#page=12) for background.
 
 ## Aviation
 
@@ -120,14 +168,32 @@ Flight models are quasi-steady. The atmosphere uses a 6.5 K/km lapse rate throug
     Tcompressor,out / Tin = 1 + (PR^(2/7) − 1) / ηc
     f = (cp,g T₄ − cp,a T₃) / (ηburn LHV − cp,g T₄)
 
-The compressor schedule scales design pressure rise with squared normalized spool speed. Corrected flow is referenced to 58 kg/s for the turbofan core, 32 for the turbojet and 5 for shaft machines. A ramjet instead captures ρVA with no driven compressor. Its zero-speed thrust is zero. Air heat capacity is 1,004.5 J/kg·K. The hot-gas value rises linearly with burner temperature rise to 1,150 J/kg·K over 900 K. The assumed burner pressure loss is 5%, combustion efficiency 99%, and fuel LHV 43 MJ/kg.
+The compressor schedule scales design pressure rise with squared normalized spool speed. Corrected flow is referenced to 58 kg/s for the turbofan core, 32 for the turbojet and 5 for shaft machines. A ramjet instead captures ρVA with no driven compressor. Its zero-speed thrust is zero. Dry air uses γ = 1.4, R = 287.05 J/kg·K and cp = 3.5R = 1,004.675 J/kg·K. The hot-gas value rises linearly with burner temperature rise to 1,150 J/kg·K over 900 K. The assumed burner pressure loss is 5%, combustion efficiency 99%, and fuel LHV 43 MJ/kg.
 
 The core turbine drives the compressor and fan with 99% mechanical efficiency. A free turbine can extract additional work for a propeller or output shaft before the remaining gas expands in the nozzle. A fully expanded nozzle omits pressure thrust. With bypass ratio β,
 
     F = ṁcore [(1 + f) Ve − V + β (Vfan − V)] + Fprop
+
+Ambient and nozzle exit readings are static. Interior stations use total temperature and pressure. The core nozzle converts 96% of its available isentropic enthalpy drop to kinetic energy. The separate bypass nozzle uses 97%.
+
+    Tcore exit = T₆ − Ve²/(2cp,g)
+    Tbypass exit = Tfan − Vfan²/(2cp,a)
+    Ė = ṁ (cp Tstatic + V²/2) = ṁ cp Ttotal
+
+The station explorer assigns core and bypass mass separately from the free stream through the fan. Fuel mass joins the core at the burner. Change in energy rate is relative to the previous station in the same stream. A loss of total pressure can accompany unchanged total enthalpy, for example in the diffuser. At Mach 0.78 and 10,500 m the default turbofan has a 246.66 K diffuser, 640.63 K core exit and 225.36 K bypass exit. The two air streams admit 21.00 and 189.02 kg/s respectively. See [NASA Glenn on airflow](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/mass-flow-rate-equations/).
 
 For propellers, bisection solves Pdisk = 2ρA vi(V + vi)². Thrust is Pdisk/(V + vi). Diameter affects disk area. The piston propeller assumes governed shaft speed. Turboshaft torque is reported at equivalent modeled spool speed. Propeller and fan reduction ratios in the drawing are visual approximations.
 
 Flight efficiency is FV divided by fuel power, except on the turboshaft where it uses shaft output. The power card on propeller machines reports shaft output. Static thrust can be positive at zero useful flight power. If the gas path lacks expansion pressure or heat input the model reports an unavailable operating point and zeros output. There are no component maps, transient spool matching, nozzle choking, shock calculations, blade-element loads, or airframe drag.
 
 Further reading includes NASA Glenn’s [compressor and turbine work balance](https://www.grc.nasa.gov/www/k-12/airplane/ctmatch.html), [turbofan momentum](https://www.grc.nasa.gov/WWW/k-12/VirtualAero/BottleRocket/airplane/turbfan.html), [nozzle relations](https://www.grc.nasa.gov/www/k-12/airplane/thsum.html), [ramjet thrust](https://www.grc.nasa.gov/www/BGH/ramth.html), and [propeller momentum theory](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/propeller-thrust/).
+
+## Reading the 3D overlays
+
+- **Studio** models the hardware procedurally. The piston gas shader integrates emission and opacity along a viewing ray through a moving cylinder. The burn fraction controls flame extent and gas temperature controls brightness. Sub-chamber turbulence, spray patterns and the burner flame are visual cues. The solver treats the chamber as one zone.
+- **Airflow** uses stroke phase and swept volume for piston and rotary ports. Blue indicates incoming air or a motored port. Hot exhaust uses orange. The jet traces separate core and bypass paths. Arrow spacing and animation speed are schematic. Use the station panel for numerical velocities.
+- **Gas flow** shows direction and relative strength at the Stirling regenerator midpoint. The sealed working gas reverses during the cycle.
+- **Field** uses the correct pole count, source location and angular phase. Coil hue shows current sign. The return arcs are schematic. The field probe samples the cylindrical solution described above.
+- **Thermal** assigns modeled values to zones. A port represents its gas temperature, a jacket the coolant, a crown the hot surface, and a skirt the bulk piston. Gas colors follow shaft phase. Neutral parts have no assigned reading. The palette saturates outside −40 to 960°C on piston, rotary and Stirling engines, −60 to 1,540°C in jet gas paths, and −20 to 180°C on electric machines. Numerals retain the calculated value beyond those bounds.
+
+Illustrations exaggerate some gaps and thicknesses for visibility. No spatial CFD, 3D stress, contact mechanics or full electromagnetic finite-element solve is performed.
