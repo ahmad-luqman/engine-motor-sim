@@ -108,3 +108,10 @@ test("Newcomen exports use strokes, delivery and lift instead of a fictitious sh
   }
   assert.equal(run("point", "newcomen", "rpm=10").status, 1);
 });
+
+test("controls show every coded choice without truncating the list", () => {
+  const list = run("controls", "i4");
+  assert.equal(list.status, 0);
+  assert.doesNotMatch(list.stdout, /undefined|more item/);
+  assert.match(list.stdout, /3=Hydrogen/);
+});

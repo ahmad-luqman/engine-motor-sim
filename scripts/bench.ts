@@ -24,6 +24,11 @@ import { spaceAxis, spaceTable } from "../src/sim/space";
 import { distribution } from "../src/sim/molecules";
 import { parseSetup } from "../src/sim/setup";
 
+// Piping a long table to a short reader such as head is intentional.
+process.stdout.on("error", (e: NodeJS.ErrnoException) => {
+  if (e.code === "EPIPE") process.exit(0);
+  throw e;
+});
 function fail(message: string): never {
   console.error(message);
   process.exit(1);
@@ -49,7 +54,11 @@ const p = setup?.p ?? defaults(machine);
 if (command === "controls") {
   console.table(
     controls(machine).flatMap((g) =>
-      g.items.map((c) => ({ ...c, value: p[c.key] })),
+      g.items.map((c) => ({
+        ...c,
+        value: p[c.key],
+        options: c.options?.map((name, i) => i + "=" + name).join(" · ") ?? "",
+      })),
     ),
   );
   process.exit();
