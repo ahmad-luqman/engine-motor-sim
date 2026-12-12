@@ -60,7 +60,9 @@ export function pistonRig(m: Machine, p: Params, view: View): Rig {
     cyl(shaft, black, 0.075, 0.192, 0, y, z, "x", 20);
     cyl(shaft, iron, 0.052, 0.2, 0, y, z, "x", 6);
   });
-  const snout = side + 0.33 + 0.65 * explode;
+  const beltX = (j: number) =>
+    side + (split && !stir ? step * 0.185 + 0.213 + j * 0.164 : 0.124);
+  const snout = beltX(split ? 1 : 0) + 0.208 + 0.65 * explode;
   for (const dir of [-1, 1])
     cyl(
       crank,
@@ -78,7 +80,18 @@ export function pistonRig(m: Machine, p: Params, view: View): Rig {
     ring(crank, brass, 0.24, 0.22, 0.045, x, 0, 0, "x");
   }
   const pulley = group(crank, "Crank pulley", snout);
-  gear(pulley, Math.min(0.286, b * 0.52) / 2, 0.11, -0.21, 0, 0, 16, dark);
+  if (!stir)
+    for (let j = 0; j < (split ? 2 : 1); j++)
+      gear(
+        pulley,
+        Math.min(0.286, b * 0.52) / 2,
+        0.109,
+        beltX(j) - snout,
+        0,
+        0,
+        16,
+        dark,
+      );
   cyl(pulley, black, 0.49, 0.26, 0, 0, 0, "x");
   for (let i = -3; i <= 3; i++)
     ring(pulley, iron, 0.508, 0.473, 0.019, i * 0.038, 0, 0, "x");
@@ -100,8 +113,13 @@ export function pistonRig(m: Machine, p: Params, view: View): Rig {
   cyl(pulley, al, 0.127, 0.11, 0.23, 0, 0, "x", 6);
   const prop =
     m.kind === "prop"
-      ? propeller(root, snout + 0.61, p.diameter * 1.45, 3)
+      ? propeller(root, snout + 0.738, p.diameter * 1.932, 3)
       : null;
+  if (split) tools.cradle(root, span, count, r, stir, closed, explode);
+  if (prop) {
+    cyl(crank, steel, 0.141, 0.719, snout + 0.345, 0, 0, "x");
+    ring(crank, iron, 0.221, 0.131, 0.095, snout + 0.397, 0, 0, "x");
+  }
   const moving: T.Object3D[] = [crank];
   if (prop) moving.push(prop);
   const cams: T.Group[] = [],
@@ -114,8 +132,47 @@ export function pistonRig(m: Machine, p: Params, view: View): Rig {
     );
     block.rotation.x = bank(m, j) * rad;
     const gap = explode * 0.85;
+    if (split) {
+      const carrier = group(block, "Cylinder supports");
+      const length = top - (stir ? 2 * r + 0.38 : 1.352);
+      for (let i = 0; i <= count; i++) {
+        const x = i * step - side;
+        const dx = -(j - 0.5) * step * 0.37;
+        const base = group(carrier, "", x + dx, 0.301, stir ? -0.151 : -0.236);
+        const reach = length - 0.273;
+        const height = Math.hypot(dx, reach);
+        const web = group(base, "");
+        web.rotation.z = Math.atan2(dx, reach);
+        box(web, tools.cast, 0.105, height, 0.187, 0, height / 2, 0, 0.019);
+        box(web, iron, 0.054, height, 0.033, 0, height / 2, 0.096, 0.014);
+        for (const h of [0.082, height - 0.122])
+          tools.bolt(web, 0, h, 0.124, 0.037);
+        if (stir)
+          box(
+            carrier,
+            tools.titanium,
+            0.173,
+            0.148,
+            0.46,
+            x,
+            length,
+            -0.171,
+            0.037,
+          );
+      }
+    }
     if (!stir) {
-      tools.blockSection(block, span, b, top, count, closed, explode, split);
+      tools.blockSection(
+        block,
+        span,
+        b,
+        top,
+        count,
+        closed,
+        explode,
+        split,
+        bank(m, j) > 58,
+      );
       const head = group(block, "Cylinder head", 0, top + gap);
       const manifolds = group(head, "");
       manifolds.scale.z = bank(m, j) < 0 ? -1 : 1;
@@ -150,17 +207,18 @@ export function pistonRig(m: Machine, p: Params, view: View): Rig {
             dir * b * 0.61,
           );
           cams.push(cam);
-          cyl(cam, steel, 0.079, span + 0.4, 0, 0, 0, "x");
-          gear(
+          const end = beltX(j) - block.position.x;
+          cyl(
             cam,
-            Math.min(0.286, b * 0.52),
-            0.097,
-            side + 0.124,
-            0,
-            0,
-            32,
             steel,
+            0.079,
+            side + 0.166 + end + 0.067,
+            (end - side - 0.099) / 2,
+            0,
+            0,
+            "x",
           );
+          gear(cam, Math.min(0.286, b * 0.52), 0.097, end, 0, 0, 32, steel);
           for (let i = 0; i <= count; i++) {
             const x = i * step - side;
             cyl(cam, iron, 0.138, 0.133, x, 0, 0, "x");
@@ -170,66 +228,89 @@ export function pistonRig(m: Machine, p: Params, view: View): Rig {
       }
     }
   }
-  let driveBelt: ((angle: number) => void) | undefined;
-  if (!split && !explode && !closed) {
-    const timing = group(root, "Timing belt", side + 0.124);
-    const topR = Math.min(0.286, b * 0.52),
-      z = b * 0.61;
-    const loop = new T.CurvePath<T.Vector3>();
-    const corner = (y: number, z: number, r: number, a: number, b: number) => {
-      for (let i = 0; i < 16; i++) {
-        const point = (j: number) =>
-          vec(
-            0,
-            y + r * Math.cos(a + ((b - a) * j) / 16),
-            z + r * Math.sin(a + ((b - a) * j) / 16),
-          );
-        if (loop.curves.length)
-          loop.add(new T.LineCurve3(loop.curves.at(-1)!.getPoint(1), point(i)));
-        loop.add(new T.LineCurve3(point(i), point(i + 1)));
-      }
-    };
-    corner(camY, z, topR + 0.03, 0, 1.7);
-    corner(0, 0, topR / 2 + 0.03, 1.7, tau - 1.7);
-    corner(camY, -z, topR + 0.03, tau - 1.7, tau);
-    loop.closePath();
-    const beltLength = loop.getLength();
-    const links = Math.round(beltLength / 0.096),
-      pitch = beltLength / links;
-    const track = new T.InstancedMesh(
-      new T.BoxGeometry(0.119, pitch * 0.985, 0.051),
-      dark,
-      links,
-    );
-    const pins = new T.InstancedMesh(
-      new T.CylinderGeometry(0.021, 0.021, 0.148, 8).rotateZ(Math.PI / 2),
-      steel,
-      links,
-    );
-    const matrix = new T.Matrix4();
-    const points = loop.getSpacedPoints(links * 8);
-    const a = vec(),
-      d = vec();
-    driveBelt = (angle) => {
-      for (let i = 0; i < links; i++) {
-        const u = (i + mod((angle * 16) / 360, 1)) * 8;
-        const idx = Math.floor(u);
-        a.lerpVectors(points[idx], points[idx + 1], u - idx);
-        d.subVectors(points[idx + 1], points[idx]);
-        matrix.makeRotationX(Math.atan2(d.z, d.y)).setPosition(a);
-        track.setMatrixAt(i, matrix);
-        pins.setMatrixAt(i, matrix);
-      }
-      track.instanceMatrix.needsUpdate = true;
-      pins.instanceMatrix.needsUpdate = true;
-    };
-    timing.add(track, pins);
-    for (let j = 0; j <= count; j++)
-      for (const dir of [-1, 1]) {
-        const x = j * step - side;
-        cyl(root, iron, 0.052, 0.223, x, top + 0.123, dir * b * 0.981, "y", 6);
-      }
-  }
+  const belts: ((angle: number) => void)[] = [];
+  if (!explode && !closed && !stir)
+    for (let j = 0; j < (split ? 2 : 1); j++) {
+      const timing = group(root, "Timing drive", beltX(j));
+      timing.rotation.x = bank(m, j) * rad;
+      const topR = Math.min(0.286, b * 0.52),
+        z = b * 0.61;
+      const loop = new T.CurvePath<T.Vector3>();
+      const corner = (
+        y: number,
+        z: number,
+        r: number,
+        a: number,
+        b: number,
+      ) => {
+        for (let i = 0; i < 16; i++) {
+          const point = (j: number) =>
+            vec(
+              0,
+              y + r * Math.cos(a + ((b - a) * j) / 16),
+              z + r * Math.sin(a + ((b - a) * j) / 16),
+            );
+          if (loop.curves.length)
+            loop.add(
+              new T.LineCurve3(loop.curves.at(-1)!.getPoint(1), point(i)),
+            );
+          loop.add(new T.LineCurve3(point(i), point(i + 1)));
+        }
+      };
+      corner(camY, z, topR + 0.03, 0, 1.7);
+      corner(0, 0, topR / 2 + 0.03, 1.7, tau - 1.7);
+      corner(camY, -z, topR + 0.03, tau - 1.7, tau);
+      loop.closePath();
+      const beltLength = loop.getLength();
+      const links = Math.round((beltLength * 32) / (tau * (topR + 0.03))),
+        pitch = beltLength / links;
+      const track = new T.InstancedMesh(
+        new T.BoxGeometry(0.119, pitch * 0.985, 0.051),
+        dark,
+        links,
+      );
+      const pins = new T.InstancedMesh(
+        new T.CylinderGeometry(pitch * 0.274, pitch * 0.274, 0.145, 8).rotateZ(
+          Math.PI / 2,
+        ),
+        steel,
+        links,
+      );
+      const matrix = new T.Matrix4();
+      const points = loop.getSpacedPoints(links * 8);
+      const a = vec(),
+        d = vec();
+      belts.push((angle) => {
+        for (let i = 0; i < links; i++) {
+          const u = (i + mod((angle * 16) / 360, 1)) * 8;
+          const idx = Math.floor(u);
+          a.lerpVectors(points[idx], points[idx + 1], u - idx);
+          d.subVectors(points[idx + 1], points[idx]);
+          matrix.makeRotationX(Math.atan2(d.z, d.y)).setPosition(a);
+          track.setMatrixAt(i, matrix);
+          pins.setMatrixAt(i, matrix);
+        }
+        track.instanceMatrix.needsUpdate = true;
+        pins.instanceMatrix.needsUpdate = true;
+      });
+      timing.add(track, pins);
+      if (!split)
+        for (let j = 0; j <= count; j++)
+          for (const dir of [-1, 1]) {
+            const x = j * step - side;
+            cyl(
+              root,
+              iron,
+              0.052,
+              0.223,
+              x,
+              top + 0.123,
+              dir * b * 0.981,
+              "y",
+              6,
+            );
+          }
+    }
   const glowGeo = new T.CylinderGeometry(1, 1, 1, 48, 1, true);
   for (let i = 0; i < m.n; i++) {
     const phi = offset(m, i),
@@ -312,6 +393,7 @@ export function pistonRig(m: Machine, p: Params, view: View): Rig {
       b,
       k.metal(stock(m, p).color, 0.268, 0.82),
       m.kind === "diesel",
+      stir,
     );
     const jacket = group(
       bankGroup,
@@ -530,7 +612,7 @@ export function pistonRig(m: Machine, p: Params, view: View): Rig {
       0,
     ),
     update: ({ angle, r: res }) => {
-      driveBelt?.(angle);
+      belts.forEach((drive) => drive(angle));
       crank.rotation.x = angle * rad;
       if (prop) prop.rotation.x = angle * rad;
       cams.forEach((g) => (g.rotation.x = (angle * rad) / 2));

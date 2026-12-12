@@ -747,7 +747,7 @@ export function partInfo(part: string, m: Machine) {
       "Offset journals convert piston force into torque. Leverage vanishes at top and bottom dead center.",
     "Connecting rod":
       "Links the wrist pin to the crank journal. A shorter rod increases angularity and changes piston dwell.",
-    "Timing belt":
+    "Timing drive":
       "Drives the camshafts at half crankshaft speed so each valve opens once in two revolutions.",
     Camshaft:
       "The lobes open the intake and exhaust valves in time with the four strokes.",

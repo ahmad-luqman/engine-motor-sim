@@ -187,11 +187,13 @@ export class Stage {
           ? vec(0.92, 0.4, 1)
           : turbine(m)
             ? vec(0.53, 0.32, 1)
-            : m.layout === "boxer"
-              ? vec(0.52, 1, 0.82)
-              : m.layout === "V"
-                ? vec(1.24, 0.33, 0.55)
-                : vec(0.55, 0.35, 1);
+            : m.kind === "prop"
+              ? vec(0.89, 0.861, 0.929)
+              : m.layout === "boxer"
+                ? vec(0.52, 1, 0.82)
+                : m.layout === "V"
+                  ? vec(1.24, 0.33, 0.55)
+                  : vec(0.55, 0.35, 1);
     this.rig.update(frame);
     if (reset) this.home();
     this.layer.replaceChildren(
