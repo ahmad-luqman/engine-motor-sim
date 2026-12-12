@@ -144,7 +144,7 @@ export class Stage {
   }
   axial(m: Machine) {
     this.home(
-      ["rotary", "locomotive", "beam"].includes(m.kind)
+      ["rotary", "locomotive", "beam", "newcomen"].includes(m.kind)
         ? vec(0, 0, 1)
         : vec(1, 0, 0),
     );

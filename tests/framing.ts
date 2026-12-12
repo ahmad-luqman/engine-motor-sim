@@ -37,19 +37,24 @@ await withChrome(async (browser, base) => {
         if (view !== "Cutaway")
           await page.locator('[title="' + view + '"]').click();
         const angles =
-          m.kind === "beam" || m.kind === "locomotive" || m.kind === "marine"
+          m.kind === "newcomen" ||
+          m.kind === "beam" ||
+          m.kind === "locomotive" ||
+          m.kind === "marine"
             ? [-1, 0, 90, 180, 270]
             : [-1];
         for (const angle of angles) {
           if (angle >= 0)
-            await page.getByLabel("Shaft angle").evaluate((el, angle) => {
-              const setter = Object.getOwnPropertyDescriptor(
-                HTMLInputElement.prototype,
-                "value",
-              )!.set!;
-              setter.call(el, String(angle));
-              el.dispatchEvent(new Event("input", { bubbles: true }));
-            }, angle);
+            await page
+              .getByLabel(m.kind === "newcomen" ? "Cycle phase" : "Shaft angle")
+              .evaluate((el, angle) => {
+                const setter = Object.getOwnPropertyDescriptor(
+                  HTMLInputElement.prototype,
+                  "value",
+                )!.set!;
+                setter.call(el, String(angle));
+                el.dispatchEvent(new Event("input", { bubbles: true }));
+              }, angle);
           const stats = await page.evaluate(async () => {
             await new Promise<void>((done) =>
               requestAnimationFrame(() => requestAnimationFrame(() => done())),

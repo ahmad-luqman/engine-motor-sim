@@ -332,27 +332,30 @@ function App() {
       a.click();
     }
   }
-  const desc = steamEngine(m)
-    ? p.boiler +
-      " bar abs  ·  " +
-      (f.r.steam!.inlet.T - 273.15).toFixed(0) +
-      "°C"
-    : space(m)
-      ? concept(m).source + "  ·  Vacuum"
-      : combustionEngine(m)
-        ? displacement(m, p).toFixed(1) +
-          " L  ·  " +
-          (m.kind === "diesel"
-            ? "Diesel"
-            : ["Gasoline", "Ethanol", "Methane", "Hydrogen"][p.fuel]) +
-          (m.kind === "rotary" ? "  ·  Rotary" : "  ·  4-stroke")
-        : electric(m)
-          ? p.voltage +
-            " V  ·  " +
-            (m.kind === "dc" ? "Brushed" : p.pairs * 2 + " poles")
-          : aviation(m)
-            ? "Mach " + p.mach.toFixed(2) + "  ·  " + p.alt + " m"
-            : "Helium  ·  " + p.charge + " bar";
+  const desc =
+    m.kind === "newcomen"
+      ? p.rate + " cycles/min  ·  " + p.lift + " m lift"
+      : steamEngine(m)
+        ? p.boiler +
+          " bar abs  ·  " +
+          (f.r.steam!.inlet.T - 273.15).toFixed(0) +
+          "°C"
+        : space(m)
+          ? concept(m).source + "  ·  Vacuum"
+          : combustionEngine(m)
+            ? displacement(m, p).toFixed(1) +
+              " L  ·  " +
+              (m.kind === "diesel"
+                ? "Diesel"
+                : ["Gasoline", "Ethanol", "Methane", "Hydrogen"][p.fuel]) +
+              (m.kind === "rotary" ? "  ·  Rotary" : "  ·  4-stroke")
+            : electric(m)
+              ? p.voltage +
+                " V  ·  " +
+                (m.kind === "dc" ? "Brushed" : p.pairs * 2 + " poles")
+              : aviation(m)
+                ? "Mach " + p.mach.toFixed(2) + "  ·  " + p.alt + " m"
+                : "Helium  ·  " + p.charge + " bar";
   const shared = { m, p, f, curve };
   const sciencePage = () => {
     expand(false);
@@ -554,7 +557,9 @@ function App() {
                 {!play && m.kind !== "ramjet" && !space(m) ? (
                   <label className="scrub">
                     <Range
-                      aria-label="Shaft angle"
+                      aria-label={
+                        m.kind === "newcomen" ? "Cycle phase" : "Shaft angle"
+                      }
                       min={0}
                       max={period - 1}
                       value={Math.floor(f.angle % period)}
@@ -567,14 +572,18 @@ function App() {
                     title={
                       space(m)
                         ? "Particle animation speed"
-                        : "Visual shaft speed"
+                        : m.kind === "newcomen"
+                          ? "Visual pump speed"
+                          : "Visual shaft speed"
                     }
                   >
                     <select
                       aria-label={
                         space(m)
                           ? "Particle animation speed"
-                          : "Visual shaft speed"
+                          : m.kind === "newcomen"
+                            ? "Visual pump speed"
+                            : "Visual shaft speed"
                       }
                       value={rate}
                       onChange={(e) => setRate(+e.target.value)}

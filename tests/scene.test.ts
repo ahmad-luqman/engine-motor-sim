@@ -38,6 +38,7 @@ for (const id of [
   "ion",
   "sail",
   "beam",
+  "newcomen",
   "steam",
   "marine",
   "steam-turbine",
@@ -173,6 +174,43 @@ test("each marine gauge reads the matching cylinder inlet after batching", () =>
       const pascals = reading * [22, 6, 1.6][i] * 1e5;
       assert.ok(Math.abs(frame.r.steam!.stages[i].inlet.P - pascals) < 1e-6);
     });
+    dispose(rig.root);
+  }
+});
+
+test("the beam winds its two chains through equal and opposite distances", () => {
+  const m = getMachine("newcomen"),
+    p = defaults(m),
+    f = initial(m, p);
+  for (const view of ["Cutaway", "Exploded", "Assembled"] as const) {
+    const rig = steamRig(m, p, view);
+    batchRigid(rig);
+    const beam = rig.root.getObjectByName("Arch beam")!;
+    const piston = rig.root.getObjectByName("Atmospheric piston")!;
+    const pump = rig.root.getObjectByName("Pump rod")!;
+    let sum: number | undefined,
+      origin = 0,
+      beta = 0;
+    for (let angle = 0; angle < 360; angle += 5) {
+      rig.update(scrub(m, f, angle));
+      sum ??= piston.position.y + pump.position.y;
+      if (!angle) {
+        origin = piston.position.y;
+        beta = beam.rotation.z;
+      }
+      assert.ok(Math.abs(sum - piston.position.y - pump.position.y) < 1e-9);
+      assert.ok(
+        Math.abs(
+          piston.position.y -
+            origin +
+            pump.position.x * (beam.rotation.z - beta),
+        ) < 1e-9,
+      );
+      for (const name of ["Piston chain", "Pump chain"]) {
+        const chain = rig.root.getObjectByName(name) as T.InstancedMesh;
+        assert.ok(chain.instanceMatrix.array.every(Number.isFinite));
+      }
+    }
     dispose(rig.root);
   }
 });

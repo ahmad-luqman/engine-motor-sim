@@ -16,7 +16,16 @@ import { unitIndex, type Parent } from "./parts";
 
 export const thermalRange = (m: Machine) =>
   steamEngine(m)
-    ? [0, m.kind === "steamTurbine" ? 600 : m.kind === "beam" ? 180 : 400]
+    ? [
+        0,
+        m.kind === "newcomen"
+          ? 120
+          : m.kind === "steamTurbine"
+            ? 600
+            : m.kind === "beam"
+              ? 180
+              : 400,
+      ]
     : space(m)
       ? [-180, 420]
       : electric(m)
@@ -72,6 +81,10 @@ function sensors(m: Machine): Record<string, Sensor> {
       "Steam exhaust": out,
       Feedwater: feed,
       Condenser: feed,
+      "Open cylinder": surface,
+      "Injection tank": feed,
+      "Cold spray": feed,
+      "Warm drain": out,
       "Power cylinder": surface,
       "HP cylinder": surface,
       Casing: surface,

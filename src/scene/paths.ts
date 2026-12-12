@@ -1,6 +1,7 @@
 import { phaseCurrents } from "../sim/electric";
 import * as T from "three";
 import { enabled } from "../sim/thermal";
+import { pumpMotion } from "../sim/newcomen";
 import { helium, port } from "../sim/transport";
 import {
   steamEngine,
@@ -141,9 +142,22 @@ function flow(root: Parent, m: Machine, v: View): Effect {
         kind === "turbine" ? 0x79cfff : start,
         kind === "turbine" ? 9 : 5,
       );
-      update.push((f) =>
-        draw((f.flow / defaultRate(m)) * 2.82, f.r.steam!.mass ? 0.95 : 0),
-      );
+      update.push((f) => {
+        const s = f.r.steam!;
+        let visible = s.mass > 0;
+        if (s.mine) {
+          const stroke = pumpMotion(s.mine, f.angle);
+          visible =
+            path.name === "Delivery spout"
+              ? stroke.lift
+              : kind === "feed"
+                ? stroke.spray
+                : kind === "spent"
+                  ? stroke.phase === "Drain"
+                  : stroke.rise;
+        }
+        draw((f.flow / defaultRate(m)) * 2.82, visible ? 0.95 : 0);
+      });
     }
   }
   const hosts: Parent[] = [];
