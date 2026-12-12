@@ -11,6 +11,8 @@
     "typecheck": "tsc --noEmit",
     "test:browser": "tsx tests/browser.ts",
     "bench": "tsx scripts/bench.ts",
+    "gallery": "tsx scripts/gallery.ts",
+    "test:framing": "tsx tests/framing.ts",
     "check": "npm run typecheck && npm test && npm run build && npm run test:browser"
   },
   "dependencies": {

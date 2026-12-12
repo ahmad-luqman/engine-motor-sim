@@ -1,17 +1,8 @@
 import { readFile } from "node:fs/promises";
-import { chromium } from "playwright";
+import { withChrome } from "../scripts/chrome";
 import { strict as assert } from "node:assert";
 import { machines } from "../src/sim/catalog";
-import { createServer } from "vite";
-const server = await createServer({
-  server: { host: "127.0.0.1", port: 5194 },
-});
-await server.listen();
-const browser = await chromium.launch({
-  channel: process.env.CHROME_CHANNEL ?? "chrome",
-  args: ["--enable-unsafe-swiftshader"],
-});
-try {
+await withChrome(async (browser, base) => {
   const page = await browser.newPage({
     viewport: { width: 1366, height: 820 },
   });
@@ -20,7 +11,6 @@ try {
   page.on("console", (e) => {
     if (e.type() === "error") errors.push(e.text());
   });
-  const base = server.resolvedUrls!.local[0];
   await page.goto(base);
   page.setDefaultTimeout(12000);
   const click = async (s: string) => page.locator(s).first().click();
@@ -285,7 +275,4 @@ try {
     }
   }
   console.log("Browser verification passed");
-} finally {
-  await browser.close();
-  await server.close();
-}
+});

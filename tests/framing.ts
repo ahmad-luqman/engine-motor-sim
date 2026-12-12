@@ -1,0 +1,98 @@
+import { strict as assert } from "node:assert";
+import { machines } from "../src/sim/catalog";
+import { withChrome } from "../scripts/chrome";
+
+// Read back the alpha channel instead of comparing GPU-dependent colors.
+// The production canvas can discard its framebuffer at the end of a frame.
+await withChrome(async (browser, base) => {
+  const page = await browser.newPage();
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = new Proxy(
+      HTMLCanvasElement.prototype.getContext,
+      {
+        apply(fn, canvas, args) {
+          if (args[0] === "webgl2")
+            args[1] = { ...args[1], preserveDrawingBuffer: true };
+          return Reflect.apply(fn, canvas, args);
+        },
+      },
+    );
+  });
+  await page.goto(base);
+  await page.locator('[title="Pause"]').click();
+  const failures: string[] = [];
+  let tests = 0;
+  for (const [width, height] of [
+    [1440, 900],
+    [1024, 768],
+    [390, 845],
+    [820, 850],
+  ]) {
+    await page.setViewportSize({ width, height });
+    for (const [i, m] of machines.entries()) {
+      await page.locator(".machine").click();
+      await page.locator(".choices button").nth(i).click();
+      assert.equal(new URL(page.url()).hash, "#" + m.id);
+      for (const view of ["Cutaway", "Assembled", "Exploded"]) {
+        if (view !== "Cutaway")
+          await page.locator('[title="' + view + '"]').click();
+        const stats = await page.evaluate(async () => {
+          await new Promise<void>((done) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => done())),
+          );
+          const source = document.querySelector("canvas")!;
+          const rect = source.getBoundingClientRect();
+          const surface = document.createElement("canvas");
+          const w = (surface.width = Math.round(rect.width)),
+            h = (surface.height = Math.round(rect.height));
+          const ctx = surface.getContext("2d")!;
+          ctx.drawImage(source, 0, 0, w, h);
+          const pixels = ctx.getImageData(0, 0, w, h).data;
+          const controls = [
+            ...document.querySelectorAll<HTMLElement>(
+              ".machine,.mapButtons,.liveProbe,.views,.tools,.status,.playback",
+            ),
+          ]
+            .filter((el) => el.offsetWidth)
+            .map((el) => ({
+              name: el.className,
+              bounds: el.getBoundingClientRect(),
+              hits: 0,
+            }));
+          let count = 0,
+            margin = Infinity;
+          for (let i = 0; i < w * h; i += 2) {
+            if (pixels[i * 4 + 3] < 80) continue;
+            const x = i % w,
+              y = Math.floor(i / w);
+            count++;
+            margin = Math.min(margin, x, y, w - x - 1, h - y - 1);
+            for (const c of controls) {
+              const { left, right, top, bottom } = c.bounds;
+              if (
+                rect.x + x >= left &&
+                rect.x + x <= right &&
+                rect.y + y >= top &&
+                rect.y + y <= bottom
+              )
+                c.hits++;
+            }
+          }
+          return {
+            count,
+            margin,
+            overlap: controls.filter((c) => c.hits > 3).map((c) => c.name),
+          };
+        });
+        tests++;
+        if (stats.overlap.length || stats.count < 100 || stats.margin < 3)
+          failures.push(
+            [width, height, m.id, view, JSON.stringify(stats)].join(" "),
+          );
+      }
+    }
+    console.log("Checked", width, "×", height);
+  }
+  assert.deepEqual(failures, []);
+  console.log(tests, "camera bounds passed");
+});
