@@ -1,3 +1,4 @@
+import { finishMetal } from "./finish";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import type { Frame } from "../sim/bench";
@@ -21,16 +22,16 @@ export function studio() {
     for (let i = 0; i < w; i++) {
       const a = (i / w) * tau,
         b = j / h;
-      let v = 0.055 + 0.13 * b;
+      let v = 0.016 + 0.049 * b;
       for (const [x, y, width, height, strength] of [
-        [0.09, 0.6, 0.035, 0.24, 3],
-        [0.28, 0.7, 0.103, 0.066, 4],
-        [0.53, 0.51, 0.022, 0.3, 2.4],
-        [0.75, 0.73, 0.065, 0.14, 4],
-        [0.93, 0.49, 0.017, 0.36, 3],
-        [0.54, 0.96, 0.5, 0.075, 2.7],
-        [0.35, 0.24, 0.2, 0.025, 1.2],
-        [0.75, 0.39, 0.18, 0.03, 0.7],
+        [0.09, 0.6, 0.022, 0.24, 5],
+        [0.28, 0.7, 0.064, 0.034, 8],
+        [0.53, 0.51, 0.016, 0.3, 3.3],
+        [0.75, 0.73, 0.046, 0.095, 5.5],
+        [0.93, 0.49, 0.014, 0.36, 5],
+        [0.54, 0.96, 0.5, 0.065, 3],
+        [0.35, 0.24, 0.2, 0.02, 2.6],
+        [0.75, 0.39, 0.16, 0.013, 2.4],
       ]) {
         v +=
           strength *
@@ -41,7 +42,19 @@ export function studio() {
             ),
           );
       }
-      data.set([v * 0.86, v * 0.93, v * 1.04, 1], 4 * (j * w + i));
+      const warm =
+        Math.exp(-((i / w - 0.62) ** 2 * 640 + (b - 0.45) ** 2 * 110)) * 4;
+      const cool =
+        Math.exp(-((i / w - 0.19) ** 2 * 450 + (b - 0.59) ** 2 * 50)) * 4;
+      data.set(
+        [
+          v * 0.87 + warm + cool * 0.31,
+          v * 0.96 + warm * 0.53 + cool * 0.72,
+          v * 1.11 + warm * 0.22 + cool,
+          1,
+        ],
+        4 * (j * w + i),
+      );
     }
   const texture = new T.DataTexture(data, w, h, T.RGBAFormat, T.FloatType);
   texture.mapping = T.EquirectangularReflectionMapping;
@@ -56,17 +69,20 @@ export function kit() {
     if (!materials.has(key))
       materials.set(
         key,
-        new T.MeshStandardMaterial({ color, roughness, metalness }),
+        finishMetal(
+          new T.MeshStandardMaterial({ color, roughness, metalness }),
+          roughness >= 0.34,
+        ),
       );
     return materials.get(key)!;
   }
-  const steel = metal(0x9ca4ae),
-    al = metal(0xdde0e0, 0.23),
-    dark = metal(0x414853, 0.34),
-    iron = metal(0x646c77, 0.4),
+  const steel = metal(0xb1bbc1, 0.205, 0.91),
+    al = metal(0xe1dfd9, 0.26, 0.86),
+    dark = metal(0x434854, 0.355, 0.69),
+    iron = metal(0x70777e, 0.39, 0.72),
     black = metal(0x161a20, 0.42, 0.55),
-    brass = metal(0xd99645, 0.27),
-    copper = metal(0xd76a32, 0.27),
+    brass = metal(0xefaa54, 0.225, 0.91),
+    copper = metal(0xe57d48, 0.235, 0.87),
     red = metal(0xe34c20, 0.32, 0.43),
     blue = metal(0x278bcb, 0.32, 0.45);
   function group(parent: Parent, name: string, x = 0, y = 0, z = 0) {
@@ -198,7 +214,7 @@ export function kit() {
   ) {
     return mesh(
       parent,
-      new T.TubeGeometry(new T.CatmullRomCurve3(points), segments, radius, 8),
+      new T.TubeGeometry(new T.CatmullRomCurve3(points), segments, radius, 16),
       mat,
     );
   }

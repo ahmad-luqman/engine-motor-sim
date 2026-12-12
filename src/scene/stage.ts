@@ -1,3 +1,4 @@
+import { Finish } from "./finish";
 import * as T from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { type Machine, type Params, electric, turbine } from "../sim/catalog";
@@ -9,6 +10,7 @@ import { jetRig } from "./jet";
 import { pistonRig } from "./piston";
 export class Stage {
   renderer: T.WebGLRenderer;
+  finish: Finish;
   scene = new T.Scene();
   camera = new T.PerspectiveCamera(29, 1, 0.05, 150);
   orbit: OrbitControls;
@@ -56,13 +58,14 @@ export class Stage {
       antialias: true,
       powerPreference: "high-performance",
     });
+    this.finish = new Finish(this.renderer);
     this.renderer.toneMapping = T.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.02;
     this.scene.environment = this.env;
-    this.scene.environmentIntensity = 0.79;
-    const key = new T.DirectionalLight(0xfff6e9, 2.1);
-    key.position.set(3, 7, 4);
-    const rim = new T.DirectionalLight(0xcfe2ff, 2.6);
+    this.scene.environmentIntensity = 0.83;
+    const key = new T.DirectionalLight(0xffebcd, 2.32);
+    key.position.set(3, 7, 2.5);
+    const rim = new T.DirectionalLight(0xb1d6ff, 4.2);
     rim.position.set(-4, 4, -5);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = T.PCFSoftShadowMap;
@@ -185,7 +188,7 @@ export class Stage {
     if (!animate && !this.dirty) return;
     this.dirty = false;
     this.rig.update(f);
-    this.renderer.render(this.scene, this.camera);
+    this.finish.draw(this.renderer, this.scene, this.camera);
     if (this.labels) {
       const items = [...this.rig.labels.values()]
         .map((item, i) => {
@@ -228,6 +231,7 @@ export class Stage {
     this.observer.disconnect();
     this.orbit.dispose();
     if (this.rig) dispose(this.rig.root);
+    this.finish.dispose();
     this.env.dispose();
     this.renderer.dispose();
   }
