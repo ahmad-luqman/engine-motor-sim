@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { chromium } from "playwright";
 import { strict as assert } from "node:assert";
 import { machines } from "../src/sim/catalog";
@@ -27,6 +28,18 @@ try {
   const nav = async (name: string) =>
     page.getByRole("navigation").getByText(name).click();
   const text = async (s: string) => page.locator(s).first().innerText();
+  const exact = (label: string) =>
+    page.getByText(label, { exact: true }).first().click();
+  const capturePNG = async () => {
+    const [dl] = await Promise.all([
+      page.waitForEvent("download"),
+      title("Save transparent PNG"),
+    ]);
+    const bytes = await readFile(await dl.path());
+    assert.equal(bytes.toString("ascii", 1, 4), "PNG");
+    assert.ok(bytes.length > 10000);
+    return bytes;
+  };
   const check = async () => {
     assert(!(await page.locator(".no3d").count()));
     assert(!/(NaN|undefined|Infinity)/.test(await text("body")));
@@ -45,6 +58,54 @@ try {
   assert.ok((await text(".part p")).length > 10);
   await title("Dismiss");
   await title("Part labels (L)");
+  await title("Studio");
+  const raw = await capturePNG();
+  await title("Airflow");
+  const flowView = await capturePNG();
+  assert.ok(!raw.equals(flowView));
+  await title("Thermal");
+  const temperatureView = await capturePNG();
+  assert.ok(!temperatureView.equals(flowView) && !temperatureView.equals(raw));
+  await page.locator(".colorScale").waitFor();
+  await title("Lighting and quality");
+  await exact("Rim light");
+  await exact("Fast");
+  await title("Close lighting");
+  const economical = await capturePNG();
+  await title("Lighting and quality");
+  await exact("Ultra");
+  await title("Close lighting");
+  const oversampled = await capturePNG();
+  assert.ok(oversampled.readUInt32BE(16) > economical.readUInt32BE(16));
+  await title("Lighting and quality");
+  await title("Reset lighting");
+  await title("Close lighting");
+  await title("Studio");
+  await title("Axial view");
+  await title("Reset camera");
+  await exact("Physics");
+  assert.match(await text(".ports"), /°C/);
+  await exact("Compare materials");
+  assert.equal(await page.locator(".samples>div").count(), 3);
+  await page.locator('[aria-label="Test duration"]').selectOption("600");
+  await page.locator('[aria-label="Comparison time"]').press("End");
+  await exact("Clearance");
+  assert.match(await text(".labSeek"), /600/);
+  const [metalFile] = await Promise.all([
+    page.waitForEvent("download"),
+    click(".testLab .text"),
+  ]);
+  assert.equal(metalFile.suggestedFilename(), "i4-materials.csv");
+  const labData = (await readFile(await metalFile.path(), "utf8"))
+    .trim()
+    .split("\n");
+  assert.equal(labData.length, 544);
+  assert.match(labData[0], /cell16_C/);
+  await page.locator(".samples button").nth(2).click();
+  assert.match(await text(".liveProbe"), /Grey iron/);
+  await check();
+  await exact("Parameters");
+  await page.locator("aside .panelTitle .text").click();
   await title("Enable sound");
   await title("Mute sound");
   await click(".save button");
@@ -87,6 +148,15 @@ try {
     click("dialog .primary"),
   ]);
   assert.equal(history.suggestedFilename(), "i4-history.csv");
+  const header = (await readFile(await history.path(), "utf8")).split("\n")[0];
+  for (const column of [
+    "intake_C",
+    "exhaust_C",
+    "growth_um",
+    "clearance_um",
+    "heatOut_W",
+  ])
+    assert.ok(header.includes(column), column);
   await title("Close");
   await title("Play");
   await click(".machine");
@@ -111,6 +181,40 @@ try {
     await page.locator(".choices button").nth(machines.indexOf(m)).click();
     assert.match(await text(".machine"), new RegExp(m.name));
     for (const v of ["Exploded", "Assembled", "Cutaway"]) await title(v);
+    await title("Thermal");
+    await title(
+      m.group === "Electric"
+        ? "Field"
+        : m.kind === "stirling"
+          ? "Gas flow"
+          : "Airflow",
+    );
+    await exact("Physics");
+    if (m.id === "fan") assert.match(await text(".science"), /Bypass exit/);
+    if (m.id === "pmsm" || m.id === "induction") {
+      await exact("Explore field");
+      await exact("Hold sample");
+      const vector = await text(".probeControls");
+      await page.locator('[aria-label="Probe angle"]').press("Home");
+      await page.locator('[aria-label="Distance from rotor"]').press("End");
+      assert.notEqual(await text(".probeControls"), vector);
+      const [magnetFile] = await Promise.all([
+        page.waitForEvent("download"),
+        click(".fieldLab .labHeader button:last-child"),
+      ]);
+      assert.equal(magnetFile.suggestedFilename(), m.id + "-gap.csv");
+      const lines = (await readFile(await magnetFile.path(), "utf8"))
+        .trim()
+        .split("\n");
+      assert.equal(lines.length, 361);
+      assert.ok(lines[0].includes("tangential_T"));
+      await check();
+      await title("Close");
+      await page.getByText("Compare materials", { exact: true }).click();
+      await page.locator(".samples button").nth(1).click();
+      assert.match(await text(".liveProbe"), /Aluminium/);
+    }
+    await title("Studio");
     await check();
     await page.getByText("Details", { exact: true }).click();
     if (m.group === "Electric")
@@ -120,7 +224,7 @@ try {
     await title("Close");
     console.log("OK", m.name);
   }
-  for (const width of [390, 768, 1024, 1440]) {
+  for (const width of [360, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 840 });
     for (const name of ["Simulator", "Dyno", "Learn"]) {
       await nav(name);
