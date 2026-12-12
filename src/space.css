@@ -1,0 +1,181 @@
+.viewport.void {
+  background: radial-gradient(
+    ellipse at 57% 47%,
+    #232f42 0%,
+    #121b2a 43%,
+    #090e18 90%
+  );
+}
+.void .shadow,
+.void .floor {
+  display: none;
+}
+.void.viewport:before {
+  background-image:
+    radial-gradient(1px 1px at 19% 12%, #c0d5ff85, transparent),
+    radial-gradient(1.6px 1.6px at 74% 35%, #e4eaff8f, transparent),
+    radial-gradient(1px 1px at 39% 61%, #ddecff7a, transparent),
+    radial-gradient(1.2px 1.2px at 84% 67%, #a4caff96, transparent),
+    radial-gradient(1px 1px at 23% 79%, #fff6cb5e, transparent);
+  background-size:
+    73px 87px,
+    259px 297px,
+    131px 137px,
+    203px 187px,
+    89px 119px;
+  mask-image: linear-gradient(145deg, #ffffff80, #fff);
+}
+.void .liveProbe {
+  min-width: 169px;
+}
+.particleKey,
+.orbitIntro > div,
+.rocketCards h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+}
+.particleKey small {
+  font-size: 10.5px;
+}
+.orbitIntro {
+  padding: 18px 21px;
+  border-bottom: 1px solid var(--stroke);
+  background: linear-gradient(120deg, #25344a77, #1d263033);
+}
+.orbitIntro h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  margin: 0;
+}
+.orbitIntro h3 svg {
+  color: var(--hot);
+}
+.orbitIntro p {
+  font-size: 12px;
+  line-height: 1.6;
+  margin: 10px 0 12px;
+}
+.orbitIntro .text,
+.rockets .text,
+.pageBody a.text {
+  color: #8fcfff;
+}
+.moleculeTiles,
+.rocketCards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 18px 0;
+}
+.moleculeTiles button,
+.rocketCards > div {
+  background: #191e26;
+  border: 1px solid #323947;
+  border-radius: 10px;
+  padding: 15px;
+  min-width: 0;
+}
+.moleculeTiles button.selected,
+.rocketCards .chosen {
+  border-color: #ff814582;
+  background: #262225;
+}
+.moleculeTiles button {
+  text-align: left;
+  justify-content: flex-start;
+  color: #9faabd;
+  gap: 13px;
+  line-height: 1.6;
+  font-size: 11px;
+  white-space: normal;
+}
+.moleculeTiles button:disabled {
+  opacity: 1;
+  cursor: initial;
+}
+.moleculeTiles svg {
+  width: 35%;
+  height: auto;
+  max-width: 85px;
+}
+.moleculeTiles b,
+.moleculeTiles strong {
+  display: block;
+  font: 600 15px var(--mono);
+  color: #fff;
+}
+.moleculeTiles strong {
+  margin: 7px 0 0;
+  font-size: 13px;
+}
+.rockets {
+  margin: 20px 0;
+}
+.rocketCards > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.rocketCards h3 {
+  margin: 0 0 12px;
+}
+.rocketCards p {
+  flex: 1;
+  font-size: 13px;
+}
+.rocketCards > div > svg {
+  width: 100%;
+  height: auto;
+  background: #10131aaa;
+  border-radius: 6px;
+}
+.rocketCards circle {
+  transition:
+    cx 0.52s ease,
+    cy 0.52s ease;
+}
+.pageBody a.text {
+  font-size: 13px;
+  text-decoration: none;
+}
+@media (max-width: 1100px) {
+  .moleculeTiles button {
+    flex-direction: column;
+    align-items: start;
+    gap: 6px;
+    padding: 12px;
+  }
+  .moleculeTiles svg {
+    width: 60px;
+  }
+  .rocketCards {
+    grid-template-columns: 1fr;
+  }
+  .rocketCards > div > svg {
+    max-height: 119px;
+  }
+}
+@media (max-width: 560px) {
+  .moleculeTiles {
+    gap: 4px;
+  }
+  .moleculeTiles button {
+    padding: 10px 5px;
+    font-size: 10px;
+  }
+  .moleculeTiles strong {
+    font-size: 10px;
+  }
+  .moleculeTiles svg {
+    width: 53px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rocketCards circle {
+    transition: none;
+  }
+}

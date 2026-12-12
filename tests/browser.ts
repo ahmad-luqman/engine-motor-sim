@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { withChrome } from "../scripts/chrome";
 import { strict as assert } from "node:assert";
-import { machines } from "../src/sim/catalog";
+import { machines, space } from "../src/sim/catalog";
 await withChrome(async (browser, base) => {
   const page = await browser.newPage({
     viewport: { width: 1366, height: 820 },
@@ -222,13 +222,44 @@ await withChrome(async (browser, base) => {
     for (const v of ["Exploded", "Assembled", "Cutaway"]) await title(v);
     await title("Thermal");
     await title(
-      m.group === "Electric"
-        ? "Field"
-        : m.kind === "stirling"
-          ? "Gas flow"
-          : "Airflow",
+      space(m)
+        ? "Particles"
+        : m.group === "Electric"
+          ? "Field"
+          : m.kind === "stirling"
+            ? "Gas flow"
+            : "Airflow",
     );
     await exact("Physics");
+    if (space(m)) {
+      await check();
+      if (m.id === "liquid") {
+        await exact("Compare gases");
+        await page.locator(".moleculeTiles button").nth(1).click();
+        await page.locator("#sampleTemp").press("End");
+        await check();
+        await page.locator(".chartControls .pills button").nth(1).click();
+        await page.getByLabel("Probe sweep").press("Home");
+        await page.locator(".pageBody > button.text").click();
+        assert.equal(await page.locator("#sampleTemp").inputValue(), "500");
+        await nav("Learn");
+        await page.locator(".rockets .pills button").nth(1).click();
+        assert.equal(await page.locator(".rocketCards h3").count(), 3);
+        await check();
+        await nav("Simulator");
+        assert.match(await text(".liveProbe"), /CO₂/);
+        await title("Step particles");
+        await exact("Compare materials");
+        await page.locator(".samples button").nth(1).click();
+        assert.match(await text(".liveProbe"), /Stainless/);
+      } else {
+        await nav("Lab");
+        await check();
+        await nav("Learn");
+        await check();
+        await nav("Simulator");
+      }
+    }
     if (["r2", "alpha", "fan", "ram"].includes(m.id)) {
       await exact("Explore flow");
       if (m.id === "fan") {

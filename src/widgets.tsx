@@ -23,6 +23,8 @@ import {
   BookmarkPlus,
   Thermometer,
   Plane,
+  Rocket,
+  Sun,
   ArrowUpRight,
 } from "lucide-react";
 import {
@@ -32,11 +34,14 @@ import {
   aviation,
   jet,
   machines,
+  space,
   piston,
   type Machine,
   type Params,
   type Control,
 } from "./sim/catalog";
+import { spaceAxis, spaceColumns, spaceTable } from "./sim/space";
+import { spaceChannels } from "./spaceData";
 import { enabled } from "./sim/thermal";
 import { cycleTrace } from "./sim/traces";
 import type { Frame, Point } from "./sim/bench";
@@ -104,6 +109,7 @@ export function Modal({
   );
 }
 export function MachineIcon({ m }: { m: Machine }) {
+  if (space(m)) return m.kind === "sail" ? <Sun /> : <Rocket />;
   if (electric(m)) return <Zap />;
   if (aviation(m)) return <Plane />;
   if (m.kind === "stirling") return <Thermometer />;
@@ -135,17 +141,15 @@ export function Library({
   return (
     <div className="library">
       <div className="pills">
-        {["All", "Combustion", "Electric", "Aviation", "External heat"].map(
-          (g) => (
-            <button
-              key={g}
-              className={g === filter ? "selected" : ""}
-              onClick={() => setFilter(g)}
-            >
-              {g}
-            </button>
-          ),
-        )}
+        {["All", ...new Set(machines.map((m) => m.group))].map((g) => (
+          <button
+            key={g}
+            className={g === filter ? "selected" : ""}
+            onClick={() => setFilter(g)}
+          >
+            {g}
+          </button>
+        ))}
         <button className="build" onClick={build}>
           Build engine
         </button>
@@ -259,6 +263,7 @@ export function Parameters({
   set,
   save,
   physics,
+  intro,
   togglePanel,
   angle,
 }: {
@@ -268,6 +273,7 @@ export function Parameters({
   save: () => void;
   angle: number;
   physics: ReactNode;
+  intro?: ReactNode;
   togglePanel: (v: boolean) => void;
 }) {
   return (
@@ -290,6 +296,7 @@ export function Parameters({
       </div>
       {physics || (
         <div className="scroll" key={m.id}>
+          {intro}
           {controls(m).map((s, i) => (
             <details key={s.title} open={i < 2}>
               <summary>
@@ -422,67 +429,88 @@ export function Telemetry({
   const r = f.r,
     cycle = cycleTrace(m, p, r),
     cyclic = cycle.length > 0 && !aviation(m);
-  const index = cyclic
-    ? Math.floor(mod(f.angle, cycle.length))
-    : Math.round(clamp((aviation(m) ? p.mach : r.rpm) / curve.at(-1)!.x) * 120);
+  const axis = r.space && spaceAxis(m, p);
+  const columns = r.space && spaceColumns(r.space);
+  const index = axis
+    ? Math.round(
+        ((axis.value - axis.min) / (axis.max - axis.min)) * (curve.length - 1),
+      )
+    : cyclic
+      ? Math.floor(mod(f.angle, cycle.length))
+      : Math.round(
+          clamp((aviation(m) ? p.mach : r.rpm) / curve.at(-1)!.x) * 120,
+        );
   const data = cyclic ? cycle : curve;
-  const metrics = jet(m)
-    ? ([
-        [
-          Wind,
-          "Net thrust",
-          r.thrust / 1000,
-          "kN",
-          curve.map((v) => v.thrust / 1000),
-        ],
-        [Flame, "Fuel flow", r.fuel * 3600, "kg/h", curve.map((v) => v.fuel)],
-        [
-          Zap,
-          m.kind === "prop" || m.kind === "turboprop"
-            ? "Shaft power"
-            : "Useful power",
-          r.power / 1000,
-          "kW",
-          curve.map((v) => v.power),
-        ],
-        [
-          ChartNoAxesCombined,
-          "Efficiency",
-          r.efficiency * 100,
-          "%",
-          curve.map((v) => v.efficiency),
-        ],
-      ] as const)
-    : ([
-        [Gauge, "Speed", r.rpm, "RPM", data.map((v) => v.rpm)],
-        [Orbit, "Torque", r.torque, "N·m", data.map((v) => v.torque)],
-        [Zap, "Power", r.power / 1000, "kW", data.map((v) => v.power)],
-        cyclic
-          ? ([
-              Activity,
-              piston(m)
-                ? "Cylinder 1"
-                : m.kind === "rotary"
-                  ? "Face 1"
-                  : "Pressure",
-              cycle[index].pressure,
-              "bar",
-              cycle.map((v) => v.pressure),
-            ] as const)
-          : ([
-              ChartNoAxesCombined,
-              "Efficiency",
-              r.efficiency * 100,
-              "%",
-              curve.map((v) => v.efficiency),
-            ] as const),
-      ] as const);
+  const metrics = columns
+    ? spaceChannels(m)
+        .slice(0, 4)
+        .map(
+          ([key, label, unit], i) =>
+            [
+              [Atom, Wind, Zap, ChartNoAxesCombined][i],
+              label,
+              columns[key]!,
+              unit,
+              curve.map((row) => row[key]!),
+            ] as const,
+        )
+    : jet(m)
+      ? ([
+          [
+            Wind,
+            "Net thrust",
+            r.thrust / 1000,
+            "kN",
+            curve.map((v) => v.thrust / 1000),
+          ],
+          [Flame, "Fuel flow", r.fuel * 3600, "kg/h", curve.map((v) => v.fuel)],
+          [
+            Zap,
+            m.kind === "prop" || m.kind === "turboprop"
+              ? "Shaft power"
+              : "Useful power",
+            r.power / 1000,
+            "kW",
+            curve.map((v) => v.power),
+          ],
+          [
+            ChartNoAxesCombined,
+            "Efficiency",
+            r.efficiency * 100,
+            "%",
+            curve.map((v) => v.efficiency),
+          ],
+        ] as const)
+      : ([
+          [Gauge, "Speed", r.rpm, "RPM", data.map((v) => v.rpm)],
+          [Orbit, "Torque", r.torque, "N·m", data.map((v) => v.torque)],
+          [Zap, "Power", r.power / 1000, "kW", data.map((v) => v.power)],
+          cyclic
+            ? ([
+                Activity,
+                piston(m)
+                  ? "Cylinder 1"
+                  : m.kind === "rotary"
+                    ? "Face 1"
+                    : "Pressure",
+                cycle[index].pressure,
+                "bar",
+                cycle.map((v) => v.pressure),
+              ] as const)
+            : ([
+                ChartNoAxesCombined,
+                "Efficiency",
+                r.efficiency * 100,
+                "%",
+                curve.map((v) => v.efficiency),
+              ] as const),
+        ] as const);
   return (
     <section className="telemetry">
       <div className="panelTitle">
         <h2>
           <Activity />
-          Live telemetry
+          {r.space?.type === "gas" ? "Reference gas" : "Live telemetry"}
         </h2>
         <div className="actions">
           <button className="text" onClick={history}>
@@ -496,7 +524,12 @@ export function Telemetry({
           <button
             title="Download plotted data as CSV"
             className="text"
-            onClick={() => csv(data, m.id + (cyclic ? "-cycle" : "-sweep"))}
+            onClick={() =>
+              csv(
+                r.space ? spaceTable(r.space, curve) : data,
+                m.id + (cyclic ? "-cycle" : "-sweep"),
+              )
+            }
           >
             <Download />
             CSV
@@ -510,16 +543,23 @@ export function Telemetry({
             key={label}
             onClick={open}
             title={
-              cyclic
-                ? "Instantaneous cycle traces · mean shaft readings"
-                : "Steady sweep at ambient temperature"
+              axis
+                ? "Sweep · " + axis.label
+                : cyclic
+                  ? "Instantaneous cycle traces · mean shaft readings"
+                  : "Steady sweep at ambient temperature"
             }
           >
             <div>
               <Icon color={colors[i]} />
               {label}
             </div>
-            <strong>{fmt(value, unit === "RPM" ? 0 : 1)}</strong>{" "}
+            <strong>
+              {fmt(
+                value,
+                columns ? spaceChannels(m)[i][3] : unit === "RPM" ? 0 : 1,
+              )}
+            </strong>{" "}
             <small>{unit}</small>
             <Spark values={values} index={index} color={colors[i]} />
           </button>

@@ -1,7 +1,13 @@
 import { type CSSProperties, useMemo, useState } from "react";
 import { Check, Download } from "lucide-react";
 import type { Frame } from "./sim/bench";
-import { type Machine, type Params, electric, piston } from "./sim/catalog";
+import {
+  type Machine,
+  type Params,
+  electric,
+  piston,
+  space,
+} from "./sim/catalog";
 import { compareAtPoint, materialTable } from "./sim/soak";
 import { fmt, colors, csv } from "./widgets";
 import { Plot } from "./pages";
@@ -29,15 +35,17 @@ export function Materials({ m, p, f, apply }: Props) {
       () => compareAtPoint(m, p, snapshot, duration),
       [m, p, snapshot, duration],
     );
-  const metrics: Field[] = coil
-    ? ["temp", "heatIn", "torque", "resistance", "growth"]
-    : [
-        "temp",
-        "face",
-        "growth",
-        ...(piston(m) ? ["clearance" as const] : []),
-        "heatIn",
-      ];
+  const metrics: Field[] = space(m)
+    ? ["temp", "growth", "heatIn"]
+    : coil
+      ? ["temp", "heatIn", "torque", "resistance", "growth"]
+      : [
+          "temp",
+          "face",
+          "growth",
+          ...(piston(m) ? ["clearance" as const] : []),
+          "heatIn",
+        ];
   const [label, unit] = series[metric];
   const current = data.map((s) => s.rows[index]);
   const values = current.flatMap((row) => [row.face, row.back]);
@@ -57,9 +65,11 @@ export function Materials({ m, p, f, apply }: Props) {
       </div>
       <p>
         Held at{" "}
-        {m.kind === "ramjet"
-          ? "Mach " + p.mach.toFixed(2)
-          : fmt(snapshot.r.rpm, 0) + " rpm"}
+        {space(m)
+          ? fmt(p.distance, 2) + " AU"
+          : m.kind === "ramjet"
+            ? "Mach " + p.mach.toFixed(2)
+            : fmt(snapshot.r.rpm, 0) + " rpm"}
         . All samples start at {fmt(snapshot.body.temp)}°C with the same
         geometry and cooling.
       </p>
@@ -119,7 +129,7 @@ export function Materials({ m, p, f, apply }: Props) {
                 {fmt(row[metric]!, metric === "resistance" ? 4 : 2)}{" "}
                 <small>{unit}</small>
               </strong>
-              {!coil && (
+              {!coil && !space(m) && (
                 <>
                   <div className="gradient">
                     {row.layers.map((v, i) => (
@@ -147,6 +157,11 @@ export function Materials({ m, p, f, apply }: Props) {
                   <>
                     <span>Bulk</span>
                     <b>{fmt(row.temp)}°C</b>
+                  </>
+                ) : space(m) ? (
+                  <>
+                    <span>Radiated</span>
+                    <b>{fmt(row.heatOut)} W</b>
                   </>
                 ) : coil ? (
                   <>
@@ -191,9 +206,11 @@ export function Materials({ m, p, f, apply }: Props) {
         })}
       </div>
       <p>
-        {coil
-          ? "Winding loss is recalculated at each thermal step with the current drive settings. The shaft speed stays fixed."
-          : "Each bar spans 16 cells from the gas face to the cooled face. Colors use the minimum and maximum across all samples at the selected time. Fluid temperatures and film coefficients stay fixed."}{" "}
+        {space(m)
+          ? "The panels share a coating and receive the same sunlight. Each loses heat by radiation. Their different thermal masses change the response time."
+          : coil
+            ? "Winding loss is recalculated at each thermal step with the current drive settings. The shaft speed stays fixed."
+            : "Each bar spans 16 cells from the gas face to the cooled face. Colors use the minimum and maximum across all samples at the selected time. Fluid temperatures and film coefficients stay fixed."}{" "}
         Material properties are approximate. These estimates exclude distortion,
         phase changes and failure.
       </p>

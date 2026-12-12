@@ -8,9 +8,13 @@ import {
   combustionEngine,
   jet,
   aviation,
+  space,
+  defaults,
   electric,
 } from "./sim/catalog";
-import { type Point, type Frame, sweep } from "./sim/bench";
+import { exhibitInfo, concept } from "./spaceData";
+import { spaceTable } from "./sim/space";
+import { type Point, type Frame, sweep, initial } from "./sim/bench";
 import { mod, clamp } from "./sim/common";
 import { stock } from "./sim/materials";
 import { chemistry } from "./sim/thermal";
@@ -54,13 +58,15 @@ export function Plot({
 }) {
   const points = series.flat(),
     x = Math.max(...points.map((a) => a.x), 0.001),
+    left = Math.min(...points.map((a) => a.x)),
+    span = Math.max(0.00001, x - left),
     y = Math.max(...points.map((a) => a.y), 0.001),
     lo = Math.min(0, ...points.map((a) => a.y));
   const { ref, compact } = usePlotLayout();
   const w = compact ? 304 : 664,
     h = compact ? 159 : 226,
     bottom = 29 + h;
-  const X = (n: number) => 66 + (w * n) / x,
+  const X = (n: number) => 66 + (w * (n - left)) / span,
     Y = (n: number) => bottom - (h * (n - lo)) / (y - lo);
   const selected = series[0][index];
   return (
@@ -88,7 +94,7 @@ export function Plot({
                 "h" +
                 w +
                 " M" +
-                X(x * t) +
+                X(left + span * t) +
                 " 29v" +
                 h
               }
@@ -98,8 +104,8 @@ export function Plot({
             <text x={56} y={bottom + 4 - h * t} textAnchor="end">
               {fmt(lo + (y - lo) * t, y - lo < 10 ? 2 : y - lo < 100 ? 1 : 0)}
             </text>
-            <text x={X(x * t)} y={bottom + 21} textAnchor="middle">
-              {fmt(x * t, x < 5 ? 2 : 0)}
+            <text x={X(left + span * t)} y={bottom + 21} textAnchor="middle">
+              {fmt(left + span * t, x < 5 ? 2 : 0)}
             </text>
           </g>
         ),
@@ -173,6 +179,7 @@ export function Dyno({
   const field = fields.includes(metric) ? metric : fields[0];
   const options = saved.filter(
     (item) =>
+      !space(getMachine(item.id)) &&
       aviation(getMachine(item.id)) === flight &&
       jet(getMachine(item.id)) === jet(m) &&
       (field !== "fuel" || combustionEngine(getMachine(item.id)) || flight),
@@ -310,7 +317,11 @@ function Table({ f }: { f: Frame }) {
     ["Thermal response time", b.tau, "s"],
     ["Free expansion", b.growth, "µm"],
     ["Heat into " + b.name.toLowerCase(), b.heatIn, "W"],
-    ["Heat to coolant or air", b.heatOut, "W"],
+    [
+      f.r.space ? "Radiated to space" : "Heat to coolant or air",
+      b.heatOut,
+      "W",
+    ],
   ];
   if (b.clearance !== undefined)
     values.push(["Running clearance", b.clearance, "µm"]);
@@ -336,8 +347,12 @@ function Table({ f }: { f: Frame }) {
       {[
         ...f.r.details,
         ...values,
-        ["Conversion efficiency", 100 * f.r.efficiency, "%"] as const,
-        ["Input power", f.r.input / 1000, "kW"] as const,
+        ...(f.r.space
+          ? []
+          : [
+              ["Conversion efficiency", 100 * f.r.efficiency, "%"] as const,
+              ["Input power", f.r.input / 1000, "kW"] as const,
+            ]),
       ].map(([name, v, u]) => (
         <div key={name}>
           {name}
@@ -410,7 +425,14 @@ function Cycle({ m, p, f }: Props) {
 export function Readings(props: Props) {
   return (
     <div>
-      {props.f.r.cycle.length > 0 ? (
+      {props.f.r.space ? (
+        <p>
+          {concept(props.m).summary}{" "}
+          {props.f.r.space.type === "gas"
+            ? "Readings describe a pure reference sample at standard pressure."
+            : ""}
+        </p>
+      ) : props.f.r.cycle.length > 0 ? (
         <Cycle {...props} />
       ) : (
         <Instrument f={props.f} />
@@ -733,6 +755,7 @@ export function Learn(props: Props) {
   );
 }
 export function partInfo(part: string, m: Machine) {
+  if (space(m)) return exhibitInfo[part] ?? concept(m).summary;
   const info: Record<string, string> = {
     Flywheel:
       "Stores kinetic energy between power strokes. Its inertia limits how quickly speed changes.",
@@ -871,53 +894,60 @@ export function partInfo(part: string, m: Machine) {
 
 import type { RecordPoint } from "./sim/recorder";
 export function History({ rows, m }: { rows: RecordPoint[]; m: Machine }) {
-  const fields: (keyof RecordPoint)[] = [
-    ...(jet(m)
-      ? ["thrust_N" as const]
-      : ["rpm" as const, "torque_Nm" as const]),
-    "power_kW",
-    "efficiency_pct",
-    "input_kW",
-    ...(electric(m)
-      ? ["current_A" as const, "temperature_C" as const]
-      : m.kind === "stirling"
-        ? []
-        : ["fuel_kg_h" as const]),
-    ...(aviation(m)
-      ? ["mach" as const, "altitude_m" as const]
-      : ["brake_Nm" as const, "load_pct" as const]),
-    ...(m.kind === "stirling" ? [] : ["command_pct" as const]),
-    ...(
-      [
-        "solid_C",
-        "surface_C",
-        "growth_um",
-        "clearance_um",
-        "heatIn_W",
-        "heatOut_W",
-        "intake_C",
-        "exhaust_C",
-        "intake_kPa",
-        "exhaust_kPa",
-        "air_kg_s",
-        "out_kg_s",
-        "jet_m_s",
-        "bypass_kg_s",
-        "bypass_C",
-        "flux_T",
-        "emf_V",
-        "resistance_ohm",
-        "electrical_Hz",
-        "field_rpm",
-        "slip_pct",
-      ] as const
-    ).filter(
-      (key) =>
-        rows[0]?.[key] !== undefined &&
-        !(key === "slip_pct" && m.kind !== "induction") &&
-        !(electric(m) && (key === "surface_C" || key === "solid_C")),
-    ),
-  ];
+  const samples = space(m)
+    ? spaceTable(initial(m, defaults(m)).r.space!, rows, true)
+    : undefined;
+  const fields: (keyof RecordPoint)[] = samples
+    ? (Object.keys(samples[0] ?? {}).filter(
+        (k) => k !== "time_s",
+      ) as (keyof RecordPoint)[])
+    : [
+        ...(jet(m)
+          ? ["thrust_N" as const]
+          : ["rpm" as const, "torque_Nm" as const]),
+        "power_kW",
+        "efficiency_pct",
+        "input_kW",
+        ...(electric(m)
+          ? ["current_A" as const, "temperature_C" as const]
+          : m.kind === "stirling"
+            ? []
+            : ["fuel_kg_h" as const]),
+        ...(aviation(m)
+          ? ["mach" as const, "altitude_m" as const]
+          : ["brake_Nm" as const, "load_pct" as const]),
+        ...(m.kind === "stirling" ? [] : ["command_pct" as const]),
+        ...(
+          [
+            "solid_C",
+            "surface_C",
+            "growth_um",
+            "clearance_um",
+            "heatIn_W",
+            "heatOut_W",
+            "intake_C",
+            "exhaust_C",
+            "intake_kPa",
+            "exhaust_kPa",
+            "air_kg_s",
+            "out_kg_s",
+            "jet_m_s",
+            "bypass_kg_s",
+            "bypass_C",
+            "flux_T",
+            "emf_V",
+            "resistance_ohm",
+            "electrical_Hz",
+            "field_rpm",
+            "slip_pct",
+          ] as const
+        ).filter(
+          (key) =>
+            rows[0]?.[key] !== undefined &&
+            !(key === "slip_pct" && m.kind !== "induction") &&
+            !(electric(m) && (key === "surface_C" || key === "solid_C")),
+        ),
+      ];
   const [field, set] = useState(fields[0]);
   const [cursor, seek] = useState(rows.length - 1);
   const xy = rows.map((row) => ({
@@ -935,6 +965,12 @@ export function History({ rows, m }: { rows: RecordPoint[]; m: Machine }) {
       .replace(" · kg_s", " · kg/s")
       .replace(" · m_s", " · m/s")
       .replace(" · um", " · µm")
+      .replace(" · uN", " · µN")
+      .replace(" · mg_s", " · mg/s")
+      .replace(" · km_s", " · km/s")
+      .replace(" · J_molK", " · J/mol·K")
+      .replace(" · kJ_mol", " · kJ/mol")
+      .replace(" · W_m2", " · W/m²")
       .replace("ohm", "Ω")
       .replace("heatIn", "heat in")
       .replace("heatOut", "heat out");
@@ -978,9 +1014,12 @@ export function History({ rows, m }: { rows: RecordPoint[]; m: Machine }) {
       )}
       <p>
         Snapshot of the last 60 simulated seconds. Restart the bench to clear
-        the history. Shaft values are cycle averages.
+        the history. {!samples && "Shaft values are cycle averages."}
       </p>
-      <button className="primary" onClick={() => csv(rows, m.id + "-history")}>
+      <button
+        className="primary"
+        onClick={() => csv(samples ?? rows, m.id + "-history")}
+      >
         <Download />
         Export {rows.length} samples
       </button>

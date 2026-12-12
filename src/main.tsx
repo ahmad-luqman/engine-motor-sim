@@ -45,6 +45,7 @@ import {
   getMachine,
   defaults,
   aviation,
+  space,
   piston,
   combustionEngine,
   electric,
@@ -54,6 +55,8 @@ import {
 } from "./sim/catalog";
 import { initial, advance, sweep, retune, scrub } from "./sim/bench";
 import { Library, MachineIcon, Modal, Parameters, Telemetry } from "./widgets";
+import { concept } from "./spaceData";
+import { SpaceIntro, SpaceLab, SpaceLearn } from "./spaceLab";
 import { Builder } from "./builder";
 import { Sound } from "./audio";
 import { Recorder, type RecordPoint } from "./sim/recorder";
@@ -180,7 +183,7 @@ function App() {
     setPlay(false);
     const current = frame.current;
     frame.current =
-      m.kind === "ramjet"
+      m.kind === "ramjet" || space(m)
         ? advance(m, p, current, 0.02, rate)
         : scrub(m, current, degrees ?? (current.angle + 5) % period);
     stage.current?.draw(frame.current, true);
@@ -305,7 +308,7 @@ function App() {
           m,
           p,
           frame.current.r,
-          play && audio && !document.hidden,
+          play && audio && !space(m) && !document.hidden,
         );
       }
       id = requestAnimationFrame(tick);
@@ -322,21 +325,31 @@ function App() {
       a.click();
     }
   }
-  const desc = combustionEngine(m)
-    ? displacement(m, p).toFixed(1) +
-      " L  ·  " +
-      (m.kind === "diesel"
-        ? "Diesel"
-        : ["Gasoline", "Ethanol", "Methane", "Hydrogen"][p.fuel]) +
-      (m.kind === "rotary" ? "  ·  Rotary" : "  ·  4-stroke")
-    : electric(m)
-      ? p.voltage +
-        " V  ·  " +
-        (m.kind === "dc" ? "Brushed" : p.pairs * 2 + " poles")
-      : aviation(m)
-        ? "Mach " + p.mach.toFixed(2) + "  ·  " + p.alt + " m"
-        : "Helium  ·  " + p.charge + " bar";
+  const desc = space(m)
+    ? concept(m).source + "  ·  Vacuum"
+    : combustionEngine(m)
+      ? displacement(m, p).toFixed(1) +
+        " L  ·  " +
+        (m.kind === "diesel"
+          ? "Diesel"
+          : ["Gasoline", "Ethanol", "Methane", "Hydrogen"][p.fuel]) +
+        (m.kind === "rotary" ? "  ·  Rotary" : "  ·  4-stroke")
+      : electric(m)
+        ? p.voltage +
+          " V  ·  " +
+          (m.kind === "dc" ? "Brushed" : p.pairs * 2 + " poles")
+        : aviation(m)
+          ? "Mach " + p.mach.toFixed(2) + "  ·  " + p.alt + " m"
+          : "Helium  ·  " + p.charge + " bar";
   const shared = { m, p, f, curve };
+  const sciencePage = () => {
+    expand(false);
+    setPage(1);
+  };
+  const lesson = () => {
+    expand(false);
+    setPage(2);
+  };
   return (
     <div className={"app " + (full ? "expanded" : "")}>
       <header>
@@ -354,22 +367,29 @@ function App() {
                 onClick={() => setPage(i)}
               >
                 <Icon />
-                {v}
+                {space(m) && i === 1 ? "Lab" : v}
               </button>
             );
           })}
         </nav>
         <div className="actions">
           <button
-            title={audio ? "Mute sound" : "Enable sound"}
-            className={audio ? "on" : ""}
+            disabled={space(m)}
+            title={
+              space(m)
+                ? "Vacuum · no external sound"
+                : audio
+                  ? "Mute sound"
+                  : "Enable sound"
+            }
+            className={audio && !space(m) ? "on" : ""}
             onClick={() => {
               if (!sound.current) sound.current = new Sound();
               void sound.current.ctx.resume();
               toggle(!audio);
             }}
           >
-            {audio ? <Volume2 /> : <VolumeX />}
+            {audio && !space(m) ? <Volume2 /> : <VolumeX />}
           </button>
           <button
             className="shortcuts"
@@ -394,7 +414,7 @@ function App() {
       <main>
         <div className="work">
           <div className={"stageArea " + (page ? "hidden" : "")}>
-            <div className="viewport">
+            <div className={space(m) ? "viewport void" : "viewport"}>
               <div className="floor"></div>
               <div className="shadow"></div>
               <canvas ref={canvas} aria-label="3D machine assembly" />
@@ -499,13 +519,19 @@ function App() {
                   )}
                 </button>
                 <button
-                  title={m.kind === "ramjet" ? "Step flow" : "Step 5°"}
+                  title={
+                    space(m)
+                      ? "Step particles"
+                      : m.kind === "ramjet"
+                        ? "Step flow"
+                        : "Step 5°"
+                  }
                   onClick={() => step()}
                 >
                   <StepForward />
                 </button>
                 <div className="divider" />
-                {!play && m.kind !== "ramjet" ? (
+                {!play && m.kind !== "ramjet" && !space(m) ? (
                   <label className="scrub">
                     <input
                       type="range"
@@ -518,15 +544,30 @@ function App() {
                     {Math.floor(f.angle % period)}°
                   </label>
                 ) : (
-                  <label title="Visual shaft speed">
+                  <label
+                    title={
+                      space(m)
+                        ? "Particle animation speed"
+                        : "Visual shaft speed"
+                    }
+                  >
                     <select
-                      aria-label="Visual shaft speed"
+                      aria-label={
+                        space(m)
+                          ? "Particle animation speed"
+                          : "Visual shaft speed"
+                      }
                       value={rate}
                       onChange={(e) => setRate(+e.target.value)}
                     >
                       {[256, 128, 64, 32, 16, 8, 4, 2, 1].map((n) => (
                         <option key={n} value={1 / n}>
-                          {n === 1 ? "1" : "1/" + n}×
+                          {space(m)
+                            ? (64 / n).toString()
+                            : n === 1
+                              ? "1"
+                              : "1/" + n}
+                          ×
                         </option>
                       ))}
                     </select>
@@ -582,6 +623,26 @@ function App() {
               {...shared}
               open={() => show("Measurements")}
             />
+          ) : space(m) ? (
+            page === 1 ? (
+              <SpaceLab
+                key={m.id}
+                {...shared}
+                saved={saved}
+                save={save}
+                set={setParams}
+              />
+            ) : (
+              <SpaceLearn
+                key={m.id}
+                {...shared}
+                choose={(item) => {
+                  choose(item);
+                  setPage(0);
+                }}
+                lab={sciencePage}
+              />
+            )
           ) : page === 1 ? (
             <Dyno {...shared} saved={saved} save={save} />
           ) : (
@@ -589,12 +650,16 @@ function App() {
           )}
         </div>
         <Parameters
+          intro={
+            space(m) && <SpaceIntro m={m} learn={lesson} lab={sciencePage} />
+          }
           physics={
             physics && (
               <Science
                 m={m}
                 p={p}
                 f={f}
+                lab={sciencePage}
                 compare={() => show("Compare materials")}
                 probe={() => show("Air gap field")}
                 flow={() => show("Gas flow analysis")}

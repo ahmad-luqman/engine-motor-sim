@@ -11,11 +11,14 @@ import {
 import type { Frame } from "./sim/bench";
 import {
   controls,
+  space,
   electric,
   turbine,
   type Machine,
   type Params,
 } from "./sim/catalog";
+import { concept } from "./spaceData";
+import { species } from "./sim/molecules";
 import { stock, materialInertia } from "./sim/materials";
 import { enabled, portTemperature } from "./sim/thermal";
 import { helium } from "./sim/transport";
@@ -362,9 +365,11 @@ function Solid({ m, p, f }: Data) {
   const inertia = materialInertia(m, p);
   const data: Fields = [
     ["Bulk temperature", b.temp, "°C"],
-    ...(!e ? [["Hot face", b.temp + b.gradient, "°C"] as const] : []),
-    ["Heat input", b.heatIn, "W"],
-    ["Heat rejected", b.heatOut, "W"],
+    ...(!e && !space(m)
+      ? [["Hot face", b.temp + b.gradient, "°C"] as const]
+      : []),
+    [space(m) ? "Absorbed sunlight" : "Heat input", b.heatIn, "W"],
+    [space(m) ? "Net radiation" : "Heat rejected", b.heatOut, "W"],
     ["Heating rate", (b.heatIn - b.heatOut) / b.capacity, "K/s", 3],
     ["Time constant", b.tau, "s"],
     ["Thermal capacity", b.capacity, "J/K", 0],
@@ -383,50 +388,57 @@ function Solid({ m, p, f }: Data) {
         {b.name}
         <span>{metal.name}</span>
       </h3>
-      <div className="scope">
-        <div>
-          <strong>Thermal response</strong>
-          <span>
-            {fmt(b.temp)} → {fmt(b.equilibrium)}°C
-          </span>
+      {space(m) ? (
+        <p>
+          One face of the test panel sees the Sun. At this distance, radiative
+          equilibrium is {fmt(b.equilibrium)}°C. The back is insulated.
+        </p>
+      ) : (
+        <div className="scope">
+          <div>
+            <strong>Thermal response</strong>
+            <span>
+              {fmt(b.temp)} → {fmt(b.equilibrium)}°C
+            </span>
+          </div>
+          <svg
+            viewBox="0 0 260 62"
+            role="img"
+            aria-label="Projected temperature at constant conditions, scaled from current to equilibrium"
+          >
+            <defs>
+              <linearGradient id="areaHeat" x1="0" y1="0" x2="0" y2="1">
+                <stop stopColor={delta > 0 ? hot : cool} stopOpacity=".34" />
+                <stop
+                  offset="1"
+                  stopColor={delta > 0 ? hot : cool}
+                  stopOpacity="0"
+                />
+              </linearGradient>
+            </defs>
+            <polygon
+              fill="url(#areaHeat)"
+              points={"0,62 " + points + " 260,62"}
+            />
+            <path
+              d="M65,0v62M130,0v62M195,0v62"
+              stroke="#464a54"
+              strokeDasharray="3,3"
+            />
+            <polyline
+              stroke={delta >= 0 ? hot : cool}
+              strokeWidth="1.9"
+              fill="none"
+              points={points}
+            />
+            <circle cx="65" cy={y(1 - 1 / Math.E)} r="3.2" fill="#e8edf5" />
+          </svg>
+          <div>
+            <small>Now</small>
+            <small>4τ · {fmt(4 * b.tau)} s</small>
+          </div>
         </div>
-        <svg
-          viewBox="0 0 260 62"
-          role="img"
-          aria-label="Projected temperature at constant conditions, scaled from current to equilibrium"
-        >
-          <defs>
-            <linearGradient id="areaHeat" x1="0" y1="0" x2="0" y2="1">
-              <stop stopColor={delta > 0 ? hot : cool} stopOpacity=".34" />
-              <stop
-                offset="1"
-                stopColor={delta > 0 ? hot : cool}
-                stopOpacity="0"
-              />
-            </linearGradient>
-          </defs>
-          <polygon
-            fill="url(#areaHeat)"
-            points={"0,62 " + points + " 260,62"}
-          />
-          <path
-            d="M65,0v62M130,0v62M195,0v62"
-            stroke="#464a54"
-            strokeDasharray="3,3"
-          />
-          <polyline
-            stroke={delta >= 0 ? hot : cool}
-            strokeWidth="1.9"
-            fill="none"
-            points={points}
-          />
-          <circle cx="65" cy={y(1 - 1 / Math.E)} r="3.2" fill="#e8edf5" />
-        </svg>
-        <div>
-          <small>Now</small>
-          <small>4τ · {fmt(4 * b.tau)} s</small>
-        </div>
-      </div>
+      )}
       <Rows data={data} />
       {b.biot !== undefined && b.biot > 0.1 && (
         <p className="limit">
@@ -443,8 +455,10 @@ function Solid({ m, p, f }: Data) {
         {f.pistons &&
           f.pistons.length > 1 &&
           "Values describe the average piston. "}
-        Projection holds heat input and cooling conditions fixed. The dot marks
-        one time constant. Growth is free expansion from 20°C.
+        {space(m)
+          ? "The thermal response time varies as radiation changes with temperature."
+          : "Projection holds heat input and cooling conditions fixed. The dot marks one time constant."}{" "}
+        Growth is free expansion from 20°C.
         {b.clearance !== undefined &&
           " Clearance assumes an iron bore at coolant temperature."}
       </p>
@@ -457,12 +471,14 @@ export function Science({
   f,
   set,
   compare,
+  lab,
   probe,
   flow,
 }: {
   probe: () => void;
   flow: () => void;
   compare: () => void;
+  lab: () => void;
   set: (v: Params) => void;
 } & Data) {
   const metal = stock(m, p);
@@ -484,7 +500,39 @@ export function Science({
   };
   return (
     <div className="scroll science" key={m.id}>
-      {electric(m) ? (
+      {f.r.space ? (
+        <section>
+          <h3>
+            <Atom />
+            {f.r.space.type === "gas"
+              ? "Reference gas"
+              : f.r.space.type === "beam"
+                ? "Charged particles"
+                : "Photon momentum"}
+          </h3>
+          <button className="compareMaterials" onClick={lab}>
+            {f.r.space.type === "gas" ? "Compare gases" : "Explore sunlight"}
+            <ChevronRight />
+          </button>
+          <p>{concept(m).process}</p>
+          {items(groups[0].title)}
+          <Rows
+            data={f.r.details.map(([l, v, u]) => [
+              l,
+              v,
+              u,
+              Math.abs(v) < 3 ? 3 : 1,
+            ])}
+          />
+          {f.r.space.type === "gas" && (
+            <p>
+              One pure gas at standard pressure. Speeds describe random motion
+              in the frame of the sample. The gas composition is chosen
+              independently of the engine.
+            </p>
+          )}
+        </section>
+      ) : electric(m) ? (
         <Phases m={m} p={p} f={f} probe={probe} />
       ) : (
         <GasPath m={m} p={p} f={f} flow={flow} />
@@ -526,13 +574,15 @@ export function Science({
           {items("Gas exchange")}
         </section>
       )}
-      <section>
-        <h3>
-          <Activity />
-          Operating point
-        </h3>
-        {items(groups[0].title)}
-      </section>
+      {!space(m) && (
+        <section>
+          <h3>
+            <Activity />
+            Operating point
+          </h3>
+          {items(groups[0].title)}
+        </section>
+      )}
     </div>
   );
 }
@@ -556,36 +606,56 @@ export function Maps({
     field = f.r.field,
     gas = f.r.stream,
     jet = turbine(m);
+  const orbit = f.r.space;
   const names: Overlay[] = [
     "Studio",
-    field ? "Field" : gas ? "Airflow" : "Gas flow",
+    orbit ? "Particles" : field ? "Field" : gas ? "Airflow" : "Gas flow",
     "Thermal",
   ];
   const range = thermalRange(m);
-  const values = field
+  const values = orbit
     ? [
-        ["Gap flux", fmt(field.flux, 3) + " T", cool],
-        ["Field speed", fmt(field.fieldRPM, 0) + " rpm", hot],
+        orbit.type === "gas"
+          ? ["Sample", species[orbit.gas].formula, cool]
+          : ["Sunlight", fmt(orbit.flux, 0) + " W/m²", cool],
+        orbit.type === "gas"
+          ? ["Gas", fmt(orbit.T, 0) + " K", hot]
+          : orbit.type === "beam"
+            ? ["Beam", fmt(orbit.output) + " W", hot]
+            : ["Force", fmt(orbit.force * 1e6, 2) + " µN", hot],
       ]
-    : gas
+    : field
       ? [
-          [jet ? "Diffuser" : "Intake", fmt(deg(gas.intakeT)) + "°C", cool],
-          [
-            jet ? "Core exit" : "Exhaust",
-            jet && !gas.out ? "—" : fmt(deg(gas.outletT)) + "°C",
-            hot,
-          ],
+          ["Gap flux", fmt(field.flux, 3) + " T", cool],
+          ["Field speed", fmt(field.fieldRPM, 0) + " rpm", hot],
         ]
-      : [
-          ["Cold side", fmt(deg(p.cold)) + "°C", cool],
-          ["Hot side", fmt(deg(p.hot)) + "°C", hot],
-        ];
+      : gas
+        ? [
+            [jet ? "Diffuser" : "Intake", fmt(deg(gas.intakeT)) + "°C", cool],
+            [
+              jet ? "Core exit" : "Exhaust",
+              jet && !gas.out ? "—" : fmt(deg(gas.outletT)) + "°C",
+              hot,
+            ],
+          ]
+        : [
+            ["Cold side", fmt(deg(p.cold)) + "°C", cool],
+            ["Hot side", fmt(deg(p.hot)) + "°C", hot],
+          ];
   return (
     <div className="maps">
       <div className="mapButtons">
         {names.map((map, i) => {
           const Icon =
-            i === 0 ? Box : i === 2 ? Thermometer : field ? Magnet : Wind;
+            i === 0
+              ? Box
+              : i === 2
+                ? Thermometer
+                : orbit
+                  ? Atom
+                  : field
+                    ? Magnet
+                    : Wind;
           return (
             <button
               key={map}
@@ -625,7 +695,22 @@ export function Maps({
               <small>{(range[0] + range[1]) / 2}°C</small>
               <small>{range[1]}°C</small>
             </div>
-            <small>Zone estimates · °C</small>
+            <small>{orbit ? "Test panel only" : "Zone estimates"} · °C</small>
+          </div>
+        ) : mode === "Particles" && orbit ? (
+          <div className="particleKey">
+            {orbit.type === "gas" ? (
+              <small>Magnified gas sample</small>
+            ) : (
+              <>
+                <small style={{ color: hot }}>
+                  {orbit.type === "beam" ? "Electrons" : "Incident"}
+                </small>
+                <small style={{ color: cool }}>
+                  {orbit.type === "beam" ? "Xe⁺ ions" : "Reflected"}
+                </small>
+              </>
+            )}
           </div>
         ) : mode === "Field" ? (
           <div className="poleKey">
@@ -659,6 +744,16 @@ export function Probe({
       <b>{value}</b>
     </span>
   );
+  if (r.space) {
+    const a = r.space;
+    if (part === "Sun panel") return tag("Panel", fmt(b.temp) + "°C");
+    if (part === "Solar array" || part === "Spacecraft bus")
+      return tag("Irradiance", fmt(a.flux) + " W/m²");
+    if (a.type === "gas") return tag("Air intake", "0 kg/s");
+    if (a.type === "sail")
+      return tag("Photon force", fmt(a.force * 1e6, 2) + " µN");
+    return tag("Beam current", fmt(a.beamCurrent, 3) + " A");
+  }
   const gas = (t: number, P: number) =>
     fmt(t - 273.15) + "°C · " + fmt(P / 1000) + " kPa";
   if (s && /^Intake/.test(part)) return tag("Inlet", gas(s.intakeT, s.intakeP));
