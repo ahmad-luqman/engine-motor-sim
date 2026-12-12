@@ -91,7 +91,15 @@ export function combustion(m: Machine, p: Params, rpm: number, step = 1) {
     },
   );
   details.push(["Fueled cylinders", active, "of " + m.n]);
+  const stream = { ...lit.stream! };
+  const hot = stream.out * share,
+    cold = off.stream!.out * (1 - share);
+  stream.out = hot + cold;
+  if (stream.out)
+    stream.outletT =
+      (hot * stream.outletT + cold * off.stream!.outletT) / stream.out;
   return result(rpm, torque, lit.input * share, details, {
+    stream,
     cylinders,
     exhaust,
     cycle: cylinders[0],
@@ -116,9 +124,16 @@ function singleZone(
   const ambient = p.pressure * 1e5,
     command = p.throttle / 100,
     speed = rpm / m.limit;
+  const boost = p.boost * 1e5 * command;
+  const loss = p.restriction * 1000 * speed ** 2 * (d ? 1 : command ** 2);
   const inlet =
-    (ambient + 1e5 * p.boost * command) * (d ? 1 : 0.2 + 0.8 * command);
-  const t0 = p.ambient + 273.15 + 12 + 30 * p.boost * command;
+    Math.max(ambient * 0.04, ambient + boost - loss) *
+    (d ? 1 : 0.2 + 0.8 * command);
+  const incoming = p.ambient + 273.15;
+  const compressorRise =
+    (incoming * ((1 + boost / ambient) ** (2 / 7) - 1)) / 0.74;
+  const t0 =
+    incoming + p.intakeRise + compressorRise * (1 - p.intercooler / 100);
   const ve = clamp(
     0.94 - 0.85 * (speed - 0.47) ** 2 - 0.18 * speed ** 5,
     0.32,
@@ -139,7 +154,8 @@ function singleZone(
     (d ? 1 : clamp(1 - 1.3 * Math.max(0, p.lambda - 1.1) ** 2));
   const start = 2 * quarter - p.advance,
     duration = p.duration * (0.87 + 0.3 * speed);
-  const exhaust = ambient * (1.035 + 0.1 * speed ** 2);
+  const exhaust = ambient * 1.035 + p.back * 1000 * speed ** 2;
+  let egt = t0;
   let pressure = inlet,
     volume = clearance,
     work = 0,
@@ -170,7 +186,13 @@ function singleZone(
     } else {
       pressure = angle <= quarter ? inlet : exhaust;
       work += pressure * (next - volume);
-      if (angle > 3 * quarter) temp = t0 + (tPeak - t0) * 0.27;
+      if (angle > 3 * quarter) temp = egt;
+    }
+    if (angle === 3 * quarter) {
+      const expanded =
+        temp * Math.min(1, exhaust / pressure) ** ((gamma - 1) / gamma);
+      // Mix early and late blowdown and allow port heat rejection.
+      egt = t0 + 0.9 * (0.4 * temp + 0.6 * expanded - t0);
     }
     volume = next;
     peak = Math.max(peak, pressure);
@@ -202,6 +224,15 @@ function singleZone(
     ],
     {
       cycle,
+      stream: {
+        ambient: incoming,
+        intakeT: t0,
+        outletT: egt,
+        intakeP: inlet,
+        outletP: exhaust,
+        air: air * rate,
+        out: (air + fuel) * rate,
+      },
       exhaust: exhaustFlow,
       fuel: fuel * rate,
       heat: (Q - heat) * rate,

@@ -1,0 +1,103 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { machines, defaults, getMachine, controls } from "../src/sim/catalog";
+import { advance, initial, evaluate } from "../src/sim/bench";
+import { warm, materialInertia, body, stock } from "../src/sim/materials";
+import { parseSetup } from "../src/sim/setup";
+const i4 = getMachine("i4"),
+  base = defaults(i4);
+const near = (x: number, y: number, tol = 1e-6) =>
+  assert.ok(Math.abs(x - y) < tol, x + " vs " + y);
+test("lumped heat equation reaches 1−1/e in one time constant", () => {
+  near(warm(20, 120, 10, 10), 120 - 100 / Math.E);
+  near(warm(warm(20, 120, 5, 10), 120, 5, 10), warm(20, 120, 10, 10));
+});
+test("clearance and free expansion use micrometres at a 20°C reference", () => {
+  const s = body(i4, base, initial(i4, base).r, 20, 0, 25);
+  near(s.growth, 0);
+  near(s.clearance!, 220 + 86 * 0.011 * 70);
+  const hot = body(i4, base, initial(i4, base).r, 120, 0, 25);
+  near(hot.growth, 86 * 19.4 * 0.1);
+  assert.ok(hot.clearance! < s.clearance!);
+});
+test("more intake heat reduces filling and intercooling recovers density", () => {
+  const boost = { ...base, boost: 1, intercooler: 0 };
+  const cold = evaluate(i4, { ...boost, intercooler: 100 }, 3500);
+  const hot = evaluate(i4, boost, 3500);
+  assert.ok(cold.stream!.air > hot.stream!.air);
+  assert.ok(cold.torque > hot.torque);
+  near(
+    cold.stream!.intakeT * cold.stream!.air,
+    hot.stream!.intakeT * hot.stream!.air,
+  );
+  assert.ok(
+    evaluate(i4, { ...base, back: 40 }, 4500).torque <
+      evaluate(i4, base, 4500).torque,
+  );
+});
+test("flow continuity includes disabled cylinders, bypass and injected fuel", () => {
+  for (const m of machines) {
+    const p = defaults(m);
+    const r = initial(m, p).r,
+      s = r.stream;
+    if (!s) continue;
+    near(s.out, s.air + r.fuel);
+    if (r.exhaust)
+      near(
+        s.out,
+        Object.values(r.exhaust).reduce((a, b) => a + b),
+      );
+  }
+  const cut = evaluate(i4, { ...base, cut: 5 }, 4000);
+  near(cut.stream!.air + cut.fuel, cut.stream!.out);
+  assert.ok(cut.stream!.outletT < evaluate(i4, base, 4000).stream!.outletT);
+});
+test("cast iron has greater inertia and lower growth than aluminium at equal temperature", () => {
+  const iron = { ...base, material: 2 };
+  assert.ok(materialInertia(i4, iron) > materialInertia(i4, base));
+  assert.ok(stock(i4, iron).alpha < stock(i4, base).alpha);
+});
+test("magnetic reluctance, temperature and conductor resistivity affect the electrical solution", () => {
+  for (const id of ["bldc", "dc", "pmsm"]) {
+    const m = getMachine(id),
+      p = defaults(m);
+    const normal = evaluate(m, p, 1100),
+      hot = evaluate(m, { ...p, magTemp: 120 }, 1100),
+      wide = evaluate(m, { ...p, gap: 2 }, 1100),
+      al = evaluate(m, { ...p, material: 1 }, 1100);
+    assert.ok(normal.field!.emf > hot.field!.emf);
+    assert.ok(normal.field!.flux > wide.field!.flux);
+    assert.ok(normal.torque > wide.torque);
+    near(
+      al.field!.resistance / normal.field!.resistance,
+      (2.65 * (1 + 0.00429 * 5)) / (1.68 * (1 + 0.00393 * 5)),
+      1e-6,
+    );
+  }
+});
+test("AC field advances by supply frequency independent of rotor slip", () => {
+  const m = getMachine("induction"),
+    p = defaults(m);
+  const f = advance(m, p, initial(m, p), 0.01, 1);
+  near(f.fieldAngle, 90);
+  assert.ok(f.r.field!.slip > 0);
+});
+test("every preset retains legacy parameter import and finite thermal state", () => {
+  for (const m of machines) {
+    const old = defaults(m);
+    for (const s of controls(m))
+      if (["Materials", "Gas exchange"].includes(s.title))
+        for (const c of s.items) delete old[c.key];
+    assert.deepEqual(
+      parseSetup({ id: m.id, name: "old", p: old })?.p,
+      defaults(m),
+    );
+    for (const side of ["min", "max"] as const) {
+      const p = defaults(m);
+      for (const g of controls(m)) for (const c of g.items) p[c.key] = c[side];
+      const f = advance(m, p, initial(m, p), 0.05, 1);
+      for (const v of Object.values(f.body))
+        if (typeof v === "number") assert.ok(Number.isFinite(v), m.name);
+    }
+  }
+});

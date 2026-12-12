@@ -18,7 +18,30 @@ export type Exhaust = {
   nitrogen: number;
   unburned: number;
 };
+export type Stream = {
+  ambient: number;
+  intakeT: number;
+  outletT: number;
+  intakeP: number;
+  outletP: number;
+  air: number;
+  out: number;
+  bypass?: number;
+  velocity?: number;
+};
+export type Field = {
+  flux: number;
+  emf: number;
+  frequency: number;
+  excitation: number;
+  reactance: number;
+  resistance: number;
+  fieldRPM: number;
+  slip: number;
+};
 export type Result = {
+  stream?: Stream;
+  field?: Field;
   exhaust?: Exhaust;
   stations?: { label: string; pressure: number; temp: number }[];
   rpm: number;

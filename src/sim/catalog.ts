@@ -367,7 +367,7 @@ export function controls(m: Machine): Section[] {
       "Windings",
       c(
         "resistance",
-        "Resistance at 20°C",
+        "Cu reference at 20°C",
         ac ? 0.6 : pm ? 0.04 : 0.115,
         0.01,
         ac ? 1.5 : 0.4,
@@ -401,6 +401,52 @@ export function controls(m: Machine): Section[] {
       ),
       ...(combustionEngine(m)
         ? [c("pressure", "Atmospheric pressure", 1.01, 0.55, 1.1, "bar", 0.01)]
+        : []),
+    );
+  const choice = (key: string, title: string, options: string[]) =>
+    c(key, title, 0, 0, options.length - 1, "", 1, options);
+  if (combustionEngine(m)) {
+    group(
+      "Gas exchange",
+      c("intakeRise", "Intake heat soak", 12, 0, 80, "°C"),
+      c("intercooler", "Intercooler η", 60, 0, 100, "%"),
+      c("restriction", "Intake loss at rated flow", 2, 0, 25, "kPa", 0.5),
+      c("back", "Exhaust restriction", 10, 0, 60, "kPa"),
+    );
+    group(
+      "Materials",
+      choice("material", k === "rotary" ? "Rotor alloy" : "Piston alloy", [
+        "Al 4032",
+        "Al 2618",
+        "Grey iron",
+      ]),
+      c("coolant", "Cooling fluid", 90, 25, 130, "°C"),
+      c("cooling", "Oil film coefficient", 740, 100, 2000, "W/m²K", 10),
+      ...(k === "rotary"
+        ? []
+        : [c("clearance", "Cold clearance", 0.22, 0.04, 0.6, "mm", 0.01)]),
+    );
+  } else if (electric(m)) {
+    group(
+      "Materials",
+      choice("material", "Conductor", ["Copper", "Aluminium"]),
+      ...(!ac
+        ? [
+            choice("magnet", "Magnet", ["NdFeB", "Ferrite"]),
+            c("gap", "Air gap", 0.8, 0.2, 3, "mm", 0.05),
+            c("magTemp", "Magnet temperature", 20, -10, 150, "°C"),
+          ]
+        : []),
+    );
+  } else
+    group(
+      "Materials",
+      choice("material", s ? "Heater wall" : r ? "Liner" : "Vane alloy", [
+        "Alloy 718",
+        "Stainless 304",
+      ]),
+      ...(!s
+        ? [c("cooling", "Film coefficient", 650, 100, 2000, "W/m²K", 10)]
         : []),
     );
   return sections;

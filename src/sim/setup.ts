@@ -16,7 +16,8 @@ export function parseSetup(value: unknown): Setup | undefined {
   const valid: Params = {};
   for (const s of controls(m))
     for (const c of s.items) {
-      const v = p[c.key],
+      const legacy = s.title === "Materials" || s.title === "Gas exchange";
+      const v = legacy && p[c.key] === undefined ? c.value : p[c.key],
         step = (v - c.min) / c.step;
       if (
         !Number.isFinite(v) ||

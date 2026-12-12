@@ -7,6 +7,12 @@ import {
   type Machine,
 } from "./catalog";
 import { clamp, rpmRad, mod, type Result } from "./common";
+import {
+  body,
+  type BodyState,
+  windingCapacity,
+  materialInertia,
+} from "./materials";
 import { motor } from "./electric";
 import { combustion, stirling } from "./thermal";
 import { flight } from "./flight";
@@ -47,6 +53,8 @@ export type Frame = {
   angle: number;
   temp: number;
   load: number;
+  body: BodyState;
+  fieldAngle: number;
 };
 export const initial = (m: Machine, p: Params): Frame => {
   const r = evaluate(
@@ -60,6 +68,15 @@ export const initial = (m: Machine, p: Params): Frame => {
   );
   return {
     r,
+    body: body(
+      m,
+      p,
+      r,
+      (r.stream?.ambient ?? p.ambient + 273.15) - 273.15,
+      0,
+      p.ambient,
+    ),
+    fieldAngle: 0,
     time: 0,
     flow: 0,
     angle: 438,
@@ -95,9 +112,11 @@ export function advance(
       steps = Math.max(1, Math.ceil(seconds * (e ? 2000 : 160))),
       dt = seconds / steps;
     let speed = r.rpm;
+    const inertia = p.inertia + materialInertia(m, p);
+    const capacity = e ? windingCapacity(m, p) : 1;
     for (let i = 0; i < steps; i++) {
       r = e ? motor(m, p, speed, temp, r.current, dt) : evaluate(m, p, speed);
-      const J = p.inertia * rpmRad;
+      const J = inertia * rpmRad;
       // The starter tapers out near idle. A fully disabled bank can coast to rest.
       function net(rpm: number, tau: number) {
         const starter =
@@ -128,10 +147,7 @@ export function advance(
       }
       angle += (speed + next) * 3 * dt * slow;
       speed = next;
-      if (e)
-        temp +=
-          (dt * (r.heat - p.cool * (temp - p.ambient))) /
-          (m.kind === "pmsm" || m.kind === "induction" ? 15000 : 1800);
+      if (e) temp += (dt * (r.heat - p.cool * (temp - p.ambient))) / capacity;
     }
     r = e ? motor(m, p, speed, temp, r.current, 0) : evaluate(m, p, speed);
     load = brake(m, p, speed);
@@ -139,6 +155,13 @@ export function advance(
     else if (speed === 0) r.warning = "Stopped";
   }
   return {
+    body: body(m, p, r, frame.body.temp, seconds, temp),
+    fieldAngle:
+      m.kind === "induction"
+        ? mod(frame.fieldAngle + (seconds * slow * p.freq * 360) / p.pairs, 360)
+        : m.kind === "dc"
+          ? 0
+          : mod(angle, 360),
     time: time + seconds,
     flow: frame.flow + seconds * slow,
     angle: mod(angle, m.kind === "rotary" ? 1080 : 720),

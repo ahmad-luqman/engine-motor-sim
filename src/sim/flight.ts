@@ -168,6 +168,17 @@ export function flight(m: Machine, p: Params) {
     input,
     details,
     {
+      stream: {
+        ambient: T,
+        intakeT: t2,
+        intakeP: p2,
+        outletP: P,
+        outletT: valid ? t6 - ve ** 2 / (2 * cpGas) : T,
+        air: valid ? core : 0,
+        out: valid ? core + fuel : 0,
+        bypass: valid ? core * b : 0,
+        velocity: valid ? ve : 0,
+      },
       stations,
       fuel,
       thrust,

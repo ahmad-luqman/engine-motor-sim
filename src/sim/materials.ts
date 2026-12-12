@@ -1,0 +1,214 @@
+import type { Machine, Params } from "./catalog";
+import { combustionEngine, electric, turbine } from "./catalog";
+import { clamp, type Result } from "./common";
+
+// Rounded reference properties near room temperature. k in W/m K,
+// cp in J/kg K, rho in kg/m³ and alpha in µm/m K.
+export const alloys = {
+  a4032: {
+    name: "Al 4032",
+    rho: 2680,
+    k: 154,
+    cp: 900,
+    alpha: 19.4,
+    color: 0xd3d5d8,
+  },
+  a2618: {
+    name: "Al 2618",
+    rho: 2770,
+    k: 146,
+    cp: 875,
+    alpha: 22.3,
+    color: 0xdacbb9,
+  },
+  iron: {
+    name: "Grey iron",
+    rho: 7150,
+    k: 46,
+    cp: 490,
+    alpha: 11,
+    color: 0x717881,
+  },
+  steel: {
+    name: "Stainless 304",
+    rho: 8000,
+    k: 16.2,
+    cp: 500,
+    alpha: 17.3,
+    color: 0xabbac6,
+  },
+  nickel: {
+    name: "Alloy 718",
+    rho: 8190,
+    k: 11.4,
+    cp: 435,
+    alpha: 13,
+    color: 0xc0aea1,
+  },
+  cu: {
+    name: "Copper",
+    rho: 8960,
+    k: 398,
+    cp: 385,
+    alpha: 16.5,
+    color: 0xe47d43,
+  },
+  al: {
+    name: "Aluminium",
+    rho: 2700,
+    k: 237,
+    cp: 900,
+    alpha: 23.1,
+    color: 0xd9e3ed,
+  },
+};
+export const candidates = (m: Machine) =>
+  electric(m)
+    ? [alloys.cu, alloys.al]
+    : turbine(m) || m.kind === "stirling"
+      ? [alloys.nickel, alloys.steel]
+      : [alloys.a4032, alloys.a2618, alloys.iron];
+export const stock = (m: Machine, p: Params) => candidates(m)[p.material ?? 0];
+export const windingCapacity = (m: Machine, p: Params) => {
+  const metal = stock(m, p);
+  return (
+    ((m.kind === "induction" || m.kind === "pmsm" ? 15000 : 1800) *
+      metal.rho *
+      metal.cp) /
+    (alloys.cu.rho * alloys.cu.cp)
+  );
+};
+export function warm(T: number, target: number, dt: number, tau: number) {
+  return T + (target - T) * -Math.expm1(-dt / tau);
+}
+export type BodyState = {
+  name: string;
+  temp: number;
+  reference: number;
+  mass: number;
+  capacity: number;
+  growth: number;
+  length: number;
+  gradient: number;
+  clearance?: number;
+  equilibrium: number;
+  tau: number;
+};
+// A first order solid with two convective boundaries and half-thickness
+// conduction on each side. Temperatures here are °C, gas stations are K.
+export function body(
+  m: Machine,
+  p: Params,
+  r: Result,
+  previous: number,
+  dt: number,
+  winding: number,
+): BodyState {
+  const metal = stock(m, p),
+    stream = r.stream;
+  const air = stream ? stream.ambient - 273.15 : p.ambient;
+  let length = 100,
+    thickness = 0.005,
+    area = 0.011,
+    name = "Hot wall";
+  let hot = air,
+    cold = air,
+    h = 0,
+    g = 0;
+  if (combustionEngine(m)) {
+    const rotor = m.kind === "rotary";
+    length = rotor ? p.radius * 2 : p.bore;
+    name = rotor ? "Rotor flank" : "Piston crown";
+    thickness = rotor ? 0.012 : 0.007;
+    area = rotor ? p.radius * p.width * 1e-6 : Math.PI * (length * 0.0005) ** 2;
+    // A cycle-averaged gas boundary, plus an oil-cooled underside.
+    const mean = (c: Result["cycle"]) =>
+      c.reduce((a, v) => a + v.temp, 0) / c.length;
+    hot =
+      (r.cylinders
+        ? r.cylinders.reduce((a, c) => a + mean(c), 0) / m.n
+        : mean(r.cycle)) - 273.15;
+    cold = p.coolant;
+    h =
+      15 +
+      (310 * Math.sqrt(r.rpm / m.limit) * (stream?.intakeP ?? 101325)) / 1e5;
+    g = p.cooling;
+  } else if (turbine(m)) {
+    name = m.kind === "ramjet" ? "Burner liner" : "Turbine vane";
+    hot = r.fuel
+      ? r.stations!.find((v) => v.label === "Burner")!.temp - 273.15
+      : air;
+    const bleed =
+      r.stations!.find((v) => v.label === "Compressor")?.temp ??
+      stream!.intakeT;
+    cold = r.fuel ? bleed - 273.15 : air;
+    length = 85;
+    thickness = 0.0022;
+    h = r.fuel ? 550 : 18;
+    g = p.cooling;
+  } else if (m.kind === "stirling") {
+    hot = p.hot - 273.15;
+    cold = p.cold - 273.15;
+    h = 520;
+    g = 90;
+    length = p.bore;
+  } else {
+    name = "Winding";
+    length = 120;
+  }
+  const coil = electric(m);
+  const capacity = coil
+    ? windingCapacity(m, p)
+    : area * thickness * metal.rho * metal.cp;
+  const ua = (coef: number) => area / (1 / coef + thickness / (2 * metal.k));
+  const G = coil ? p.cool : ua(h) + ua(g);
+  const equilibrium = coil
+    ? p.ambient + r.heat / G
+    : (hot * ua(h) + cold * ua(g)) / G;
+  const tau = capacity / G,
+    temp = coil ? winding : warm(previous, equilibrium, dt, tau);
+  const gradient = coil
+    ? 0
+    : ((hot - temp) * ua(h) * thickness) / (2 * area * metal.k);
+  const growth = (length * metal.alpha * (temp - 20)) / 1000;
+  const clearance =
+    combustionEngine(m) && m.kind !== "rotary"
+      ? 1000 * p.clearance +
+        (length * alloys.iron.alpha * (p.coolant - 20)) / 1000 -
+        growth
+      : undefined;
+  return {
+    name,
+    temp,
+    reference: cold,
+    mass: capacity / metal.cp,
+    capacity,
+    growth,
+    length,
+    gradient,
+    clearance,
+    equilibrium,
+    tau,
+  };
+}
+export function materialInertia(m: Machine, p: Params) {
+  if (!combustionEngine(m) || m.kind === "prop") return 0;
+  const density = stock(m, p).rho;
+  if (m.kind === "rotary")
+    return (
+      m.n *
+      density *
+      p.width *
+      1e-3 *
+      (p.radius * 0.001) ** 2 *
+      0.84 *
+      ((p.ecc * 0.001) ** 2 + (0.4 * (p.radius * 0.001) ** 2) / 9)
+    );
+  // Equivalent mean inertia of reciprocating mass, first harmonic.
+  const mass = density * Math.PI * (p.bore * 0.0005) ** 2 * p.bore * 0.00024;
+  return 0.5 * m.n * mass * (p.stroke * 0.0005) ** 2;
+}
+export const currentMultiplier = (p: Params) =>
+  p.material === 1 ? 2.65 / 1.68 : 1;
+export const magnetScale = (p: Params, T: number) =>
+  clamp(1 - (p.magnet === 1 ? 0.002 : 0.0012) * (T - 20), 0, 1.12);

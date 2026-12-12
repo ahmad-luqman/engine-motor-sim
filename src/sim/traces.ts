@@ -1,4 +1,5 @@
 import { type Machine, type Params, piston, offset } from "./catalog";
+import { materialInertia } from "./materials";
 import { type Result, mod, rad, rpmRad } from "./common";
 // Reconstruct the periodic component of flywheel energy from the closed work integral.
 // This overlays cycle ripple on the bench's slower cycle-averaged load response.
@@ -26,14 +27,14 @@ export function cycleTrace(m: Machine, p: Params, r: Result) {
   const mean = torque.reduce((a, b) => a + b, 0) / n;
   let energy = 0;
   const variation = torque.map((t) => (energy += (t - mean) * rad));
+  const inertia = (p.inertia ?? 0.48) + materialInertia(m, p);
   const avg = variation.reduce((a, b) => a + b, 0) / n;
   return torque.map((t, i) => {
     const rpm = r.rpm
       ? Math.sqrt(
           Math.max(
             0,
-            (r.rpm * rpmRad) ** 2 +
-              (2 * (variation[i] - avg)) / (p.inertia ?? 0.48),
+            (r.rpm * rpmRad) ** 2 + (2 * (variation[i] - avg)) / inertia,
           ),
         ) / rpmRad
       : 0;

@@ -1,4 +1,5 @@
 import { type Machine, type Params } from "./catalog";
+import { currentMultiplier, magnetScale } from "./materials";
 import { clamp, result, rpmRad, type Reading } from "./common";
 export function motor(
   m: Machine,
@@ -9,11 +10,23 @@ export function motor(
   dt = 0,
 ) {
   const w = rpm * rpmRad,
-    R = p.resistance * (1 + 0.00393 * (temp - 20)),
+    R =
+      p.resistance *
+      currentMultiplier(p) *
+      (1 + (p.material === 1 ? 0.00429 : 0.00393) * (temp - 20)),
     L = p.inductance * 0.001;
   const drive = p.throttle / 100,
     ac = m.kind === "induction",
     pm = m.kind === "pmsm";
+  // Equal-area PM and gap, neglect iron reluctance, use a leakage factor.
+  const remanence = p.magnet === 1 ? 0.41 : 1.27;
+  const pmField = ac
+    ? 0
+    : (0.84 * remanence * magnetScale(p, p.magTemp)) / (1 + (1.05 * p.gap) / 4);
+  const fieldRatio = pmField / ((0.84 * 1.27) / (1 + (1.05 * 0.8) / 4));
+  const K = ac ? 0 : (pm ? p.ke * p.pairs : p.ke) * fieldRatio;
+  const frequency = ac ? p.freq : (rpm * (p.pairs || 1)) / 60;
+  const syncRPM = ac ? (60 * p.freq) / p.pairs : rpm;
   let current = 0,
     torque = 0,
     input = 0,
@@ -40,8 +53,7 @@ export function motor(
       ["Rotor loss", gap * slip, "W"],
     );
   } else {
-    const K = pm ? p.ke * p.pairs : p.ke,
-      emf = w * K;
+    const emf = w * K;
     const voltage = pm ? p.voltage / Math.sqrt(3) : p.voltage * drive;
     const X = pm ? w * p.pairs * L : 0,
       A = R ** 2 + X ** 2;
@@ -82,10 +94,30 @@ export function motor(
     ["Winding temperature", temp, "°C"],
     ["Supply power", input / 1000, "kW"],
   );
+  const reactance = 2 * Math.PI * frequency * L;
+  const excitation = ac ? (p.voltage * drive) / Math.sqrt(3) : w * K;
+  // Faraday RMS EMF for a sinusoidal winding. 1.1 m²-turn effective.
+  const flux = ac ? excitation / (4.44 * frequency * 1.1) : pmField;
+  const field = {
+    flux,
+    frequency,
+    fieldRPM: m.kind === "dc" ? 0 : syncRPM,
+    excitation,
+    reactance,
+    resistance: R,
+    emf: ac ? Math.abs(1 - rpm / syncRPM) * excitation : w * K,
+    slip: ac ? 1 - rpm / syncRPM : 0,
+  };
   return result(rpm, torque - drag, input, details, {
+    field,
     current,
     heat,
-    warning: temp > 150 ? "Overtemperature" : warning,
+    warning:
+      temp > 150
+        ? "Overtemperature"
+        : ac && flux > 1.65
+          ? "Saturation likely"
+          : warning,
     efficiency:
       input < 0
         ? clamp(input / ((torque - drag) * w))
