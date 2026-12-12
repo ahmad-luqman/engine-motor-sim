@@ -34,7 +34,7 @@ Click the machine name in the upper left. A preset can also be opened directly w
 
 ## Use the workbench
 
-Use **Cutaway**, **Assembled** and **Exploded** to change the assembly. Drag to orbit, scroll or pinch to zoom, and click a part for its purpose and available operating readings. Part labels follow the mechanism. On desktop, use the camera button to save a transparent PNG. On phones, scroll below the gauges for the control panel.
+Use **Cutaway**, **Assembled** and **Exploded** to change the assembly. Drag to orbit, scroll or pinch to zoom, and click a part for its purpose and available operating readings. Part labels follow the mechanism. Select an intake or exhaust runner to see its local pressure and temperature, then open that cylinder’s flow plot from the part card. On desktop, use the camera button to save a transparent PNG. On phones, scroll below the gauges for the control panel.
 
 The sun button opens **Lighting and quality**. Try Studio, Daylight and Rim light, then change exposure and light direction. High and Ultra use multisampling and depth-based occlusion. Fast reduces resolution, shadow cost and post-processing. Models use local geometry, metal finishes and procedural gas shaders.
 
@@ -125,7 +125,7 @@ npm run preview
 npm run test:browser
 ```
 
-The browser suite starts its own Vite server. It uses installed Google Chrome by default. To use Playwright Chromium, run `npx playwright install chromium` followed by `CHROME_CHANNEL=chromium npm run test:browser`. Run `npm run check` for types, numerical tests, a production build and browser workflows. Run `npm run test:framing` for an additional 288 pixel-boundary checks in Chrome across all presets, assembly views and four viewport sizes. Use `npm run gallery` to regenerate the guide screenshots. Serve `dist/` over HTTP for a static installation.
+The browser suite starts its own Vite server. It uses installed Google Chrome by default. To use Playwright Chromium, run `npx playwright install chromium` followed by `CHROME_CHANNEL=chromium npm run test:browser`. Run `npm run check` for types, numerical tests, a production build and browser workflows against the packaged app. Use `npm run test:browser -- --dist` to repeat the packaged checks without rebuilding. Run `npm run test:framing` for an additional 288 pixel-boundary checks in Chrome across all presets, assembly views and four viewport sizes. Use `npm run gallery` to regenerate the guide screenshots. Serve `dist/` over HTTP for a static installation.
 
 See [the physics notes](docs/PHYSICS.md) for equations, units, reference values and limits. See [the materials guide](docs/MATERIALS.md) for property tables and heat-transfer checks. These are educational reduced-order simulations. Parameters and illustrations are generic and have not been calibrated against a particular production machine.
 
