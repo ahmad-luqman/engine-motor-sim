@@ -1,4 +1,5 @@
 import { overlay, type Effect, type Overlay } from "./paths";
+import { fit } from "./framing";
 import { batchRigid } from "./batch";
 import { Finish } from "./finish";
 import * as T from "three";
@@ -109,11 +110,15 @@ export class Stage {
         this.camera,
       );
       let o: T.Object3D | null =
-        this.ray
-          .intersectObject(this.rig.root)
-          .find(
-            (hit) => hit.object.visible && !(hit.object instanceof T.Points),
-          )?.object ?? null;
+        this.ray.intersectObject(this.rig.root).find((hit) => {
+          if (hit.object instanceof T.Points) return false;
+          let obj: T.Object3D | null = hit.object;
+          while (obj) {
+            if (!obj.visible) return false;
+            obj = obj.parent;
+          }
+          return true;
+        })?.object ?? null;
       while (o && !o.name) o = o.parent;
       pick(o?.name ?? "");
     };
@@ -132,7 +137,7 @@ export class Stage {
   }
   home(direction = this.orientation) {
     if (!this.rig) return;
-    const dist = this.rig.size * 2.42 * Math.max(1, 1.49 / this.camera.aspect);
+    const dist = fit(this.rig, this.camera, this.canvas, direction);
     this.orbit.target.copy(this.rig.focus);
     this.camera.position
       .copy(direction)
@@ -151,7 +156,7 @@ export class Stage {
     if (this.rig) this.effect = overlay(mode, this.rig.root, m, p, v);
     this.dirty = true;
   }
-  build(m: Machine, p: Params, v: View, reset: boolean) {
+  build(m: Machine, p: Params, v: View, reset: boolean, frame: Frame) {
     this.highlight("");
     this.effect?.dispose();
     this.effect = undefined;
@@ -188,6 +193,7 @@ export class Stage {
               : m.layout === "V"
                 ? vec(1.24, 0.33, 0.55)
                 : vec(0.55, 0.35, 1);
+    this.rig.update(frame);
     if (reset) this.home();
     this.layer.replaceChildren(
       ...[...this.rig.labels.keys()].map((name) => {

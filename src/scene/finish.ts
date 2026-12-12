@@ -22,17 +22,18 @@ export class Finish {
         pixel: { value: new T.Vector2() },
         range: { value: new T.Vector2() },
         projection: { value: new T.Vector2() },
+        offset: { value: new T.Vector2() },
       },
       vertexShader: `varying vec2 coord;
  void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}`,
       fragmentShader: `
  varying vec2 coord;
- uniform vec2 pixel,range,projection;
+ uniform vec2 pixel,range,projection,offset;
  uniform sampler2D zMap,picture;
  vec3 point(vec2 v){
  float z=texture2D(zMap,v).r;
  float depth=range.x*range.y/(range.y-z*(range.y-range.x));
- return vec3((v*2.-1.)*projection,-1.)*depth;
+ return vec3((v*2.-1.+offset)*projection,-1.)*depth;
  }
  vec3 tangent(vec3 p,vec2 dv){
  vec3 a=point(coord+dv)-p,b=p-point(coord-dv);
@@ -77,6 +78,10 @@ export class Finish {
     const uniforms = this.quad.material.uniforms;
     uniforms.pixel.value.set(1 / width, 1 / height);
     uniforms.range.value.set(camera.near, camera.far);
+    uniforms.offset.value.set(
+      camera.projectionMatrix.elements[8],
+      camera.projectionMatrix.elements[9],
+    );
     const half = Math.tan((camera.fov * Math.PI) / 360);
     uniforms.projection.value.set(camera.aspect * half, half);
     renderer.setRenderTarget(this.target);

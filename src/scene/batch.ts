@@ -28,7 +28,9 @@ export function batchRigid({ root, moving = [] }: Rig) {
     while (!motion.has(scope)) scope = scope.parent!;
     let owner: T.Object3D = o;
     while (!owner.name && owner !== scope) owner = owner.parent!;
-    const key = [scope.id, owner.name, o.material.uuid, o.geometry.id].join("|");
+    const key = [scope.id, owner.name, o.material.uuid, o.geometry.id].join(
+      "|",
+    );
     if (!batches.has(key)) batches.set(key, { scope, owner, items: [] });
     batches.get(key)!.items.push(o);
   });

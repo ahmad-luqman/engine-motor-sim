@@ -189,7 +189,7 @@ function App() {
   const prev = useRef("");
   useEffect(() => {
     const key = m.id + view;
-    stage.current?.build(m, p, view, key !== prev.current);
+    stage.current?.build(m, p, view, key !== prev.current, frame.current);
     prev.current = key;
     pick("");
   }, [

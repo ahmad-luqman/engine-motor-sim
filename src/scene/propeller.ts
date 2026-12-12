@@ -65,6 +65,7 @@ export function blade(
 export function propeller(parent: Parent, x: number, r: number, n: number) {
   const { group, cyl, al, brass, repeat, mesh } = kit();
   const hub = group(parent, "Propeller", x);
+  hub.userData.sweptRadius = r;
   cyl(hub, al, 0.29, 0.63, 0, 0, 0, "x");
   mesh(hub, new T.ConeGeometry(0.29, 0.51, 48), al, 0.558).rotation.z =
     -Math.PI / 2;
