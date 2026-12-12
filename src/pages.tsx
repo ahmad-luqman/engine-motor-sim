@@ -633,3 +633,85 @@ export function partInfo(part: string, m: Machine) {
         ".")
   );
 }
+
+import type { RecordPoint } from "./sim/recorder";
+export function History({ rows, m }: { rows: RecordPoint[]; m: Machine }) {
+  const fields: (keyof RecordPoint)[] = [
+    ...(jet(m)
+      ? ["thrust_N" as const]
+      : ["rpm" as const, "torque_Nm" as const]),
+    "power_kW",
+    "efficiency_pct",
+    "input_kW",
+    ...(electric(m)
+      ? ["current_A" as const, "temperature_C" as const]
+      : m.kind === "stirling"
+        ? []
+        : ["fuel_kg_h" as const]),
+    ...(aviation(m)
+      ? ["mach" as const, "altitude_m" as const]
+      : ["brake_Nm" as const, "load_pct" as const]),
+    ...(m.kind === "stirling" ? [] : ["command_pct" as const]),
+  ];
+  const [field, set] = useState(fields[0]);
+  const [cursor, seek] = useState(rows.length - 1);
+  const xy = rows.map((row) => ({
+    x: row.time_s - rows[0].time_s,
+    y: row[field],
+  }));
+  const label = (s: string) =>
+    s
+      .replace("_", " · ")
+      .replace("pct", "%")
+      .replace("_h", "/h")
+      .replace("Nm", "N·m")
+      .replace("temperature · C", "winding · °C");
+  return (
+    <div>
+      <div className="pills">
+        {fields.map((key) => (
+          <button
+            key={key}
+            className={key === field ? "selected" : ""}
+            onClick={() => set(key)}
+          >
+            {label(key)}
+          </button>
+        ))}
+      </div>
+      {rows.length > 1 ? (
+        <>
+          <Plot
+            series={[xy]}
+            xLabel="Elapsed time (s)"
+            yLabel={label(field)}
+            index={cursor}
+            select={seek}
+          />
+          <input
+            aria-label="Inspect history"
+            type="range"
+            min={0}
+            max={rows.length - 1}
+            value={cursor}
+            onChange={(e) => seek(+e.target.value)}
+          />
+          <p>
+            At {fmt(rows[cursor].time_s, 2)} s · {label(field)} ={" "}
+            {fmt(rows[cursor][field], 3)}
+          </p>
+        </>
+      ) : (
+        <p>Run the simulator to capture more samples.</p>
+      )}
+      <p>
+        Snapshot of the last 60 simulated seconds. Restart the bench to clear
+        the history. Shaft values are cycle averages.
+      </p>
+      <button className="primary" onClick={() => csv(rows, m.id + "-history")}>
+        <Download />
+        Export {rows.length} samples
+      </button>
+    </div>
+  );
+}

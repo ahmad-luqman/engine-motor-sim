@@ -103,7 +103,7 @@ export function motorRig(m: Machine, p: Params, view: View): Rig {
   const winding = group(dc ? rotor : stator, "Copper windings");
   const slots = dc ? 12 : Math.max(12, pairs * 6);
   const radius = dc ? 0.69 : 1.095;
-  repeat(slots, (t, i) => {
+  repeat(slots, (t) => {
     if (!dc && !closed && Math.sin(t) > 0.52) return;
     const coil = group(winding, "");
     coil.rotation.x = t;

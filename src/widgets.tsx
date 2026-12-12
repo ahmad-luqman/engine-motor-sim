@@ -20,7 +20,6 @@ import {
   Wind,
   Timer,
   BookmarkPlus,
-  Settings2,
   Thermometer,
   Plane,
   ArrowUpRight,
@@ -393,12 +392,14 @@ export function Telemetry({
   f,
   curve,
   open,
+  history,
 }: {
   m: Machine;
   p: Params;
   f: Frame;
   curve: Point[];
   open: () => void;
+  history: () => void;
 }) {
   const r = f.r,
     cycle = cycleTrace(m, p, r),
@@ -462,6 +463,10 @@ export function Telemetry({
           Live telemetry
         </h2>
         <div className="actions">
+          <button className="text" onClick={history}>
+            <Timer />
+            History
+          </button>
           <button className="text" onClick={open}>
             Details
             <ArrowUpRight />

@@ -17,7 +17,6 @@ export function jetRig(m: Machine, p: Params, view: View): Rig {
     al,
     steel,
     dark,
-    black,
     copper,
     brass,
     red,

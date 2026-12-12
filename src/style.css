@@ -1135,3 +1135,20 @@ kbd {
     height: clamp(350px, 54svh, 540px);
   }
 }
+@media (max-width: 480px) {
+  .telemetry .actions button {
+    padding: 0 4px;
+    font-size: 11px;
+    gap: 3px;
+  }
+  .telemetry h2 {
+    gap: 5px;
+    font-size: 12px;
+  }
+  .telemetry .actions svg {
+    display: none;
+  }
+  .telemetry .actions button:last-child svg {
+    display: block;
+  }
+}

@@ -24,7 +24,6 @@ import {
   Check,
   Mouse,
   Keyboard,
-  SlidersHorizontal,
 } from "lucide-react";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/jetbrains-mono";
@@ -45,7 +44,8 @@ import {
 import { initial, advance, sweep, evaluate } from "./sim/bench";
 import { Library, MachineIcon, Modal, Parameters, Telemetry } from "./widgets";
 import { Sound } from "./audio";
-import { Dyno, Learn, Readings, partInfo } from "./pages";
+import { Recorder, type RecordPoint } from "./sim/recorder";
+import { History, Dyno, Learn, Readings, partInfo } from "./pages";
 export type Setup = { name: string; id: string; p: Params };
 const storage = "torquelab.setups.1";
 function readSaved(): Setup[] {
@@ -92,10 +92,13 @@ function App() {
     layer = useRef<HTMLDivElement>(null),
     stage = useRef<Stage | null>(null),
     sound = useRef<Sound | null>(null);
+  const recorder = useRef(new Recorder()),
+    [snapshot, capture] = useState<RecordPoint[]>([]);
   const curve = useMemo(() => sweep(m, p), [m, p]);
   const close = () => show("");
   function choose(item: Machine, q = defaults(item)) {
     frame.current = initial(item, q);
+    recorder.current.reset(frame.current, q);
     setMachine(item);
     setParams(q);
     update(frame.current);
@@ -121,6 +124,7 @@ function App() {
   };
   function reset() {
     frame.current = initial(m, p);
+    recorder.current.reset(frame.current, p);
     update(frame.current);
     stage.current?.draw(frame.current, true);
   }
@@ -194,6 +198,7 @@ function App() {
       const dt = Math.max(0, Math.min(0.1, (t - last) / 1000));
       last = t;
       if (play) frame.current = advance(m, p, frame.current, dt, rate);
+      recorder.current.add(frame.current, p);
       if (!page) stage.current?.draw(frame.current, play);
       if (t - report > 65) {
         report = t;
@@ -411,7 +416,14 @@ function App() {
             <ChevronDown />
           </button>
           {page === 0 ? (
-            <Telemetry {...shared} open={() => show("Measurements")} />
+            <Telemetry
+              history={() => {
+                capture(recorder.current.rows.slice());
+                show("Run history");
+              }}
+              {...shared}
+              open={() => show("Measurements")}
+            />
           ) : page === 1 ? (
             <Dyno {...shared} saved={saved} save={save} />
           ) : (
@@ -424,7 +436,11 @@ function App() {
         <Modal
           title={modal}
           close={close}
-          wide={modal === "Select machine" || modal === "Measurements"}
+          wide={
+            modal === "Run history" ||
+            modal === "Select machine" ||
+            modal === "Measurements"
+          }
         >
           {modal === "Select machine" && <Library m={m} choose={choose} />}
           {modal === "Save setup" && (
@@ -484,6 +500,7 @@ function App() {
               </button>
             </div>
           )}
+          {modal === "Run history" && <History rows={snapshot} m={m} />}
           {modal === "Measurements" && <Readings {...shared} />}
           {modal === "Keyboard shortcuts" && (
             <div className="keys">

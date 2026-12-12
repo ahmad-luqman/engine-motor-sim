@@ -70,7 +70,19 @@ try {
   await nav("Simulator");
   await title("Focus mode");
   await page.keyboard.press("Escape");
-  await click(".telemetry .text");
+  await page.getByText("Firing order", { exact: true }).click();
+  await title("Cut fuel to cylinder 1");
+  assert.match(await text(".status"), /3 . 4/);
+  await title("Enable cylinder 1");
+  await page.getByText("Details", { exact: true }).click();
+  await page.locator(".cycle .plot").waitFor();
+  await title("Close");
+  await page.getByText("History", { exact: true }).click();
+  const [history] = await Promise.all([
+    page.waitForEvent("download"),
+    click("dialog .primary"),
+  ]);
+  assert.equal(history.suggestedFilename(), "i4-history.csv");
   await title("Close");
   await title("Play");
   for (const m of machines) {

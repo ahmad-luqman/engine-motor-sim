@@ -30,3 +30,19 @@ for (const m of machines)
         assert.ok(Object.values(point).every(Number.isFinite));
     }
   });
+import { Recorder } from "../src/sim/recorder";
+test("history is monotonic, bounded in simulated time and resettable", () => {
+  const m = getMachine("i4"),
+    p = defaults(m),
+    frame = initial(m, p),
+    log = new Recorder();
+  for (let i = 0; i < 9000; i++) {
+    frame.time = i / 100;
+    log.add(frame, p);
+  }
+  assert.ok(log.rows.length <= 1201 && log.rows.length >= 1199);
+  assert.ok(log.rows[0].time_s >= 29.9);
+  log.reset(initial(m, p), p);
+  assert.equal(log.rows.length, 1);
+  assert.equal(log.rows[0].time_s, 0);
+});
