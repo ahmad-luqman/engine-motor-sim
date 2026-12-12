@@ -6,11 +6,18 @@ import { batchRigid } from "./batch";
 import { Finish } from "./finish";
 import * as T from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { type Machine, type Params, electric, turbine } from "../sim/catalog";
+import {
+  type Machine,
+  type Params,
+  electric,
+  turbine,
+  space,
+} from "../sim/catalog";
 import type { Frame } from "../sim/bench";
 import { studio, dispose, unitIndex, vec, type Rig, type View } from "./parts";
 import { motorRig } from "./motor";
 import { rotaryRig } from "./rotary";
+import { spaceRig } from "./space";
 import { jetRig } from "./jet";
 import { pistonRig } from "./piston";
 export class Stage {
@@ -166,13 +173,15 @@ export class Stage {
       dispose(this.rig.root);
     }
     this.rig = (
-      m.kind === "rotary"
-        ? rotaryRig
-        : electric(m)
-          ? motorRig
-          : turbine(m)
-            ? jetRig
-            : pistonRig
+      space(m)
+        ? spaceRig
+        : m.kind === "rotary"
+          ? rotaryRig
+          : electric(m)
+            ? motorRig
+            : turbine(m)
+              ? jetRig
+              : pistonRig
     )(m, p, v);
     batchRigid(this.rig);
     this.rig.root.traverse((o) => {
@@ -182,8 +191,11 @@ export class Stage {
       }
     });
     this.scene.add(this.rig.root);
-    this.orientation =
-      m.kind === "rotary"
+    this.orientation = space(m)
+      ? m.kind === "sail"
+        ? vec(1, 0.35, 0.84)
+        : vec(m.kind === "ion" || m.kind === "hall" ? 0.88 : 0.61, 0.35, 1)
+      : m.kind === "rotary"
         ? vec(m.n === 1 ? 0.49 : 0.85, 0.27, 1)
         : electric(m)
           ? vec(0.92, 0.4, 1)

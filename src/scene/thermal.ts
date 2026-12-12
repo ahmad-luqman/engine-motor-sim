@@ -6,6 +6,7 @@ import {
   piston,
   offset,
   turbine,
+  space,
 } from "../sim/catalog";
 import type { Frame } from "../sim/bench";
 import { portTemperature } from "../sim/thermal";
@@ -13,7 +14,13 @@ import { clamp, mod } from "../sim/common";
 import { unitIndex, type Parent } from "./parts";
 
 export const thermalRange = (m: Machine) =>
-  electric(m) ? [-20, 180] : turbine(m) ? [-60, 1540] : [-40, 960];
+  space(m)
+    ? [-180, 420]
+    : electric(m)
+      ? [-20, 180]
+      : turbine(m)
+        ? [-60, 1540]
+        : [-40, 960];
 export const stops = [
   "#324cac",
   "#1388ef",
@@ -48,6 +55,7 @@ const metal: Sensor = (f) => f.body.temp;
 const surface: Sensor = (f) => f.body.temp + f.body.gradient;
 const coolant: Sensor = (f) => f.body.reference;
 function sensors(m: Machine): Record<string, Sensor> {
+  if (space(m)) return { "Sun panel": metal };
   if (electric(m))
     return {
       "Copper windings": metal,

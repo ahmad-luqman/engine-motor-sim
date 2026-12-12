@@ -1,11 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as T from "three";
-import { defaults, getMachine, electric, turbine } from "../src/sim/catalog";
+import {
+  defaults,
+  getMachine,
+  electric,
+  turbine,
+  space,
+} from "../src/sim/catalog";
 import { initial, scrub } from "../src/sim/bench";
 import { motorRig } from "../src/scene/motor";
 import { pistonRig } from "../src/scene/piston";
 import { rotaryRig } from "../src/scene/rotary";
+import { spaceRig } from "../src/scene/space";
 import { jetRig } from "../src/scene/jet";
 import { overlay } from "../src/scene/paths";
 import { batchRigid } from "../src/scene/batch";
@@ -21,6 +28,13 @@ for (const id of [
   "fan",
   "tp",
   "ram",
+  "solid",
+  "liquid",
+  "hybrid",
+  "resistojet",
+  "hall",
+  "ion",
+  "sail",
 ]) {
   test(
     id +
@@ -29,13 +43,15 @@ for (const id of [
       const m = getMachine(id),
         p = defaults(m),
         frame = initial(m, p);
-      const build = electric(m)
-        ? motorRig
-        : turbine(m)
-          ? jetRig
-          : id === "r2"
-            ? rotaryRig
-            : pistonRig;
+      const build = space(m)
+        ? spaceRig
+        : electric(m)
+          ? motorRig
+          : turbine(m)
+            ? jetRig
+            : id === "r2"
+              ? rotaryRig
+              : pistonRig;
       const rig = build(m, p, "Cutaway");
       const source = new Set<T.Mesh>();
       rig.root.traverseVisible((o) => {
@@ -77,7 +93,13 @@ for (const id of [
       }
       for (const mode of [
         "Thermal",
-        electric(m) ? "Field" : id === "alpha" ? "Gas flow" : "Airflow",
+        space(m)
+          ? "Particles"
+          : electric(m)
+            ? "Field"
+            : id === "alpha"
+              ? "Gas flow"
+              : "Airflow",
       ] as const) {
         const layer = overlay(mode, rig.root, m, p, "Cutaway")!;
         layer.update(frame, p);

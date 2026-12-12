@@ -6,9 +6,11 @@ import { turbine, type Machine, type Params } from "../sim/catalog";
 import type { Frame } from "../sim/bench";
 import { clamp, mod, rad } from "../sim/common";
 import { vec, dispose, tau, type Parent, type View } from "./parts";
+import { particles } from "./spaceParticles";
 import { thermal } from "./thermal";
 
-export type Overlay = "Studio" | "Airflow" | "Gas flow" | "Field" | "Thermal";
+export type Overlay =
+  "Studio" | "Airflow" | "Gas flow" | "Field" | "Particles" | "Thermal";
 export type Effect = {
   update: (f: Frame, p: Params) => void;
   dispose: () => void;
@@ -282,6 +284,7 @@ export function overlay(
   p: Params,
   v: View,
 ): Effect | undefined {
+  if (mode === "Particles") return particles(root, m);
   if (mode === "Thermal") return thermal(root, m);
   if (mode === "Studio") return;
   const effect = mode === "Field" ? magnetic(root, m, p, v) : flow(root, m, v);
