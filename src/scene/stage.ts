@@ -96,7 +96,7 @@ export class Stage {
   }
   home() {
     if (!this.rig) return;
-    const dist = this.rig.size * 2.35 * Math.max(1, 1.49 / this.camera.aspect);
+    const dist = this.rig.size * 2.42 * Math.max(1, 1.49 / this.camera.aspect);
     this.orbit.target.copy(this.rig.focus);
     this.camera.position
       .copy(this.orientation)
@@ -131,7 +131,9 @@ export class Stage {
         ? vec(0.53, 0.32, 1)
         : m.layout === "boxer"
           ? vec(0.52, 1, 0.82)
-          : vec(0.55, 0.35, 1);
+          : m.layout === "V"
+            ? vec(1, 0.27, 0.55)
+            : vec(0.55, 0.35, 1);
     if (reset) this.home();
     this.layer.replaceChildren(
       ...[...this.rig.labels.keys()].map((name) => {
@@ -180,7 +182,7 @@ export class Stage {
             14,
             (onRight ? this.canvas.clientWidth - item.x : item.x) -
               el.offsetWidth -
-              22,
+              (onRight && this.canvas.clientWidth > 780 ? 74 : 22),
           ) + "px",
         );
         el.style.setProperty("--dy", item.y - y + "px");

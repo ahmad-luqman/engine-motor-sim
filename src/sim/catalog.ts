@@ -52,7 +52,7 @@ add(
   "Combustion",
   7800,
   "V",
-  [1, 12, 5, 8, 3, 10, 6, 7, 2, 11, 4, 9],
+  [1, 2, 9, 10, 5, 6, 11, 12, 3, 4, 7, 8],
 );
 add("d4", "Diesel inline-4", "diesel", "Combustion", 4800, "inline", four);
 add("d6", "Diesel inline-6", "diesel", "Combustion", 4800, "inline", six);
@@ -63,7 +63,15 @@ add("pmsm", "PM synchronous", "pmsm", "Electric", 12500);
 add("induction", "AC induction", "induction", "Electric", 6000);
 add("fan", "High-bypass turbofan", "turbofan", "Aviation", 11500);
 add("jet", "Turbojet", "turbojet", "Aviation", 16000);
-add("prop", "Piston propeller", "prop", "Aviation", 3000, "boxer", six);
+add(
+  "prop",
+  "Piston propeller",
+  "prop",
+  "Aviation",
+  3000,
+  "boxer",
+  [1, 4, 5, 2, 3, 6],
+);
 add("tp", "Turboprop", "turboprop", "Aviation", 27000);
 add("ts", "Turboshaft", "turboshaft", "Aviation", 32000);
 add("ram", "Ramjet", "ramjet", "Aviation", 0);
@@ -80,6 +88,7 @@ export const bank = (m: Machine, i: number) =>
   m.layout === "inline"
     ? 0
     : (i % 2 ? 1 : -1) *
+      (m.id === "v8" ? -1 : 1) *
       (m.layout === "boxer" ? 90 : m.n === 6 || m.n === 12 ? 30 : 45);
 export const offset = (m: Machine, i: number) =>
   m.kind === "stirling" ? 90 * i : (720 * m.order.indexOf(i + 1)) / m.n;

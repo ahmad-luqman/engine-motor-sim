@@ -180,8 +180,10 @@ export function jetRig(m: Machine, p: Params, view: View): Rig {
         wheel.rotation.x =
           rad *
           f.angle *
-          (wheel.parent === rotor || wheel.name === "Propeller" ? 0.33 : 1);
-      glow.emissiveIntensity = f.r.fuel ? p.throttle / 45 : 0;
+          (wheel.parent === rotor || wheel.name === "Propeller" ? 0.5 : 1);
+      glow.emissiveIntensity = f.r.fuel
+        ? Math.min(2.5, Math.sqrt(f.r.fuel) * 2.3)
+        : 0;
       glow.color.set(f.r.fuel ? 0xff7319 : 0x42434a);
       stream.visible = f.r.fuel > 0;
       for (let i = 0; i < 240; i++) {

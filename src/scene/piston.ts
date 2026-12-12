@@ -1,3 +1,4 @@
+import type { Result } from "../sim/common";
 import * as T from "three";
 import { bank, offset, type Machine, type Params } from "../sim/catalog";
 import { clamp, mod, rad } from "../sim/common";
@@ -91,9 +92,12 @@ export function pistonRig(m: Machine, p: Params, view: View): Rig {
     ),
   );
   cyl(pulley, al, 0.127, 0.11, 0.23, 0, 0, "x", 6);
-  const prop = m.kind === "prop" ? propeller(root, snout + 0.61, 3, 3) : null;
+  const prop =
+    m.kind === "prop"
+      ? propeller(root, snout + 0.61, p.diameter * 1.45, 3)
+      : null;
   const cams: T.Group[] = [],
-    cylinders: ((angle: number, heat: number) => void)[] = [];
+    cylinders: ((angle: number, res: Result) => void)[] = [];
   for (let j = 0; j < (split ? 2 : 1); j++) {
     const block = group(
       root,
@@ -391,7 +395,7 @@ export function pistonRig(m: Machine, p: Params, view: View): Rig {
         cyl(lobe, brass, 0.105, 0.212, 0, 0, 0, "x");
       }
     }
-    cylinders.push((angle, heat) => {
+    cylinders.push((angle, res) => {
       const a = mod(angle - phi, 720),
         s = Math.sin(a * rad) * r;
       const y = l + r - position(a, p.stroke, p.rod) / 86;
@@ -402,7 +406,8 @@ export function pistonRig(m: Machine, p: Params, view: View): Rig {
       gas.scale.set(b * 0.97, height, b * 0.97);
       gas.position.y = top - height / 2;
       const u = gasMaterial.uniforms;
-      const firing = a >= 360 - p.advance && a < 540 && heat > 0;
+      const firing =
+        !stir && res.cycle[Math.floor(a)].burn > 0 && a < 540 && res.fuel > 0;
       u.color.value.set(
         stir
           ? i
@@ -434,19 +439,28 @@ export function pistonRig(m: Machine, p: Params, view: View): Rig {
     }
     if (i === m.n - 1) labels.set("Cylinder liner", jacket.children[0]);
   }
-  if (stir)
+  if (stir) {
+    const path = group(root, "Regenerator");
+    const h = (top + 0.85 * explode + 0.1) / Math.SQRT2,
+      x = 0.185 * step;
     tube(
-      root,
+      path,
       copper,
       [
-        vec(-2.3, 2, -0.36),
-        vec(-1.4, 2.76, -0.45),
-        vec(0, 2.84, 0),
-        vec(1.4, 2.76, 0.45),
-        vec(2.3, 2, 0.36),
+        vec(-x, h, -h),
+        vec(-x, h + 0.43, -h - 0.13),
+        vec(0, h + 0.94, -h * 0.56),
+        vec(0, h + 0.94, h * 0.56),
+        vec(x, h + 0.43, h + 0.13),
+        vec(x, h, h),
       ],
-      0.089,
+      0.085,
     );
+    cyl(path, brass, 0.164, 0.93, 0, h + 0.99, 0, "z");
+    for (let j = -4; j <= 4; j++)
+      ring(path, iron, 0.18, 0.14, 0.044, 0, h + 0.99, j * 0.1, "z");
+    labels.set("Regenerator", path.children[1]);
+  }
   if (cams.length) labels.set("Camshaft", cams.at(-1)!);
   labels.set("Flywheel", shaft);
   labels.set("Crankshaft", pulley);
@@ -456,13 +470,22 @@ export function pistonRig(m: Machine, p: Params, view: View): Rig {
   return {
     root,
     labels,
-    size: Math.max(height, width * 0.69, split ? 5.1 : 0, prop ? 6.4 : 0),
-    focus: vec(0, boxer ? 0 : (camY - 0.93) / 2 + explode * 0.6, 0),
+    size: Math.max(
+      height,
+      width * 0.69,
+      split && !stir ? (camY + 1.45 * explode) * (boxer ? 1.77 : 1.42) : 0,
+      prop ? Math.max(7.24, p.diameter * 3.15) : 0,
+    ),
+    focus: vec(
+      prop ? 0.55 : 0,
+      boxer ? 0 : (camY - (split ? 1.58 : 0.93)) / 2 + explode * 0.6,
+      0,
+    ),
     update: ({ angle, r: res }) => {
       crank.rotation.x = angle * rad;
       if (prop) prop.rotation.x = angle * rad;
       cams.forEach((g) => (g.rotation.x = (angle * rad) / 2));
-      cylinders.forEach((fn) => fn(angle, res.fuel));
+      cylinders.forEach((fn) => fn(angle, res));
     },
   };
 }

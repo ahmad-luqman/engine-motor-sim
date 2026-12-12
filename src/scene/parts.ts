@@ -273,7 +273,7 @@ export function kit() {
 export function dispose(root: Parent) {
   const resources = new Set<T.Material | T.BufferGeometry>();
   root.traverse((o) => {
-    if (o instanceof T.Mesh) {
+    if (o instanceof T.Mesh || o instanceof T.Points) {
       resources.add(o.geometry);
       for (const m of Array.isArray(o.material) ? o.material : [o.material])
         resources.add(m);
