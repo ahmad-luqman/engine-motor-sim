@@ -1,0 +1,124 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  machines,
+  steamEngine,
+  controls,
+  defaults,
+  getMachine,
+} from "../src/sim/catalog";
+import { steam, steamTable, steamTrace } from "../src/sim/steam";
+import { initial, advance, retune } from "../src/sim/bench";
+import { beamMotion, beamSize, crosshead } from "../src/sim/steamMotion";
+import { sample } from "../src/sim/recorder";
+const near = (a: number, b: number, eps = 1e-8) =>
+  assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(b)), a + " vs " + b);
+for (const m of machines.filter(steamEngine)) {
+  test(
+    m.name + " energy balance closes at rest, full speed and control corners",
+    () => {
+      const p = defaults(m);
+      const keys = controls(m)[0].items;
+      for (let bits = 0; bits < 2 ** keys.length; bits++) {
+        const q = { ...p };
+        keys.forEach((v, j) => (q[v.key] = bits & (1 << j) ? v.max : v.min));
+        for (const rpm of [0, m.limit * 0.3, m.limit * 0.9, m.limit * 1.2]) {
+          const r = steam(m, q, rpm);
+          const s = r.steam!;
+          assert.ok(s.mass >= 0 && s.boiler >= 0 && s.pumpPower >= 0);
+          near(s.boiler + s.pumpPower, s.loss + s.rejected + r.power);
+          near(s.net, s.boiler - s.rejected - s.loss);
+          near(r.input, r.power + r.heat);
+          assert.ok(r.efficiency >= 0 && r.efficiency < 1);
+          assert.ok(s.rejected >= 0 && s.loss >= -1e-8);
+          assert.ok(s.inlet.T >= s.boiling && s.inlet.P > s.outlet.P);
+          for (const stage of s.stages) {
+            assert.ok(stage.inlet.P > stage.outlet.P);
+            assert.ok(stage.release.P >= stage.outlet.P - 1e-6);
+            assert.ok(stage.work > 0 && stage.work <= stage.available);
+            assert.ok(stage.outlet.s >= stage.inlet.s - 0.001);
+          }
+        }
+      }
+    },
+  );
+  test(
+    m.name +
+      " reaches its loaded operating range and preserves wall energy when edited",
+    () => {
+      const p = defaults(m);
+      let f = initial(m, p);
+      for (let i = 0; i < 100; i++) f = advance(m, p, f, 0.05, 0.02);
+      assert.ok(f.r.rpm > m.limit * 0.3 && f.r.rpm < m.limit);
+      const changed = retune(m, { ...p, superheat: p.superheat + 5 }, f);
+      near(changed.body.temp, f.body.temp);
+      near(changed.r.steam!.inlet.T - f.r.steam!.inlet.T, 5);
+      assert.ok(sample(changed, p).steam_kg_s! > 0);
+    },
+  );
+  if (m.kind === "steamTurbine") continue;
+  test(
+    m.name +
+      " indicator area agrees with independent flow work and all stages pass the same mass",
+    () => {
+      const p = defaults(m);
+      const r = steam(m, p, m.limit / 2),
+        s = r.steam!;
+      const strokeMass = (s.mass * 30) / r.rpm;
+      for (const [idx, stage] of s.stages.entries()) {
+        near((stage.swept * p.cutoff) / 100 / stage.inlet.v, strokeMass);
+        if (idx) {
+          const prev = s.stages[idx - 1];
+          assert.ok(stage.swept > prev.swept);
+          assert.equal(prev.outlet, stage.inlet);
+        }
+        for (const c of [stage.head, stage.rear]) {
+          let W = 0;
+          for (let i = 0; i < 360; i++) {
+            const a = c[i],
+              b = c[i + 1];
+            W += ((b.volume - a.volume) * (a.pressure + b.pressure)) / 2;
+            near(stage.head[i].volume + stage.rear[i].volume, stage.swept);
+          }
+          near(W, stage.available * strokeMass, 0.0003);
+        }
+        const trace = steamTrace(m, p, r.rpm, r.torque, idx);
+        near(trace.reduce((a, v) => a + v.torque, 0) / 360, r.torque);
+        near(trace.reduce((a, v) => a + v.power, 0) / 360, r.power / 1000);
+      }
+      const table = steamTable(s);
+      assert.equal(table.length, 3 + m.n);
+      assert.ok(table.every((a) => a.flow_kg_s === s.mass));
+    },
+  );
+}
+test("cut-off alters steam use, release state and output while held at the same shaft speed", () => {
+  const m = getMachine("steam"),
+    p = defaults(m);
+  const a = steam(m, p, 200);
+  p.cutoff = 70;
+  const b = steam(m, p, 200);
+  assert.ok(b.steam!.mass > a.steam!.mass && b.torque > a.torque);
+  assert.ok(b.steam!.stages[0].release.P > a.steam!.stages[0].release.P);
+  assert.ok(b.efficiency < a.efficiency);
+  assert.equal(b.steam!.closed, false);
+});
+test("beam pins, crossheads and links maintain fixed lengths throughout a turn", () => {
+  const { span, pivot, r, axle, link, rod } = beamSize;
+  for (let i = 0; i < 720; i++) {
+    const { x, y, dx, dy, slide, travel } = beamMotion(i / 2);
+    near(Math.hypot(x - span, y - axle), r);
+    near(Math.hypot(dx, dy), span);
+    near(Math.hypot(x - dx, y - pivot - dy), rod);
+    near(Math.hypot(span - dx, pivot - dy - slide), link);
+    assert.ok(travel >= -1e-9 && travel <= 1 + 1e-9);
+    for (const [r, L] of [
+      [0.5, 1.95],
+      [0.367, 1.134],
+    ]) {
+      const c = crosshead(i / 2, r, L);
+      near(Math.hypot(c.pin - c.along, c.side), L);
+      assert.ok(c.travel >= -1e-9 && c.travel <= 1 + 1e-9);
+    }
+  }
+});

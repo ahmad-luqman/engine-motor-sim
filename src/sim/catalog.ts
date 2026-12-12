@@ -1,7 +1,9 @@
 import { species } from "./molecules";
 export type SpaceKind =
   "solid" | "liquid" | "hybrid" | "resistojet" | "ion" | "hall" | "sail";
+export type SteamKind = "locomotive" | "beam" | "marine" | "steamTurbine";
 export type Kind =
+  | SteamKind
   | SpaceKind
   | "petrol"
   | "rotary"
@@ -90,6 +92,10 @@ add("resistojet", "Steam resistojet", "resistojet", "Space", 0);
 add("ion", "Gridded ion thruster", "ion", "Space", 0);
 add("hall", "Hall thruster", "hall", "Space", 0);
 add("sail", "Solar sail", "sail", "Space", 0);
+add("steam", "Locomotive steam", "locomotive", "Steam", 420);
+add("beam", "Watt beam engine", "beam", "Steam", 68);
+add("marine", "Triple expansion", "marine", "Steam", 180, "inline", [1, 2, 3]);
+add("steam-turbine", "Steam turbine", "steamTurbine", "Steam", 5400);
 export const machines = models;
 export const counts = {
   inline: [1, 2, 3, 4, 5, 6, 8],
@@ -153,6 +159,8 @@ export const space = (m: Machine): m is Machine & { kind: SpaceKind } =>
 export const chemical = (m: Machine) =>
   ["solid", "liquid", "hybrid"].includes(m.kind);
 export const gasLab = (m: Machine) => chemical(m) || m.kind === "resistojet";
+export const steamEngine = (m: Machine): m is Machine & { kind: SteamKind } =>
+  m.group === "Steam";
 export const electric = (m: Machine) => m.group === "Electric";
 export const aviation = (m: Machine) => m.group === "Aviation";
 export const piston = (m: Machine) =>
@@ -209,6 +217,91 @@ export function controls(m: Machine): Section[] {
   const sections: Section[] = [];
   const group = (title: string, ...items: Control[]) =>
     sections.push({ title, items });
+  if (steamEngine(m)) {
+    const axial = k === "steamTurbine",
+      beam = k === "beam",
+      marine = k === "marine";
+    group(
+      "Steam supply",
+      c(
+        "boiler",
+        "Boiler pressure",
+        beam ? 2.2 : axial ? 30 : marine ? 14 : 12,
+        beam ? 1.4 : axial ? 10 : 6,
+        beam ? 4 : axial ? 65 : 22,
+        "bar abs",
+        beam ? 0.1 : 0.5,
+      ),
+      c(
+        "superheat",
+        "Superheat",
+        beam ? 0 : axial ? 175 : marine ? 25 : 65,
+        0,
+        beam ? 30 : axial ? 290 : 140,
+        "K",
+        5,
+      ),
+      ...(k === "locomotive"
+        ? []
+        : [c("backP", "Condenser pressure", beam ? 22 : 12, 6, 40, "kPa")]),
+      ...(axial
+        ? [c("steamFlow", "Steam flow", 1, 0.1, 3, "kg/s", 0.05)]
+        : [
+            c(
+              "cutoff",
+              "Admission cut-off",
+              beam ? 61 : marine ? 52 : 38,
+              15,
+              90,
+              "%",
+            ),
+          ]),
+    );
+    group(
+      "Shaft",
+      c("load", "Brake load", 45, 5, 100, "%"),
+      c(
+        "expansion",
+        "Expansion efficiency",
+        axial ? 83 : beam ? 70 : 79,
+        50,
+        95,
+        "%",
+      ),
+      ...(!axial
+        ? [
+            c(
+              "litres",
+              marine ? "HP swept volume" : "Swept volume",
+              beam ? 170 : marine ? 22 : 28,
+              beam ? 85 : 10,
+              beam ? 265 : 50,
+              "L",
+            ),
+          ]
+        : []),
+      c(
+        "inertia",
+        "Rotating inertia",
+        beam ? 2100 : marine ? 480 : axial ? 26 : 120,
+        beam ? 600 : marine ? 140 : axial ? 6 : 45,
+        beam ? 4000 : marine ? 1000 : axial ? 60 : 400,
+        "kg·m²",
+        axial ? 1 : 5,
+      ),
+    );
+    group(
+      "Materials",
+      c("material", axial ? "Casing" : "Cylinder wall", 0, 0, 2, "", 1, [
+        "Grey iron",
+        "Stainless 304",
+        "Copper",
+      ]),
+      c("ambient", "Room temperature", 20, 5, 40, "°C"),
+      c("cooling", "Outside convection", 25, 5, 90, "W/m²K", 5),
+    );
+    return sections;
+  }
   if (space(m)) {
     const distance = c(
       "distance",

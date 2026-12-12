@@ -1,5 +1,6 @@
 import {
   aviation,
+  steamEngine,
   space,
   electric,
   combustionEngine,
@@ -17,9 +18,11 @@ import {
 } from "./materials";
 import { motor } from "./electric";
 import { combustion, stirling } from "./thermal";
+import { steam } from "./steam";
 import { flight } from "./flight";
 import { inSpace, spaceAxis, spaceColumns } from "./space";
 export function evaluate(m: Machine, p: Params, x: number, temp = p.ambient) {
+  if (steamEngine(m)) return steam(m, p, x);
   if (space(m)) return inSpace(m, p, x);
   if (aviation(m)) return flight(m, { ...p, mach: x });
   if (electric(m)) return motor(m, p, x, temp);
@@ -123,15 +126,17 @@ export const initial = (m: Machine, p: Params): Frame => {
   };
 };
 export function brake(m: Machine, p: Params, rpm: number) {
-  const nominal = combustionEngine(m)
-    ? displacement(m, p) * (m.kind === "rotary" ? 150 : 90)
-    : m.kind === "stirling"
-      ? 25
-      : m.kind === "induction"
-        ? 40
-        : m.kind === "pmsm"
-          ? 110
-          : 7;
+  const nominal = steamEngine(m)
+    ? { locomotive: 7200, beam: 6500, marine: 8600, steamTurbine: 2250 }[m.kind]
+    : combustionEngine(m)
+      ? displacement(m, p) * (m.kind === "rotary" ? 150 : 90)
+      : m.kind === "stirling"
+        ? 25
+        : m.kind === "induction"
+          ? 40
+          : m.kind === "pmsm"
+            ? 110
+            : 7;
   return ((nominal * p.load) / 100) * (0.16 + 4.7 * (rpm / m.limit) ** 2);
 }
 export function advance(
@@ -204,7 +209,7 @@ export function advance(
           : mod(angle, 360),
     time: time + seconds,
     flow: frame.flow + seconds * slow,
-    angle: mod(angle, m.kind === "rotary" ? 1080 : 720),
+    angle: mod(angle, steamEngine(m) ? 360 : m.kind === "rotary" ? 1080 : 720),
     r,
     temp,
     load,

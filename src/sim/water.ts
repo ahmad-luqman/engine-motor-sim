@@ -90,7 +90,7 @@ export function atPressure(
   value: number,
 ): Water {
   const x = (value - a.liquid[key]) / (a.vapor[key] - a.liquid[key]);
-  if (x >= 0 && x <= 1) return wet(a, x);
+  if (x >= 0 && x <= 1) return { ...wet(a, x), [key]: value };
   const liquid = x < 0;
   let lo = liquid ? 273.15 : a.T,
     hi = liquid ? a.T : 1073.15;
@@ -98,7 +98,11 @@ export function atPressure(
   for (let i = 0; i < 44; i++) {
     const state = singlePhase(liquid ? 1 : 2, a.P, t);
     const err = state[key] - value;
-    if (Math.abs(err) < 1e-9 * Math.max(1, Math.abs(value))) return state;
+    // Preserve the specified coordinate exactly, especially across a
+    // zero-work throttle. Re-evaluating it after inversion can otherwise
+    // introduce a small fictitious port energy difference.
+    if (Math.abs(err) < 1e-11 * Math.max(1, Math.abs(value)))
+      return { ...state, [key]: value };
     if (err < 0) lo = t;
     else hi = t;
     const trial = t - (err * (key === "s" ? t : 1)) / state.cp;

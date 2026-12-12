@@ -8,6 +8,20 @@ export function sample(f: Frame, p: Params) {
   return {
     time_s: f.time,
     ...(r.space ? spaceColumns(r.space) : undefined),
+    ...(r.steam
+      ? {
+          steam_kg_s: r.steam.mass,
+          boiler_kW: r.steam.boiler / 1000,
+          net_kW: r.steam.net / 1000,
+          pump_kW: r.steam.pumpPower / 1000,
+          rejected_kW: r.steam.rejected / 1000,
+          condensate_pct: (1 - (r.steam.outlet.quality ?? 1)) * 100,
+          supply_C: r.steam.inlet.T - 273.15,
+          outlet_C: r.steam.outlet.T - 273.15,
+          supply_kPa: r.steam.inlet.P / 1000,
+          outlet_kPa: r.steam.outlet.P / 1000,
+        }
+      : {}),
     rpm: r.rpm,
     torque_Nm: r.torque,
     power_kW: r.power / 1000,

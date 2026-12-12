@@ -1,5 +1,11 @@
 import type { Machine, Params } from "./catalog";
-import { combustionEngine, electric, turbine, space } from "./catalog";
+import {
+  combustionEngine,
+  electric,
+  turbine,
+  space,
+  steamEngine,
+} from "./catalog";
 import { clamp, type Result } from "./common";
 
 // Rounded reference properties near room temperature. k in W/m K,
@@ -72,13 +78,15 @@ export type Boundary = {
   g: number;
 };
 export const candidates = (m: Machine) =>
-  space(m)
-    ? [alloys.al, alloys.steel, alloys.cu]
-    : electric(m)
-      ? [alloys.cu, alloys.al]
-      : turbine(m) || m.kind === "stirling"
-        ? [alloys.nickel, alloys.steel]
-        : [alloys.a4032, alloys.a2618, alloys.iron];
+  steamEngine(m)
+    ? [alloys.iron, alloys.steel, alloys.cu]
+    : space(m)
+      ? [alloys.al, alloys.steel, alloys.cu]
+      : electric(m)
+        ? [alloys.cu, alloys.al]
+        : turbine(m) || m.kind === "stirling"
+          ? [alloys.nickel, alloys.steel]
+          : [alloys.a4032, alloys.a2618, alloys.iron];
 export const stock = (m: Machine, p: Params) => candidates(m)[p.material ?? 0];
 export const windingCapacity = (m: Machine, p: Params) => {
   const metal = stock(m, p);
@@ -177,7 +185,24 @@ export function body(
     cold = air,
     h = 0,
     g = 0;
-  if (combustionEngine(m)) {
+  if (r.steam) {
+    const axial = m.kind === "steamTurbine";
+    name = axial ? "Casing" : "Cylinder wall";
+    length = 200;
+    thickness = 0.012;
+    area = 0.24;
+    // Representative wall in the first stage sees alternating inlet
+    // and exhaust steam. A turbine casing uses the stage mean.
+    const st = r.steam,
+      first = st.stages[0];
+    hot =
+      (first
+        ? first.head.slice(0, 360).reduce((a, x) => a + x.temp, 0) / 360
+        : (st.inlet.T + st.outlet.T) / 2) - 273.15;
+    h = 380;
+    g = p.cooling;
+    cold = p.ambient;
+  } else if (combustionEngine(m)) {
     const rotor = m.kind === "rotary";
     length = rotor ? p.radius * 2 : p.bore;
     name = rotor ? "Rotor flank" : "Piston crown";

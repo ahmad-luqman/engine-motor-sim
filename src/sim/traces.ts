@@ -1,9 +1,11 @@
 import { type Machine, type Params, piston, offset } from "./catalog";
+import { steamTrace } from "./steam";
 import { materialInertia } from "./materials";
 import { type Result, mod, rad, rpmRad } from "./common";
 // Reconstruct the periodic component of flywheel energy from the closed work integral.
 // This overlays cycle ripple on the bench's slower cycle-averaged load response.
 export function cycleTrace(m: Machine, p: Params, r: Result) {
+  if (r.steam) return steamTrace(m, p, r.rpm, r.torque);
   const n = r.cycle.length - 1;
   if (n < 1) return [];
   const count = m.kind === "rotary" ? m.n * 3 : piston(m) ? m.n : 1;
