@@ -1,0 +1,323 @@
+export type Kind =
+  | "petrol"
+  | "diesel"
+  | "stirling"
+  | "dc"
+  | "bldc"
+  | "pmsm"
+  | "induction"
+  | "turbofan"
+  | "turbojet"
+  | "turboprop"
+  | "turboshaft"
+  | "ramjet"
+  | "prop";
+export type Layout = "inline" | "V" | "boxer";
+export type Machine = {
+  id: string;
+  name: string;
+  kind: Kind;
+  group: string;
+  layout: Layout;
+  n: number;
+  order: number[];
+  limit: number;
+};
+const models: Machine[] = [];
+function add(
+  id: string,
+  name: string,
+  kind: Kind,
+  group: string,
+  limit: number,
+  layout: Layout = "inline",
+  order: number[] = [1],
+) {
+  models.push({ id, name, kind, group, limit, layout, n: order.length, order });
+}
+const four = [1, 3, 4, 2],
+  six = [1, 5, 3, 6, 2, 4];
+add("i4", "Inline-4", "petrol", "Combustion", 7200, "inline", four);
+add("single", "Single cylinder", "petrol", "Combustion", 7200);
+add("twin", "Parallel twin", "petrol", "Combustion", 7200, "inline", [1, 2]);
+add("i3", "Inline-3", "petrol", "Combustion", 7200, "inline", [1, 3, 2]);
+add("i6", "Inline-6", "petrol", "Combustion", 7200, "inline", six);
+add("flat", "Boxer-4", "petrol", "Combustion", 7200, "boxer", [1, 3, 2, 4]);
+add("v6", "V6", "petrol", "Combustion", 7600, "V", [1, 2, 3, 4, 5, 6]);
+add("v8", "V8", "petrol", "Combustion", 7000, "V", [1, 8, 4, 3, 6, 5, 7, 2]);
+add(
+  "v12",
+  "V12",
+  "petrol",
+  "Combustion",
+  7800,
+  "V",
+  [1, 12, 5, 8, 3, 10, 6, 7, 2, 11, 4, 9],
+);
+add("d4", "Diesel inline-4", "diesel", "Combustion", 4800, "inline", four);
+add("d6", "Diesel inline-6", "diesel", "Combustion", 4800, "inline", six);
+add("alpha", "Alpha Stirling", "stirling", "External heat", 2400, "V", [1, 2]);
+add("dc", "Brushed DC", "dc", "Electric", 8000);
+add("bldc", "Brushless DC", "bldc", "Electric", 11000);
+add("pmsm", "PM synchronous", "pmsm", "Electric", 12500);
+add("induction", "AC induction", "induction", "Electric", 6000);
+add("fan", "High-bypass turbofan", "turbofan", "Aviation", 11500);
+add("jet", "Turbojet", "turbojet", "Aviation", 16000);
+add("prop", "Piston propeller", "prop", "Aviation", 3000, "boxer", six);
+add("tp", "Turboprop", "turboprop", "Aviation", 27000);
+add("ts", "Turboshaft", "turboshaft", "Aviation", 32000);
+add("ram", "Ramjet", "ramjet", "Aviation", 0);
+export const machines = models;
+export const getMachine = (id: string) =>
+  models.find((m) => m.id === id) ?? models[0];
+export const electric = (m: Machine) => m.group === "Electric";
+export const aviation = (m: Machine) => m.group === "Aviation";
+export const piston = (m: Machine) =>
+  ["petrol", "diesel", "prop"].includes(m.kind);
+export const turbine = (m: Machine) => aviation(m) && !piston(m);
+export const jet = (m: Machine) => aviation(m) && m.kind !== "turboshaft";
+export const bank = (m: Machine, i: number) =>
+  m.layout === "inline"
+    ? 0
+    : (i % 2 ? 1 : -1) *
+      (m.layout === "boxer" ? 90 : m.n === 6 || m.n === 12 ? 30 : 45);
+export const offset = (m: Machine, i: number) =>
+  m.kind === "stirling" ? 90 * i : (720 * m.order.indexOf(i + 1)) / m.n;
+export type Params = Record<string, number>;
+export type Control = {
+  key: string;
+  label: string;
+  min: number;
+  max: number;
+  step: number;
+  unit: string;
+  value: number;
+  options?: string[];
+};
+export type Section = { title: string; items: Control[] };
+const c = (
+  key: string,
+  label: string,
+  value: number,
+  min: number,
+  max: number,
+  unit = "",
+  step = 1,
+  options?: string[],
+): Control => ({ key, label, value, min, max, unit, step, options });
+export function controls(m: Machine): Section[] {
+  const k = m.kind,
+    d = k === "diesel",
+    a = k === "prop",
+    r = k === "ramjet",
+    f = k === "turbofan",
+    s = k === "stirling",
+    ac = k === "induction",
+    pm = k === "pmsm";
+  const sections: Section[] = [];
+  const group = (title: string, ...items: Control[]) =>
+    sections.push({ title, items });
+  const load = c("load", "Brake load", 40, 0, 100, "%");
+  const throttle = c(
+    "throttle",
+    electric(m) ? (ac ? "Supply voltage" : "Drive command") : "Throttle",
+    aviation(m) ? 85 : 65,
+    0,
+    100,
+    "%",
+  );
+  if (aviation(m)) {
+    group(
+      "Flight conditions",
+      throttle,
+      c(
+        "mach",
+        "Mach number",
+        r
+          ? 2
+          : f
+            ? 0.78
+            : k === "turbojet"
+              ? 0.6
+              : k === "turboshaft"
+                ? 0
+                : 0.25,
+        0,
+        r ? 3.5 : f ? 0.95 : k === "turbojet" ? 2 : 0.65,
+        "",
+        0.01,
+      ),
+      c("alt", "Altitude", r ? 12000 : f ? 10500 : 1800, 0, 16000, "m", 100),
+    );
+    if (turbine(m)) {
+      const parts = [
+        c("tit", "Max turbine inlet", f ? 1650 : 1450, 1150, 1850, "K", 10),
+        c("pr", "Design pressure ratio", f ? 36 : 12, 3, f ? 50 : 25, "", 0.5),
+        c("etaC", "Compressor efficiency", 86, 65, 95, "%"),
+        c("etaT", "Turbine efficiency", 90, 70, 96, "%"),
+      ];
+      if (f)
+        parts.push(
+          c("bypass", "Bypass ratio", 9, 2, 14, "", 0.5),
+          c("fpr", "Fan pressure ratio", 1.52, 1.1, 1.9, "", 0.01),
+        );
+      if (k === "turboprop" || k === "turboshaft")
+        parts.push(c("extract", "Power extraction", 86, 30, 99, "%"));
+      group(
+        "Gas path",
+        ...(r
+          ? [
+              c("tit", "Max burner exit", 1900, 1200, 2150, "K", 10),
+              c("area", "Capture area", 0.35, 0.1, 1, "m²", 0.01),
+            ]
+          : parts),
+        c("recovery", "Inlet recovery", r ? 89 : 98, 65, 100, "%"),
+      );
+    }
+    if (a || k === "turboprop")
+      group(
+        "Propeller",
+        c("diameter", "Diameter", a ? 2 : 3.5, 1.4, 5, "m", 0.1),
+        c("propEff", "Transmission & blade η", 86, 55, 96, "%"),
+        ...(a
+          ? [c("propRPM", "Governor speed", 2500, 1200, 3000, "rpm", 50)]
+          : []),
+      );
+  } else if (s) {
+    group(
+      "Operating point",
+      c("hot", "Hot end", 880, 400, 1300, "K", 5),
+      c("cold", "Cold end", 310, 250, 390, "K", 5),
+      load,
+    );
+    group(
+      "Working gas",
+      c("charge", "Mean pressure", 10, 2, 30, "bar", 0.5),
+      c("regen", "Regenerator η", 90, 0, 100, "%"),
+      c("dead", "Dead volume", 100, 40, 350, "cm³", 5),
+    );
+  } else group("Operating point", throttle, load);
+  if (piston(m)) {
+    const fuels = d
+      ? ["Diesel"]
+      : ["Gasoline", "Ethanol", "Methane", "Hydrogen"];
+    group(
+      "Combustion",
+      c("fuel", "Fuel type", 0, 0, fuels.length - 1, "", 1, fuels),
+      c(
+        "lambda",
+        "Air ratio (λ)",
+        d ? 1.55 : 1,
+        d ? 1.1 : 0.7,
+        d ? 3 : 1.6,
+        "",
+        0.01,
+      ),
+      c(
+        "advance",
+        d ? "Injection timing" : "Spark advance",
+        d ? 10 : 16,
+        -5,
+        40,
+        "° BTDC",
+      ),
+      c(
+        "cr",
+        "Compression ratio",
+        d ? 17 : a ? 8.5 : 10.5,
+        d ? 14 : 6,
+        d ? 23 : 15,
+        ":1",
+        0.1,
+      ),
+      c("boost", "Boost pressure", d ? 0.65 : 0, 0, 1.5, "bar", 0.05),
+      c("duration", "Burn duration", d ? 62 : 48, 22, 95, "°"),
+    );
+  }
+  if (piston(m) || s)
+    group(
+      "Geometry",
+      c("bore", "Bore", a ? 120 : s ? 72 : 86, 55, 135, "mm"),
+      c("stroke", "Stroke", a ? 110 : s ? 64 : 86, 45, 130, "mm"),
+      c("rod", "Rod length", a ? 190 : 145, 110, 240, "mm"),
+    );
+  if (electric(m)) {
+    if (ac)
+      group(
+        "AC supply",
+        c("voltage", "Line voltage", 400, 100, 480, "V"),
+        c("freq", "Frequency", 50, 20, 100, "Hz"),
+        c("pairs", "Pole pairs", 2, 1, 5),
+        c("rotorR", "Rotor resistance", 0.45, 0.15, 1.5, "Ω", 0.01),
+      );
+    else
+      group(
+        "Power supply",
+        c(
+          "voltage",
+          "DC bus voltage",
+          pm ? 400 : 48,
+          pm ? 100 : 12,
+          pm ? 500 : 96,
+          "V",
+        ),
+        c("amps", "Current limit", pm ? 280 : 90, 10, pm ? 500 : 200, "A"),
+        c(
+          "ke",
+          pm ? "Flux linkage" : "Motor constant",
+          pm ? 0.072 : k === "dc" ? 0.09 : 0.055,
+          0.02,
+          0.18,
+          pm ? "Wb" : "V·s/rad",
+          0.001,
+        ),
+        ...(k === "dc" ? [] : [c("pairs", "Pole pairs", pm ? 4 : 3, 1, 6)]),
+      );
+    group(
+      "Windings",
+      c(
+        "resistance",
+        "Resistance at 20°C",
+        ac ? 0.6 : pm ? 0.04 : 0.115,
+        0.01,
+        ac ? 1.5 : 0.4,
+        "Ω",
+        0.005,
+      ),
+      c(
+        "inductance",
+        "Inductance",
+        ac ? 3 : pm ? 0.3 : 0.65,
+        0.1,
+        6,
+        "mH",
+        0.05,
+      ),
+      c("cool", "Cooling", pm || ac ? 95 : 12, 2, 180, "W/K"),
+    );
+  }
+  if (!aviation(m))
+    group(
+      "Test bench",
+      c("ambient", "Ambient temperature", 25, -15, 55, "°C"),
+      c(
+        "inertia",
+        "Inertia",
+        s ? 0.08 : electric(m) ? (pm ? 0.12 : 0.025) : 0.08 + 0.035 * m.n,
+        0.005,
+        1,
+        "kg·m²",
+        0.005,
+      ),
+      ...(piston(m)
+        ? [c("pressure", "Atmospheric pressure", 1.01, 0.55, 1.1, "bar", 0.01)]
+        : []),
+    );
+  return sections;
+}
+export const defaults = (m: Machine): Params =>
+  Object.fromEntries(
+    controls(m).flatMap((g) => g.items.map((i) => [i.key, i.value])),
+  );
+export const displacement = (m: Machine, p: Params) =>
+  (m.n * Math.PI * p.bore ** 2 * p.stroke) / 4e6;

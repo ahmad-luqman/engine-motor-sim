@@ -1,0 +1,32 @@
+{
+  "name": "torque-lab",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "tsx --test tests/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "three": "^0.180.0",
+    "lucide-react": "^0.544.0",
+    "@fontsource-variable/inter": "^5.2.6",
+    "@fontsource-variable/jetbrains-mono": "^5.2.6"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.2",
+    "vite": "^7.1.5",
+    "@types/three": "^0.180.0",
+    "@types/react": "^19.1.10",
+    "@types/react-dom": "^19.1.9",
+    "tsx": "^4.20.5",
+    "@types/node": "^22.18.0",
+    "playwright": "^1.55.0",
+    "prettier": "^3.6.0"
+  }
+}
