@@ -1,4 +1,5 @@
 import { overlay, type Effect, type Overlay } from "./paths";
+import { LightingRig, baseLight, type Lighting } from "./lighting";
 import { fit } from "./framing";
 import { batchRigid } from "./batch";
 import { Finish } from "./finish";
@@ -14,6 +15,8 @@ import { pistonRig } from "./piston";
 export class Stage {
   renderer: T.WebGLRenderer;
   finish: Finish;
+  lights: LightingRig;
+  lighting = baseLight;
   scene = new T.Scene();
   camera = new T.PerspectiveCamera(29, 1, 0.05, 150);
   orbit: OrbitControls;
@@ -65,28 +68,11 @@ export class Stage {
     });
     this.finish = new Finish(this.renderer);
     this.renderer.toneMapping = T.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.02;
     this.scene.environment = this.env;
-    this.scene.environmentIntensity = 0.83;
-    const key = new T.DirectionalLight(0xffebcd, 2.32);
-    key.position.set(3, 7, 2.5);
-    const rim = new T.DirectionalLight(0xb1d6ff, 4.2);
-    rim.position.set(-4, 4, -5);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = T.PCFSoftShadowMap;
-    key.castShadow = true;
-    key.shadow.mapSize.set(1024, 1024);
-    Object.assign(key.shadow.camera, {
-      left: -5,
-      right: 5,
-      top: 5,
-      bottom: -5,
-      near: 0.2,
-      far: 20,
-    });
-    key.shadow.normalBias = 0.012;
-    key.shadow.bias = -0.0002;
-    this.scene.add(key, rim, new T.HemisphereLight(0xf5f7ff, 0xaab4ca, 0.23));
+    this.lights = new LightingRig(this.scene);
+    this.configure(baseLight);
     this.orbit = new OrbitControls(this.camera, canvas);
     this.orbit.enableDamping = true;
     this.orbit.dampingFactor = 0.11;
@@ -123,10 +109,23 @@ export class Stage {
       pick(o?.name ?? "");
     };
   }
+  configure(config: Lighting) {
+    this.lighting = config;
+    this.lights.apply(config, this.renderer);
+    this.finish.quality(config.quality !== "Fast");
+    const ratio = this.lights.resolution(
+      config,
+      this.canvas.clientWidth,
+      this.canvas.clientHeight,
+    );
+    if (this.renderer.getPixelRatio() !== ratio)
+      this.renderer.setPixelRatio(ratio);
+    this.dirty = true;
+  }
   resize() {
     const { clientWidth: w, clientHeight: h } = this.canvas;
     if (!w || !h) return;
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+    this.renderer.setPixelRatio(this.lights.resolution(this.lighting, w, h));
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
@@ -270,6 +269,7 @@ export class Stage {
     this.observer.disconnect();
     this.orbit.dispose();
     if (this.rig) dispose(this.rig.root);
+    this.lights.dispose();
     this.finish.dispose();
     this.env.dispose();
     this.renderer.dispose();

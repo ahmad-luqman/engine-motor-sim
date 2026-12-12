@@ -15,6 +15,7 @@ import {
   Minimize,
   Scan,
   ScanLine,
+  SunMedium,
   Pause,
   Play,
   RotateCcw,
@@ -35,6 +36,8 @@ import type { Overlay } from "./scene/paths";
 import { FieldLab } from "./fieldLab";
 import { Materials } from "./materialLab";
 import { Science, Maps, Probe } from "./science";
+import { LightingPanel } from "./lightingPanel";
+import { baseLight } from "./scene/lighting";
 import { Stage } from "./scene/stage";
 import type { View } from "./scene/parts";
 import {
@@ -74,6 +77,8 @@ function App() {
     [rate, setRate] = useState(1 / 64),
     [audio, toggle] = useState(false);
   const [full, expand] = useState(false),
+    [light, setLight] = useState(baseLight),
+    [showLight, openLight] = useState(false),
     [labels, label] = useState(false),
     [mode, setMode] = useState<Overlay>("Studio"),
     [physics, togglePanel] = useState(false),
@@ -185,6 +190,9 @@ function App() {
   useEffect(() => {
     stage.current?.highlight(part);
   }, [part]);
+  useEffect(() => {
+    stage.current?.configure(light);
+  }, [light]);
   const previousSettings = useRef(p);
   const prev = useRef("");
   useEffect(() => {
@@ -241,6 +249,10 @@ function App() {
       )
         return;
       if (e.key === "Escape") {
+        if (showLight) {
+          openLight(false);
+          return;
+        }
         expand(false);
         pick("");
       }
@@ -408,6 +420,13 @@ function App() {
                 );
               })}
             </div>
+            {showLight && (
+              <LightingPanel
+                light={light}
+                set={setLight}
+                close={() => openLight(false)}
+              />
+            )}
             <div className="tools">
               <button
                 title="Reset camera"
@@ -427,6 +446,14 @@ function App() {
                 onClick={() => label(!labels)}
               >
                 <Tags />
+              </button>
+              <button
+                title="Lighting and quality"
+                aria-expanded={showLight}
+                className={showLight ? "on" : ""}
+                onClick={() => openLight(!showLight)}
+              >
+                <SunMedium />
               </button>
               <button title="Save transparent PNG" onClick={screenshot}>
                 <Camera />

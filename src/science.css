@@ -587,3 +587,71 @@ aside > .panelTitle {
   color: #ff8a61;
   text-align: right;
 }
+.lightingPanel {
+  position: absolute;
+  z-index: 5;
+  right: 78px;
+  top: 48%;
+  transform: translateY(-50%);
+  width: 265px;
+  background: #191d24f8;
+  padding: 14px 15px;
+  border: 1px solid #39414d;
+  border-radius: 10px;
+  box-shadow: 0 20px 48px #0006;
+  font-size: 12px;
+}
+.lightingPanel h2 {
+  font-size: 13px;
+  margin-right: auto;
+  gap: 6px;
+}
+.lightingPanel .text {
+  padding: 3px;
+  font-size: 11px;
+}
+.lightingPanel .lightChoices {
+  margin: 10px 0 15px;
+  display: flex;
+  border: 1px solid #343942;
+  border-radius: 6px;
+  padding: 3px;
+  background: #13161b;
+}
+.lightingPanel .lightChoices:last-child {
+  margin: 8px 0 0;
+}
+.lightChoices button {
+  flex: 1;
+  font-size: 11px;
+  color: #aab3c0;
+  white-space: nowrap;
+  padding-block: 7px;
+  border-radius: 4px;
+}
+.lightChoices button[aria-pressed="true"] {
+  background: #353b46;
+  color: #fff;
+}
+.lightingPanel label {
+  display: block;
+  margin-bottom: 16px;
+}
+.lightingPanel b {
+  float: right;
+  color: #ff8558;
+  font: 11px var(--mono);
+}
+@media (max-width: 780px) {
+  .lightingPanel {
+    top: auto;
+    right: 12px;
+    bottom: 65px;
+    transform: none;
+  }
+}
+@media (max-width: 385px) {
+  .tools button[title="Lighting and quality"] {
+    display: none;
+  }
+}

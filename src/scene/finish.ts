@@ -3,20 +3,23 @@ import * as T from "three";
 // The scene is lit in linear HDR. Resolve short-range occlusion from the
 // opaque depth buffer, then apply the camera response once, including gases.
 export class Finish {
+  private samples: number;
   private target: T.WebGLRenderTarget;
   private view = new T.OrthographicCamera(-1, 1, 1, -1, 0, 2);
   private quad: T.Mesh<T.PlaneGeometry, T.ShaderMaterial>;
   constructor(renderer: T.WebGLRenderer) {
     const hdr = renderer.extensions.has("EXT_color_buffer_float");
+    this.samples = Math.min(renderer.capabilities.maxSamples, 4);
     this.target = new T.WebGLRenderTarget(2, 2, {
       type: hdr ? T.HalfFloatType : T.UnsignedByteType,
       depthTexture: new T.DepthTexture(2, 2),
-      samples: Math.min(renderer.capabilities.maxSamples, 4),
+      samples: this.samples,
     });
     const material = new T.ShaderMaterial({
       depthWrite: false,
       depthTest: false,
       uniforms: {
+        enhanced: { value: true },
         picture: { value: this.target.texture },
         zMap: { value: this.target.depthTexture },
         pixel: { value: new T.Vector2() },
@@ -29,6 +32,7 @@ export class Finish {
       fragmentShader: `
  varying vec2 coord;
  uniform vec2 pixel,range,projection,offset;
+ uniform bool enhanced;
  uniform sampler2D zMap,picture;
  vec3 point(vec2 v){
  float z=texture2D(zMap,v).r;
@@ -61,7 +65,7 @@ export class Finish {
  vec4 c=texture2D(picture,coord);
  if(c.a<.001){gl_FragColor=vec4(0.);return;}
  vec3 rgb=c.rgb/max(.05,c.a);
- float ao=occlusion();
+ float ao=enhanced?occlusion():1.;
  rgb*=mix(vec3(ao),vec3(1.),smoothstep(1.4,6.,rgb));
  gl_FragColor=vec4(max(vec3(0.),rgb),min(1.,c.a));
  #include <tonemapping_fragment>
@@ -71,6 +75,14 @@ export class Finish {
     });
     this.quad = new T.Mesh(new T.PlaneGeometry(2, 2), material);
     this.quad.frustumCulled = false;
+  }
+  quality(enhanced: boolean) {
+    const samples = enhanced ? this.samples : Math.min(this.samples, 2);
+    if (this.target.samples !== samples) {
+      this.target.dispose();
+      this.target.samples = samples;
+    }
+    this.quad.material.uniforms.enhanced.value = enhanced;
   }
   draw(renderer: T.WebGLRenderer, scene: T.Scene, camera: T.PerspectiveCamera) {
     const { width, height } = renderer.domElement;
