@@ -1,0 +1,96 @@
+import { type Machine, type Params } from "./catalog";
+import { clamp, result, rpmRad, type Reading } from "./common";
+export function motor(
+  m: Machine,
+  p: Params,
+  rpm: number,
+  temp: number,
+  previous?: number,
+  dt = 0,
+) {
+  const w = rpm * rpmRad,
+    R = p.resistance * (1 + 0.00393 * (temp - 20)),
+    L = p.inductance * 0.001;
+  const drive = p.throttle / 100,
+    ac = m.kind === "induction",
+    pm = m.kind === "pmsm";
+  let current = 0,
+    torque = 0,
+    input = 0,
+    heat = 0,
+    warning = "";
+  const details: Reading[] = [];
+  if (ac) {
+    const omega = 2 * Math.PI * p.freq,
+      sync = omega / p.pairs,
+      slip = 1 - w / sync;
+    const V = (p.voltage * drive) / Math.sqrt(3);
+    // Series per-phase approximation, expressed without division by slip.
+    current =
+      (V * Math.abs(slip)) / Math.hypot(R * slip + p.rotorR, omega * L * slip);
+    const gap = slip === 0 ? 0 : (3 * current ** 2 * p.rotorR) / slip;
+    torque = gap / sync;
+    input = gap + 3 * current ** 2 * R;
+    heat = 3 * current ** 2 * (R + p.rotorR);
+    if (slip < 0) warning = "Generating";
+    details.push(
+      ["Slip", slip * 100, "%"],
+      ["Synchronous speed", sync / rpmRad, "rpm"],
+      ["Air gap power", gap, "W"],
+      ["Rotor loss", gap * slip, "W"],
+    );
+  } else {
+    const K = pm ? p.ke * p.pairs : p.ke,
+      emf = w * K;
+    const voltage = pm ? p.voltage / Math.sqrt(3) : p.voltage * drive;
+    const X = pm ? w * p.pairs * L : 0,
+      A = R ** 2 + X ** 2;
+    const available = Math.max(
+      0,
+      (Math.sqrt(Math.max(0, A * voltage ** 2 - (X * emf) ** 2)) - R * emf) / A,
+    );
+    const target = Math.min(available, p.amps * (pm ? drive : 1));
+    current =
+      previous === undefined
+        ? target
+        : previous + (target - previous) * -Math.expm1((-dt * R) / L);
+    const factor = pm ? 1.5 : 1;
+    torque = factor * K * current;
+    heat = factor * current ** 2 * R;
+    input =
+      torque * w +
+      heat +
+      (dt && previous !== undefined
+        ? (factor * L * 0.5 * (current ** 2 - previous ** 2)) / dt
+        : 0);
+    details.push(
+      ["Back EMF", emf, "V"],
+      ["Electrical time constant", (1000 * L) / R, "ms"],
+      ["Magnetic energy", factor * 0.5 * L * current ** 2, "J"],
+    );
+    if (m.kind !== "dc")
+      details.push(["Electrical frequency", (rpm * p.pairs) / 60, "Hz"]);
+    if (available > p.amps && !pm) warning = "Current limited";
+    if (pm && available < p.amps * drive) warning = "Voltage limited";
+  }
+  const drag = (pm ? 0.012 : ac ? 0.005 : 0.00055) * w;
+  details.push(
+    [pm ? "q-axis current" : "Current", current, "A"],
+    ["Resistance", R, "Ω"],
+    ["Copper loss", heat, "W"],
+    ["Mechanical loss", drag * w, "W"],
+    ["Winding temperature", temp, "°C"],
+    ["Supply power", input / 1000, "kW"],
+  );
+  return result(rpm, torque - drag, input, details, {
+    current,
+    heat,
+    warning: temp > 150 ? "Overtemperature" : warning,
+    efficiency:
+      input < 0
+        ? clamp(input / ((torque - drag) * w))
+        : input
+          ? clamp(((torque - drag) * w) / input)
+          : 0,
+  });
+}

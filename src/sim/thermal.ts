@@ -1,0 +1,176 @@
+import { type Machine, type Params, displacement } from "./catalog";
+import { clamp, rad, result, type Sample } from "./common";
+export const fuels = [
+  { name: "Iso-octane", formula: "C₈H₁₈", C: 8, H: 18, O: 0, lhv: 44.3 },
+  { name: "Ethanol", formula: "C₂H₆O", C: 2, H: 6, O: 1, lhv: 26.8 },
+  { name: "Methane", formula: "CH₄", C: 1, H: 4, O: 0, lhv: 50 },
+  { name: "Hydrogen", formula: "H₂", C: 0, H: 2, O: 0, lhv: 120 },
+  { name: "Diesel surrogate", formula: "C₁₂H₂₆", C: 12, H: 26, O: 0, lhv: 43 },
+];
+export function chemistry(m: Machine, p: Params) {
+  const f = fuels[m.kind === "diesel" ? 4 : p.fuel];
+  const oxygen = f.C + f.H / 4 - f.O / 2,
+    molar = 12.011 * f.C + 1.008 * f.H + 15.999 * f.O;
+  const stoich = (oxygen * (31.998 + 3.76 * 28.014)) / molar;
+  const fraction = Math.min(1, p.lambda);
+  return {
+    ...f,
+    oxygen,
+    molar,
+    stoich,
+    fraction,
+    afr: stoich * p.lambda,
+    co2: (fraction * f.C * 44.009) / molar,
+    water: (((fraction * f.H) / 2) * 18.015) / molar,
+  };
+}
+// All slider dimensions use the same unit as stroke. Zero is top dead center.
+export function position(angle: number, stroke: number, rod: number) {
+  const r = stroke / 2,
+    t = angle * rad;
+  return (
+    r * (1 - Math.cos(t)) + rod - Math.sqrt(rod * rod - (r * Math.sin(t)) ** 2)
+  );
+}
+export function burn(angle: number, start: number, duration: number) {
+  const x = clamp((angle - start) / duration);
+  return -Math.expm1(-5 * x ** 3) / -Math.expm1(-5);
+}
+export function combustion(m: Machine, p: Params, rpm: number, step = 1) {
+  const d = m.kind === "diesel",
+    mix = chemistry(m, p);
+  const v = displacement(m, p) / 1000 / m.n,
+    clearance = v / (p.cr - 1);
+  const ambient = p.pressure * 1e5,
+    command = p.throttle / 100,
+    speed = rpm / m.limit;
+  const inlet =
+    (ambient + 1e5 * p.boost * command) * (d ? 1 : 0.2 + 0.8 * command);
+  const t0 = p.ambient + 273.15 + 12 + 30 * p.boost * command;
+  const ve = clamp(
+    0.94 - 0.85 * (speed - 0.47) ** 2 - 0.18 * speed ** 5,
+    0.32,
+    1,
+  );
+  const air = (inlet * v * ve) / (287 * t0);
+  const fuel =
+    (air / mix.afr) *
+    (d ? command : clamp(command * 14)) *
+    clamp((1.04 - speed) * 25);
+  const Q = fuel * mix.lhv * 1e6,
+    gamma = d ? 1.34 : 1.32;
+  const heat =
+    Q *
+    mix.fraction *
+    (d ? 0.76 : 0.73) *
+    (d ? 1 : clamp(1 - 1.3 * Math.max(0, p.lambda - 1.1) ** 2));
+  const start = 360 - p.advance,
+    duration = p.duration * (0.87 + 0.3 * speed);
+  const exhaust = ambient * (1.035 + 0.1 * speed ** 2);
+  let pressure = inlet,
+    volume = clearance,
+    work = 0,
+    peak = 0,
+    tPeak = 0,
+    xb = 0;
+  const cycle: Sample[] = [];
+  for (let angle = 0; angle <= 720; angle += step) {
+    const next = clearance + (v * position(angle, p.stroke, p.rod)) / p.stroke;
+    let temp = t0;
+    if (angle > 180 && angle <= 540) {
+      const fraction = burn(angle, start, duration);
+      // Split the adiabatic step around an isochoric heat pulse at mid-volume.
+      const mid = (volume + next) / 2;
+      const dq = heat * (fraction - xb);
+      const final =
+        pressure * (volume / next) ** gamma +
+        (((gamma - 1) * dq) / mid) * (mid / next) ** gamma;
+      work += dq + (pressure * volume - final * next) / (gamma - 1);
+      pressure = final;
+      xb = fraction;
+      temp = (t0 * pressure * next) / (inlet * (clearance + v));
+    } else {
+      pressure = angle <= 180 ? inlet : exhaust;
+      work += pressure * (next - volume);
+      if (angle > 540) temp = t0 + (tPeak - t0) * 0.27;
+    }
+    volume = next;
+    peak = Math.max(peak, pressure);
+    tPeak = Math.max(tPeak, temp);
+    cycle.push({ angle, pressure, volume, temp, burn: xb });
+  }
+  const friction = (0.68 + 0.58 * speed + 1.1 * speed ** 2) * 1e5 * v;
+  const torque = ((work - friction) * m.n) / (4 * Math.PI);
+  const rate = (m.n * rpm) / 120;
+  return result(
+    rpm,
+    torque,
+    Q * rate,
+    [
+      ["Peak pressure", peak / 1e5, "bar"],
+      ["Peak gas temperature", tPeak, "K"],
+      ["Indicated work", work, "J/cyl"],
+      ["Brake MEP", (work - friction) / v / 1e5, "bar"],
+      ["Intake pressure", inlet / 1e5, "bar"],
+      ["Air / fuel", fuel ? air / fuel : 0, "kg/kg"],
+      ["Fuel flow", fuel * rate * 3600, "kg/h"],
+      ["Ideal CO₂", fuel * rate * mix.co2 * 1000, "g/s"],
+      ["Ideal H₂O", fuel * rate * mix.water * 1000, "g/s"],
+      ["Heat to gas", heat, "J/cyl"],
+      ["Mean piston speed", (((2 * p.stroke) / 1000) * rpm) / 60, "m/s"],
+    ],
+    {
+      cycle,
+      fuel: fuel * rate,
+      heat: (Q - heat) * rate,
+      warning: !fuel ? "Fuel cut" : torque <= 0 ? "Motoring" : "",
+    },
+  );
+}
+export function stirling(m: Machine, p: Params, rpm: number) {
+  const v = displacement(m, p) / 2000,
+    dead = p.dead * 1e-6;
+  const tr = (p.hot - p.cold) / Math.log(p.hot / p.cold);
+  const volumes = Array.from({ length: 361 }, (_, angle) => {
+    const vol = (a: number) =>
+      v * (0.08 + position(a, p.stroke, p.rod) / p.stroke);
+    const h = vol(angle),
+      c = vol(angle - 90);
+    return { angle, h, c, inv: 1 / (h / p.hot + c / p.cold + dead / tr) };
+  });
+  const nR =
+    (p.charge * 1e5 * 360) / volumes.slice(1).reduce((a, b) => a + b.inv, 0);
+  let work = 0,
+    hotWork = 0;
+  const cycle = volumes.map(({ angle, h, c, inv }, i) => {
+    const prev = volumes[i ? i - 1 : 0],
+      pressure = nR * inv,
+      avg = (nR * (inv + prev.inv)) / 2;
+    hotWork += avg * (h - prev.h);
+    work += avg * (h - prev.h + c - prev.c);
+    return {
+      angle,
+      volume: h + c + dead,
+      pressure,
+      temp: (h + c + dead) * inv,
+      burn: 0,
+    };
+  });
+  const heat = hotWork + 1.5 * nR * (p.hot - p.cold) * (1 - p.regen / 100);
+  const torque =
+    work / (2 * Math.PI) - v * 1e5 * (0.025 + 0.24 * (rpm / m.limit) ** 2);
+  return result(
+    rpm,
+    torque,
+    (heat * rpm) / 60,
+    [
+      ["Cycle work", work, "J"],
+      ["Expansion heat", hotWork, "J"],
+      ["Heater input", heat, "J/cycle"],
+      ["Carnot limit", 100 * (1 - p.cold / p.hot), "%"],
+      ["Helium charge", (nR / 8.314) * 4, "g"],
+      ["Regenerator temperature", tr, "K"],
+    ],
+    { cycle },
+  );
+}

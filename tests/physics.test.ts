@@ -1,0 +1,65 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { getMachine, defaults, displacement } from "../src/sim/catalog";
+import {
+  position,
+  burn,
+  chemistry,
+  combustion,
+  stirling,
+} from "../src/sim/thermal";
+import { motor } from "../src/sim/electric";
+const close = (x: number, y: number, tol = 1e-6) =>
+  assert.ok(Math.abs(x - y) < tol, x + " ≠ " + y);
+const m = getMachine("i4"),
+  p = defaults(m);
+test("exact dead centers and displacement", () => {
+  close(position(180, 86, 145), 86);
+  close(position(360, 86, 145), 0);
+  close(displacement(m, p), 1.99823, 0.0001);
+});
+test("oxygen demand and mass balance including rich residual fuel", () => {
+  for (const fuel of [0, 1, 2, 3]) {
+    const mix = chemistry(m, { ...p, fuel, lambda: 0.8 });
+    close(mix.co2 + mix.water, 0.8 * (1 + (mix.oxygen * 31.998) / mix.molar));
+  }
+  close(chemistry(m, { ...p, fuel: 3 }).stoich, 34.06, 0.05);
+});
+test("Wiebe endpoints and motored compression", () => {
+  close(burn(338, 340, 40), 0);
+  close(burn(380, 340, 40), 1);
+  const { cycle, torque } = combustion(m, { ...p, throttle: 0 }, 3000);
+  close(cycle[360].pressure / cycle[180].pressure, p.cr ** 1.32);
+  close(cycle[540].pressure, cycle[180].pressure);
+  assert.ok(torque < 0);
+});
+test("work agrees with direct loop integral and converges under refinement", () => {
+  const a = combustion(m, p, 3200),
+    b = combustion(m, p, 3200, 0.25);
+  const area = b.cycle.reduce((sum, v, i, arr) => {
+    const prev = arr[i - 1] ?? v;
+    return sum + 0.5 * (prev.pressure + v.pressure) * (v.volume - prev.volume);
+  }, 0);
+  close(area, b.details[2][1], 0.1);
+  close(a.torque / b.torque, 1, 0.01);
+});
+test("ideal regenerator approaches Carnot before friction", () => {
+  const s = getMachine("alpha"),
+    q: Record<string, number> = { ...defaults(s), regen: 100 };
+  const r = stirling(s, q, 1000);
+  close(r.details[0][1] / r.details[1][1], 1 - q.cold / q.hot, 0.0001);
+});
+test("DC and PMSM steady power balance", () => {
+  for (const id of ["dc", "pmsm", "bldc", "induction"]) {
+    const machine = getMachine(id),
+      r = motor(machine, defaults(machine), 1100, 25);
+    const drag = r.details.find(([name]) => name === "Mechanical loss")![1];
+    close(r.input, r.power + r.heat + drag);
+  }
+});
+test("induction torque reverses through synchronous speed", () => {
+  const ac = getMachine("induction"),
+    q = defaults(ac);
+  close(motor(ac, q, 1500, 20).current, 0);
+  assert.ok(motor(ac, q, 1550, 20).power < 0);
+});
