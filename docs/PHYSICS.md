@@ -2,6 +2,8 @@
 
 The code evaluates the current operating point with a small set of state variables. Geometry, fuel and operating conditions determine the loads and useful output. All equations below describe this implementation. Constants such as loss coefficients, filling curves, thermal masses and reference flows are engineering assumptions.
 
+The [steam guide](STEAM.md) covers atmospheric pumping, double-acting cylinders, compound expansion, flywheel dynamics, turbine power and IAPWS-IF97. The [space guide](SPACE.md) separates the chemical exhibits from ideal gas properties, solar-electric beams and radiation pressure. The [materials guide](MATERIALS.md) includes the sunlit panel experiment.
+
 ## Reproducible reference points
 
 Run `npm run --silent bench -- point i4 rpm=3600` or substitute an ID and the override in the table. These are regression values for default parameters, rounded for comparison. They do not represent measured hardware.
@@ -25,11 +27,13 @@ Internal calculations use Pa, m³, kg, K, J, W and N·m. The interface supplies 
     J dω/dt = τshaft − τbrake + τstarter
     τbrake = τreference (load/100) [0.16 + 4.7 (rpm/rated)²]
 
-The [material model](MATERIALS.md) adds an estimate of the piston or rotor inertia to the base shaft inertia. The adjustable brake is a test load. Reference torque is 90 N·m/L for piston presets, 150 N·m/L for rotaries, 25 N·m for the Stirling, and 7, 40 or 110 N·m for the electrical families. A starting assist tapers out at 500 rpm for a fueled combustion engine. Reverse rotation is excluded. A numerical bench ceiling of 120% of rated speed is reported explicitly.
+The [material model](MATERIALS.md) adds an estimate of the piston or rotor inertia to the base shaft inertia. The adjustable brake is a test load. Reference torque is 90 N·m/L for piston presets, 150 N·m/L for rotaries, 25 N·m for the Stirling, and 7, 40 or 110 N·m for the electrical families. The locomotive, beam, marine and steam turbine shafts use 7,200, 6,500, 8,600 and 2,250 N·m respectively. The atmospheric pump uses prescribed cycles per minute and has no shaft brake. A starting assist tapers out at 500 rpm for a fueled combustion engine. Reverse rotation is excluded. A numerical bench ceiling of 120% of rated speed is reported explicitly.
 
 The browser limits each elapsed increment to 0.1 s. Maximum substeps are 1/160 s on thermal machines and 1/2000 s on electrical machines. The usual explicit shaft step switches to a bracketed backward Euler solve when the specified thermal or induction torque crosses equilibrium in a step. Very slow rendering can make simulation time fall behind wall time. Pausing stops integration. Stepping or scrubbing a shaft inspects phase at the selected operating point.
 
-The thermal shaft ODE uses cycle-average torque. The small cycle charts reconstruct within-cycle fluctuations from all chamber pressures and the centered volume derivative. The mean gas torque is shifted to the calculated brake torque. Integrating the zero-mean component over angle gives an energy perturbation around ½Jω². Kinetic energy is floored at zero. Large excursions near stall are qualitative. The ripple does not feed back into the mean-speed ODE. Use History for actual integrated transients.
+The thermal shaft ODE uses cycle-average torque. On combustion and Stirling engines the small cycle charts reconstruct within-cycle fluctuations from all chamber pressures and the centered volume derivative. The mean gas torque is shifted to the calculated brake torque. Integrating the zero-mean component over angle gives an energy perturbation around ½Jω². Kinetic energy is floored at zero. Large excursions near stall are qualitative. The ripple does not feed back into the mean-speed ODE. Use History for actual integrated transients.
+
+For reciprocating steam machines the work and period solver in [the flywheel experiment](STEAM.md#the-flywheel-experiment) sets within-cycle speed and rendered position. The atmospheric pump shows pressure, force, delivery and hydraulic power over prescribed cycle phase.
 
 Electric and flight traces show steady operating sweeps and a moving probe. Live electric readings include temperature and current state. The sweep fixes initial temperature at ambient. The sweep maximum is a sampled value and may miss a narrow peak.
 
@@ -193,7 +197,9 @@ Further reading includes NASA Glenn’s [compressor and turbine work balance](ht
 - **Studio** models the hardware procedurally. The piston gas shader integrates emission and opacity along a viewing ray through a moving cylinder. The burn fraction controls flame extent and gas temperature controls brightness. Sub-chamber turbulence, spray patterns and the burner flame are visual cues. The solver treats the chamber as one zone.
 - **Airflow** uses stroke phase and swept volume for piston and rotary ports. Blue indicates incoming air or a motored port. Hot exhaust uses orange. The jet traces separate core and bypass paths. Arrow spacing and animation speed are schematic. Use the station panel for numerical velocities.
 - **Gas flow** shows direction and relative strength at the Stirling regenerator midpoint. The sealed working gas reverses during the cycle.
+- **Steam flow** follows the supply, receiver, exhaust and feed lines. On the atmospheric pump, phase controls the admission, cold spray, delivery and drain markers.
+- **Particles** shows magnified molecules in the sample rest frame, ion and electron paths, or incident and reflected photons. Sizes, paths and time scales are illustrative.
 - **Field** uses the correct pole count, source location and angular phase. Coil hue shows current sign. The return arcs are schematic. The field probe samples the cylindrical solution described above.
-- **Thermal** assigns modeled values to zones. A port represents its gas temperature, a jacket the coolant, a crown the hot surface, and a skirt the bulk piston. Gas colors follow shaft phase. Neutral parts have no assigned reading. The palette saturates outside −40 to 960°C on piston, rotary and Stirling engines, −60 to 1,540°C in jet gas paths, and −20 to 180°C on electric machines. Numerals retain the calculated value beyond those bounds.
+- **Thermal** assigns modeled values to zones. A port represents its gas temperature, a jacket the coolant, a crown the hot surface, and a skirt the bulk piston. Gas colors follow shaft phase. Neutral parts have no assigned reading. The palette saturates outside −40 to 960°C on piston, rotary and Stirling engines, −60 to 1,540°C in jet gas paths, and −20 to 180°C on electric machines. Steam ranges start at 0°C and end at 120°C for the atmospheric pump, 180°C for the beam, 400°C for locomotive and marine cylinders, and 600°C for the turbine. The sunlit panel uses −180 to 420°C. Numerals retain the calculated value beyond those bounds.
 
 Illustrations exaggerate some gaps and thicknesses for visibility. No spatial CFD, 3D stress, contact mechanics or full electromagnetic finite-element solve is performed.
