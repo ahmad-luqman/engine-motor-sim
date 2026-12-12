@@ -427,3 +427,108 @@ export function Science({ m, p, f, set }: { set: (v: Params) => void } & Data) {
     </div>
   );
 }
+
+import { Box, ChevronRight } from "lucide-react";
+import { stops, thermalRange } from "./scene/thermal";
+import type { Overlay } from "./scene/paths";
+export function Maps({
+  m,
+  p,
+  f,
+  mode,
+  change,
+  inspect,
+}: Data & {
+  mode: Overlay;
+  change: (v: Overlay) => void;
+  inspect: () => void;
+}) {
+  const b = f.body,
+    field = f.r.field,
+    gas = f.r.stream,
+    jet = turbine(m);
+  const names: Overlay[] = [
+    "Studio",
+    field ? "Field" : gas ? "Airflow" : "Gas flow",
+    "Thermal",
+  ];
+  const range = thermalRange(m);
+  const values = field
+    ? [
+        ["Gap flux", fmt(field.flux, 3) + " T", cool],
+        ["Field speed", fmt(field.fieldRPM, 0) + " rpm", hot],
+      ]
+    : gas
+      ? [
+          [jet ? "Diffuser" : "Intake", fmt(deg(gas.intakeT)) + "°C", cool],
+          [
+            jet ? "Core exit" : "Exhaust",
+            jet && !gas.out ? "—" : fmt(deg(gas.outletT)) + "°C",
+            hot,
+          ],
+        ]
+      : [
+          ["Cold side", fmt(deg(p.cold)) + "°C", cool],
+          ["Hot side", fmt(deg(p.hot)) + "°C", hot],
+        ];
+  return (
+    <div className="maps">
+      <div className="mapButtons">
+        {names.map((map, i) => {
+          const Icon =
+            i === 0 ? Box : i === 2 ? Thermometer : field ? Magnet : Wind;
+          return (
+            <button
+              key={map}
+              title={map}
+              aria-pressed={map === mode}
+              onClick={() => change(map === mode ? "Studio" : map)}
+            >
+              <Icon />
+              {map}
+            </button>
+          );
+        })}
+      </div>
+      <button
+        className="liveProbe"
+        onClick={inspect}
+        title="Inspect physical properties"
+      >
+        {[...values, [b.name, fmt(b.temp) + "°C", "#c1cadd"]].map(
+          ([label, value, color]) => (
+            <span key={label}>
+              <i style={{ background: color }} />
+              {label}
+              <b style={{ color }}>{value}</b>
+            </span>
+          ),
+        )}
+        {mode === "Thermal" ? (
+          <div className="colorScale">
+            <i
+              style={{
+                background: "linear-gradient(to right," + stops.join(",") + ")",
+              }}
+            />
+            <div>
+              <small>{range[0]}°C</small>
+              <small>{(range[0] + range[1]) / 2}°C</small>
+              <small>{range[1]}°C</small>
+            </div>
+            <small>Zone estimates · °C</small>
+          </div>
+        ) : mode === "Field" ? (
+          <div className="poleKey">
+            <small style={{ color: hot }}>N&nbsp; North</small>
+            <small style={{ color: cool }}>S&nbsp; South</small>
+          </div>
+        ) : null}
+        <em>
+          {stock(m, p).name}
+          <ChevronRight />
+        </em>
+      </button>
+    </div>
+  );
+}

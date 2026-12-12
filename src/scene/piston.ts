@@ -117,7 +117,7 @@ export function pistonRig(m: Machine, p: Params, view: View): Rig {
       const head = group(block, "Cylinder head", 0, top + gap);
       const manifolds = group(head, "");
       manifolds.scale.z = bank(m, j) < 0 ? -1 : 1;
-      ports(k, manifolds, count, step, b, closed);
+      ports(k, manifolds, count, step, b, closed, j, split);
       box(head, iron, span - 0.025, 0.137, 2 * b + 0.19, 0, 0.07, 0, 0.039);
       box(head, dark, span - 0.01, 0.033, 2 * b + 0.2, 0, -0.01, 0, 0.01);
       box(head, steel, span - 0.01, 0.022, 2 * b + 0.2, 0, 0.125, 0);
@@ -366,6 +366,7 @@ export function pistonRig(m: Machine, p: Params, view: View): Rig {
     }
     const gasMaterial = gasShader();
     const gas = mesh(bankGroup, glowGeo, gasMaterial);
+    gas.userData.gasIndex = i;
     gas.visible = !closed && !explode;
     const lit = new T.PointLight(0xff590b, 0, 1.64, 1.35);
     if (i < 6 && !closed && !explode) bankGroup.add(lit);
@@ -497,6 +498,10 @@ export function pistonRig(m: Machine, p: Params, view: View): Rig {
           );
         });
     }
+    path.userData.route =
+      path.children[0] instanceof T.Mesh
+        ? path.children[0].geometry.parameters.path.points
+        : [];
     labels.set("Regenerator", path.children[1]);
   }
   if (cams.length) labels.set("Camshaft", cams.at(-1)!);

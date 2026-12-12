@@ -30,7 +30,8 @@ import {
 import "@fontsource-variable/inter";
 import "@fontsource-variable/jetbrains-mono";
 import "./style.css";
-import { Science } from "./science";
+import type { Overlay } from "./scene/paths";
+import { Science, Maps } from "./science";
 import { Stage } from "./scene/stage";
 import type { View } from "./scene/parts";
 import {
@@ -71,6 +72,7 @@ function App() {
     [audio, toggle] = useState(false);
   const [full, expand] = useState(false),
     [labels, label] = useState(false),
+    [mode, setMode] = useState<Overlay>("Studio"),
     [physics, togglePanel] = useState(false),
     [part, pick] = useState(""),
     [view, setView] = useState<View>("Cutaway");
@@ -97,6 +99,8 @@ function App() {
     pick("");
     close();
     setView("Cutaway");
+    setMode("Studio");
+    togglePanel(false);
     history.replaceState(null, "", "#" + item.id);
   }
   const save = () => {
@@ -201,6 +205,25 @@ function App() {
     p.width,
   ]);
   useEffect(() => {
+    stage.current?.inspect(mode, m, p, view);
+    pick("");
+  }, [
+    mode,
+    m,
+    view,
+    p.bore,
+    p.stroke,
+    p.rod,
+    p.cr,
+    p.pairs,
+    p.material,
+    p.magnet,
+    p.diameter,
+    p.ecc,
+    p.radius,
+    p.width,
+  ]);
+  useEffect(() => {
     if (stage.current) {
       stage.current.labels = labels;
       stage.current.dirty = true;
@@ -231,6 +254,7 @@ function App() {
     return () => window.removeEventListener("keydown", listener);
   });
   useEffect(() => {
+    if (stage.current) stage.current.params = p;
     if (!play) {
       const old = frame.current;
       if (previousSettings.current !== p) frame.current = retune(m, p, old);
@@ -355,6 +379,15 @@ function App() {
             <div
               ref={layer}
               className={"labels " + (labels ? "visible" : "")}
+            />
+            <Maps
+              {...shared}
+              mode={mode}
+              change={setMode}
+              inspect={() => {
+                expand(false);
+                togglePanel(true);
+              }}
             />
             <div className="views">
               {views.map((s, i) => {

@@ -179,3 +179,200 @@ aside > .panelTitle {
   border-radius: 6px;
   background: linear-gradient(to right, #e56d3d, #ffd195);
 }
+
+.maps {
+  position: absolute;
+  left: 22px;
+  top: 91px;
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 15px;
+  z-index: 1;
+}
+.mapButtons {
+  display: flex;
+  gap: 1px;
+  padding: 4px;
+  border: 1px solid #323641;
+  border-radius: 8px;
+  background: #191d23f5;
+}
+.mapButtons button {
+  font-size: 11.5px;
+  color: #a6b1c2;
+  letter-spacing: -0.08px;
+  padding: 7px 9px;
+  border-radius: 5px;
+  gap: 5px;
+}
+.mapButtons button[aria-pressed="true"] {
+  background: #333840;
+  color: #fff;
+}
+.mapButtons button:nth-child(2)[aria-pressed="true"] svg {
+  color: #56cdff;
+}
+.mapButtons button:nth-child(3)[aria-pressed="true"] svg {
+  color: #ff874f;
+}
+.mapButtons svg {
+  width: 14px;
+  height: 14px;
+}
+.liveProbe {
+  flex-direction: column;
+  font-size: 11px;
+  gap: 10px;
+  color: #aab3c3;
+  border: 1px solid #363e495c;
+  text-align: left;
+  padding: 13px 12px 8px;
+  align-items: stretch;
+  border-radius: 9px;
+  background: #11141aac;
+  width: 180px;
+  font-variant-numeric: tabular-nums;
+}
+.liveProbe:hover {
+  background: #1b1f26e6;
+}
+.liveProbe span {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+.liveProbe span i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+}
+.liveProbe span b {
+  margin-left: auto;
+  font: 500 11.5px var(--mono);
+}
+.liveProbe em {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-style: normal;
+  font-size: 10.5px;
+  padding-top: 6px;
+  border-top: 1px solid #fff1;
+  color: #929bad;
+}
+.liveProbe em svg {
+  width: 13px;
+}
+.colorScale {
+  margin-top: 4px;
+}
+.colorScale i {
+  display: block;
+  width: 100%;
+  height: 6px;
+  border-radius: 6px;
+  margin-bottom: 4px;
+}
+.colorScale > div,
+.poleKey {
+  display: flex;
+  justify-content: space-between;
+}
+.colorScale small,
+.poleKey small {
+  font: 10px var(--mono);
+}
+.colorScale > small {
+  display: block;
+  font:
+    10px "Inter Variable",
+    sans-serif;
+  margin-top: 7px;
+}
+.labels.visible ~ .maps .liveProbe,
+.maps:has(~ .part) .liveProbe {
+  display: none;
+}
+@media (max-height: 810px) {
+  .maps {
+    top: 82px;
+    gap: 9px;
+  }
+}
+@media (min-width: 781px) and (max-width: 1210px) {
+  .mapButtons {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1px;
+  }
+  .mapButtons button {
+    justify-content: flex-start;
+  }
+  .liveProbe {
+    width: 148px;
+    padding-inline: 8px;
+    font-size: 10px;
+  }
+  .liveProbe span {
+    gap: 4px;
+  }
+  .liveProbe span b {
+    font-size: 10.5px;
+  }
+}
+@media (max-width: 940px) {
+  .maps {
+    left: 12px;
+  }
+  .liveProbe {
+    display: none;
+  }
+}
+@media (max-width: 780px) {
+  .maps {
+    top: 68px;
+    gap: 6px;
+    right: 12px;
+  }
+  .mapButtons {
+    gap: 1px;
+    padding: 3px;
+  }
+  .mapButtons button {
+    padding: 5px 7px;
+    font-size: 10px;
+  }
+  .mapButtons svg {
+    height: 12px;
+    width: 12px;
+  }
+  .maps:has([title="Thermal"][aria-pressed="true"]) .liveProbe {
+    display: flex;
+    position: absolute;
+    right: 0;
+    top: 0;
+    padding: 4px 6px;
+    width: clamp(95px, 29%, 130px);
+  }
+  .liveProbe span,
+  .liveProbe em,
+  .colorScale > small,
+  .colorScale small:nth-child(2) {
+    display: none;
+  }
+  .colorScale {
+    margin-top: 1px;
+  }
+  .colorScale i {
+    margin-bottom: 2px;
+  }
+  .colorScale small {
+    font-size: 8.5px;
+  }
+}
+@media (max-width: 380px) {
+  .mapButtons svg {
+    display: none;
+  }
+}

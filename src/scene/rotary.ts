@@ -170,6 +170,7 @@ export function rotaryRig(m: Machine, p: Params, view: View): Rig {
         depthWrite: false,
       });
       const patch = mesh(housing, region, gas, 0, 0, w / 2 - 0.067);
+      patch.userData.gasIndex = j * 3 + i;
       patch.frustumCulled = false;
       patch.visible = !closed && !exploded;
       animate.push((a, r) => {

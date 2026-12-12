@@ -1,3 +1,4 @@
+import { overlay, type Effect, type Overlay } from "./paths";
 import { Finish } from "./finish";
 import * as T from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -15,6 +16,8 @@ export class Stage {
   camera = new T.PerspectiveCamera(29, 1, 0.05, 150);
   orbit: OrbitControls;
   rig?: Rig;
+  params?: Params;
+  effect?: Effect;
   env = studio();
   observer: ResizeObserver;
   down = [0, 0];
@@ -137,8 +140,17 @@ export class Stage {
     this.orbit.update();
     this.dirty = true;
   }
+  inspect(mode: Overlay, m: Machine, p: Params, v: View) {
+    this.highlight("");
+    this.effect?.dispose();
+    this.params = p;
+    if (this.rig) this.effect = overlay(mode, this.rig.root, m, p, v);
+    this.dirty = true;
+  }
   build(m: Machine, p: Params, v: View, reset: boolean) {
     this.highlight("");
+    this.effect?.dispose();
+    this.effect = undefined;
     if (this.rig) {
       this.scene.remove(this.rig.root);
       dispose(this.rig.root);
@@ -188,6 +200,7 @@ export class Stage {
     if (!animate && !this.dirty) return;
     this.dirty = false;
     this.rig.update(f);
+    if (this.params) this.effect?.update(f, this.params);
     this.finish.draw(this.renderer, this.scene, this.camera);
     if (this.labels) {
       const items = [...this.rig.labels.values()]
@@ -228,6 +241,7 @@ export class Stage {
   }
   destroy() {
     this.highlight("");
+    this.effect?.dispose();
     this.observer.disconnect();
     this.orbit.dispose();
     if (this.rig) dispose(this.rig.root);

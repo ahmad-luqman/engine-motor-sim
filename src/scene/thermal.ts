@@ -1,0 +1,163 @@
+import * as T from "three";
+import {
+  type Machine,
+  type Params,
+  electric,
+  offset,
+  turbine,
+} from "../sim/catalog";
+import type { Frame } from "../sim/bench";
+import { clamp, mod } from "../sim/common";
+import type { Parent } from "./parts";
+
+export const thermalRange = (m: Machine) =>
+  electric(m) ? [-20, 180] : turbine(m) ? [-60, 1540] : [-40, 960];
+export const stops = [
+  "#324cac",
+  "#1388ef",
+  "#00bfdf",
+  "#34ce9a",
+  "#efc23b",
+  "#f26b19",
+  "#f13c19",
+  "#ff993b",
+  "#ffe9a2",
+];
+const palette = stops.map((s) => new T.Color(s));
+export function temperatureColor(x: number, target = new T.Color()) {
+  const v = clamp(x) * (palette.length - 1),
+    lo = Math.floor(v);
+  return target
+    .copy(palette[lo])
+    .lerp(palette[Math.min(palette.length - 1, lo + 1)], v - lo);
+}
+
+type Sensor = (f: Frame, p: Params) => number;
+const station =
+  (key: string): Sensor =>
+  (f) =>
+    (f.r.stations?.find((s) => s.label === key)?.temp ?? f.r.stream!.intakeT) -
+    273.15;
+const intake: Sensor = (f) => f.r.stream!.intakeT - 273.15;
+const exhaust: Sensor = (f) => f.r.stream!.outletT - 273.15;
+const metal: Sensor = (f) => f.body.temp;
+const surface: Sensor = (f) => f.body.temp + f.body.gradient;
+const coolant: Sensor = (f) => f.body.reference;
+function sensors(m: Machine): Record<string, Sensor> {
+  if (electric(m))
+    return {
+      "Copper windings": metal,
+      Windings: metal,
+      "Permanent magnets": (_, p) => p.magTemp,
+    };
+  if (turbine(m))
+    return {
+      Inlet: intake,
+      Nacelle: intake,
+      Fan: station("Fan"),
+      Compressor: m.kind === "ramjet" ? intake : station("Compressor"),
+      Combustor: station("Burner"),
+      Turbine: station("Core turbine"),
+      Nozzle: exhaust,
+      "Turbine vane": surface,
+      "Burner liner": surface,
+    };
+  if (m.kind === "stirling")
+    return {
+      "Cold cylinder": (_, p) => p.cold - 273.15,
+      "Hot cylinder": surface,
+      Regenerator: (_, p) => 0.5 * (p.hot + p.cold) - 273.15,
+    };
+  return {
+    Piston: surface,
+    "Piston skirt": metal,
+    "Cylinder liner": coolant,
+    "Water jacket": coolant,
+    "Rotor housing": coolant,
+    "Triangular rotor": metal,
+    "Intake runner": intake,
+    "Intake valve": intake,
+    "Exhaust valve": exhaust,
+    "Exhaust header": exhaust,
+    "Exhaust collector": exhaust,
+  };
+}
+// Each coloured part carries one model value. Unmeasured surfaces stay
+// neutral. The shader keeps enough specular light to resolve machined edges.
+export function thermal(root: Parent, m: Machine) {
+  const zones = sensors(m),
+    [lo, hi] = thermalRange(m);
+  const original = new Map<T.Mesh, T.Material>();
+  const shades = new Map<Sensor | undefined, T.MeshStandardMaterial>();
+  const lights: T.Light[] = [];
+  const shaded = (sensor?: Sensor) => {
+    if (!shades.has(sensor))
+      shades.set(
+        sensor,
+        new T.MeshStandardMaterial({
+          roughness: sensor ? 0.52 : 0.47,
+          metalness: sensor ? 0.13 : 0.65,
+          color: 0x393f4c,
+        }),
+      );
+    return shades.get(sensor)!;
+  };
+  const gas = new Map<number, Sensor>();
+  root.traverse((o) => {
+    if (o instanceof T.PointLight && o.visible) {
+      lights.push(o);
+      o.visible = false;
+    }
+    if (!(o instanceof T.Mesh)) return;
+    const idx = o.userData.gasIndex;
+    if (
+      idx === undefined &&
+      (o.material.transparent ||
+        !(o.material instanceof T.MeshStandardMaterial))
+    )
+      return;
+    let owner: Parent | null = o;
+    let sensor: Sensor | undefined;
+    while (owner && !sensor) {
+      sensor = zones[owner.name];
+      owner = owner.parent;
+    }
+    if (idx !== undefined) {
+      if (!gas.has(idx))
+        gas.set(idx, (f, p) => {
+          if (m.kind === "stirling") return (idx ? p.cold : p.hot) - 273.15;
+          const samples = f.r.cylinders?.[idx] ?? f.r.cycle;
+          const phase =
+            m.kind === "rotary"
+              ? f.angle + Math.floor(idx / 3) * 180 + (idx % 3) * 360
+              : f.angle - offset(m, idx);
+          return samples[Math.floor(mod(phase, samples.length))].temp - 273.15;
+        });
+      sensor = gas.get(idx);
+    }
+    original.set(o, o.material);
+    const paint = shaded(sensor);
+    if (idx !== undefined) {
+      paint.transparent = true;
+      paint.opacity = 0.62;
+      paint.depthWrite = false;
+      paint.side = T.DoubleSide;
+    }
+    o.material = paint;
+  });
+  return {
+    update(f: Frame, p: Params) {
+      for (const [read, mat] of shades) {
+        if (!read) continue;
+        temperatureColor((read(f, p) - lo) / (hi - lo), mat.emissive);
+        mat.color.copy(mat.emissive).multiplyScalar(0.32);
+        mat.emissiveIntensity = 0.65;
+      }
+    },
+    dispose() {
+      lights.forEach((light) => (light.visible = true));
+      original.forEach((v, o) => (o.material = v));
+      shades.forEach((mat) => mat.dispose());
+    },
+  };
+}

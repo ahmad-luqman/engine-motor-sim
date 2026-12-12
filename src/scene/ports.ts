@@ -8,6 +8,8 @@ export function ports(
   step: number,
   b: number,
   closed: boolean,
+  bank: number,
+  split: boolean,
 ) {
   const { bolt, titanium, lathe, oxide, cast } = workshop(k);
   const { cyl, ring, steel, box, group, dark, al, black, brass, metal } = k;
@@ -91,6 +93,21 @@ export function ports(
       vec(0, -0.34, b + 1.09),
       vec(-0.074, -0.97, b + 1.09),
       vec(-0.082, -1.28, b + 1.09),
+    ];
+    const cylinder = split ? 2 * i + bank : i;
+    intake.userData.cylinder = exhaust.userData.cylinder = cylinder;
+    intake.userData.route = [
+      vec(0, 1.68, z),
+      ...intakePath,
+      vec(0, -0.128, -b * 0.38),
+      vec(0, -0.36, 0),
+    ];
+    exhaust.userData.route = [
+      vec(0, -0.374, 0),
+      vec(0, -0.118, b * 0.36),
+      ...exhaustPath,
+      vec(-0.211, -1.29, b + 1.09),
+      vec(-span / 2 - x - 0.78, -1.29, b + 1.09),
     ];
     function elbow(
       parent: Parent,
