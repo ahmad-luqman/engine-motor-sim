@@ -4,6 +4,7 @@ import { enabled } from "../sim/thermal";
 import { helium, port } from "../sim/transport";
 import {
   steamEngine,
+  defaultRate,
   turbine,
   type Machine,
   type Params,
@@ -140,7 +141,9 @@ function flow(root: Parent, m: Machine, v: View): Effect {
         kind === "turbine" ? 0x79cfff : start,
         kind === "turbine" ? 9 : 5,
       );
-      update.push((f) => draw(f.time * 2.82, f.r.steam!.mass ? 0.95 : 0));
+      update.push((f) =>
+        draw((f.flow / defaultRate(m)) * 2.82, f.r.steam!.mass ? 0.95 : 0),
+      );
     }
   }
   const hosts: Parent[] = [];

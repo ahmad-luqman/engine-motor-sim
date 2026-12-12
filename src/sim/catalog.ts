@@ -97,6 +97,15 @@ add("beam", "Watt beam engine", "beam", "Steam", 68);
 add("marine", "Triple expansion", "marine", "Steam", 180, "inline", [1, 2, 3]);
 add("steam-turbine", "Steam turbine", "steamTurbine", "Steam", 5400);
 export const machines = models;
+export const defaultRate = (m: Machine) =>
+  m.kind === "beam"
+    ? 1
+    : m.kind === "marine"
+      ? 0.5
+      : m.kind === "locomotive"
+        ? 0.25
+        : 1 / 64;
+
 export const counts = {
   inline: [1, 2, 3, 4, 5, 6, 8],
   V: [2, 4, 6, 8, 10, 12],

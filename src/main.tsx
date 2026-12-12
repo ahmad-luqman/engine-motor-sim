@@ -43,6 +43,7 @@ import { baseLight } from "./scene/lighting";
 import { Stage } from "./scene/stage";
 import type { View } from "./scene/parts";
 import {
+  defaultRate,
   getMachine,
   defaults,
   aviation,
@@ -75,14 +76,6 @@ function readSaved(): Setup[] {
     return [];
   }
 }
-const defaultRate = (m: Machine) =>
-  m.kind === "beam"
-    ? 1
-    : m.kind === "marine"
-      ? 0.5
-      : m.kind === "locomotive"
-        ? 0.25
-        : 1 / 64;
 const pages = ["Simulator", "Dyno", "Learn"];
 const views: View[] = ["Cutaway", "Assembled", "Exploded"];
 function App() {
@@ -123,7 +116,7 @@ function App() {
   function setParams(q: Params) {
     // A paused edit has no subsequent integration step. Publish parameters
     // and the new operating point in one React update, preserving thermal state.
-    if (!play) {
+    if (!play || steamEngine(m) || space(m)) {
       frame.current = retune(m, q, frame.current);
       update(frame.current);
     }
@@ -237,56 +230,35 @@ function App() {
   useEffect(() => {
     stage.current?.configure(light);
   }, [light]);
+  // Only the compound engine changes its cylinder proportions with
+  // steam state. Other steam controls update the existing rig in place.
+  const geometryKey = [
+    p.bore,
+    p.stroke,
+    p.rod,
+    p.cr,
+    p.pairs,
+    p.material,
+    p.magnet,
+    p.diameter,
+    p.ecc,
+    p.radius,
+    p.width,
+    ...(m.kind === "marine"
+      ? [p.boiler, p.superheat, p.backP, p.cutoff, p.expansion]
+      : []),
+  ].join("/");
   const prev = useRef("");
   useEffect(() => {
     const key = m.id + view;
     stage.current?.build(m, p, view, key !== prev.current, frame.current);
     prev.current = key;
     pick("");
-  }, [
-    m,
-    view,
-    p.bore,
-    p.boiler,
-    p.superheat,
-    p.backP,
-    p.cutoff,
-    p.expansion,
-    p.stroke,
-    p.rod,
-    p.cr,
-    p.pairs,
-    p.material,
-    p.magnet,
-    p.diameter,
-    p.ecc,
-    p.radius,
-    p.width,
-  ]);
+  }, [m, view, geometryKey]);
   useEffect(() => {
     stage.current?.inspect(mode, m, p, view);
     pick("");
-  }, [
-    mode,
-    m,
-    view,
-    p.bore,
-    p.boiler,
-    p.superheat,
-    p.backP,
-    p.cutoff,
-    p.expansion,
-    p.stroke,
-    p.rod,
-    p.cr,
-    p.pairs,
-    p.material,
-    p.magnet,
-    p.diameter,
-    p.ecc,
-    p.radius,
-    p.width,
-  ]);
+  }, [mode, m, view, geometryKey]);
   useEffect(() => {
     if (stage.current) {
       stage.current.labels = labels;

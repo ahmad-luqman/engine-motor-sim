@@ -24,6 +24,7 @@ export function particles(root: Parent, m: Machine): Effect {
   const tint = (color: number) =>
     new T.MeshStandardMaterial({
       color,
+      transparent: true,
       emissive: color,
       emissiveIntensity: 0.27,
       metalness: 0.26,
