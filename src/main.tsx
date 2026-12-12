@@ -34,7 +34,7 @@ import "./style.css";
 import type { Overlay } from "./scene/paths";
 import { FieldLab } from "./fieldLab";
 import { Materials } from "./materialLab";
-import { Science, Maps } from "./science";
+import { Science, Maps, Probe } from "./science";
 import { Stage } from "./scene/stage";
 import type { View } from "./scene/parts";
 import {
@@ -505,6 +505,7 @@ function App() {
                 </button>
                 <b>{part}</b>
                 <p>{partInfo(part, m)}</p>
+                <Probe {...shared} part={part} />
               </div>
             )}
           </div>

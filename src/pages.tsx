@@ -12,6 +12,7 @@ import {
 } from "./sim/catalog";
 import { type Point, type Frame, sweep } from "./sim/bench";
 import { mod, clamp } from "./sim/common";
+import { stock } from "./sim/materials";
 import { chemistry } from "./sim/thermal";
 import { cycleTrace } from "./sim/traces";
 import { colors, fmt, csv } from "./widgets";
@@ -404,6 +405,43 @@ type Lesson = [string, string, string];
 function lessons({ m, p, f }: Props): Lesson[] {
   const k = m.kind,
     r = f.r;
+  const metal = stock(m, p);
+  const b = f.body;
+  const wall: Lesson[] = [
+    [
+      "Heat transfer",
+      "m cₚ dT/dt = Q̇in − Q̇out",
+      b.name +
+        " in " +
+        metal.name +
+        " stores " +
+        fmt(b.capacity, 0) +
+        " J for every kelvin of bulk temperature rise. It currently receives " +
+        fmt(b.heatIn) +
+        " W and rejects " +
+        fmt(b.heatOut) +
+        " W. The live model uses a single thermal node. " +
+        (electric(m)
+          ? "Use Compare materials to study electrical heating at held speed."
+          : "Compare materials resolves 16 layers through the wall with fixed fluid conditions."),
+    ],
+    [
+      "Thermal expansion",
+      "ΔL = α L₀ (T − 20°C)",
+      "The coefficient for " +
+        metal.name +
+        " is " +
+        fmt(metal.alpha) +
+        " µm/m·K. Free expansion over " +
+        fmt(b.length, 0) +
+        " mm is " +
+        fmt(b.growth) +
+        " µm." +
+        (b.clearance === undefined
+          ? " This ignores restraint and plastic deformation."
+          : " Clearance includes iron bore expansion at coolant temperature. Negative values indicate estimated interference. The simulator does not model seizure."),
+    ],
+  ];
   const common: Lesson = [
     "Rotating inertia",
     "J dω/dt = τshaft − τbrake",
@@ -458,6 +496,22 @@ function lessons({ m, p, f }: Props): Lesson[] {
     return [
       ...geometry,
       [
+        "Filling and charge cooling",
+        "ṁair = ηᵥ pin Vd n / (R Tin)",
+        "Intake air enters at " +
+          fmt(r.stream!.intakeT - 273.15) +
+          "°C and " +
+          fmt(r.stream!.intakeP / 1000) +
+          " kPa. Here n counts intake events per second and Vd is swept volume per event. Higher temperature reduces density. Add boost and vary intercooler effectiveness to isolate the effect.",
+      ],
+      [
+        "Exhaust blowdown",
+        "T₂ = T₁ (p₂ / p₁)^((γ−1)/γ)",
+        "An isentropic drop from the end of expansion estimates the cooled part of the exhaust. The model blends early and late gas and applies a port heat loss. Restriction raises pumping work. The mixed estimate is " +
+          fmt(r.stream!.outletT - 273.15) +
+          "°C.",
+      ],
+      [
         "Fuel chemistry",
         mix.formula +
           " + " +
@@ -491,6 +545,7 @@ function lessons({ m, p, f }: Props): Lesson[] {
       ],
       power,
       ...(k === "prop" ? [propLesson] : [common]),
+      ...wall,
     ];
   }
   if (k === "stirling")
@@ -509,6 +564,7 @@ function lessons({ m, p, f }: Props): Lesson[] {
       ],
       power,
       common,
+      ...wall,
     ];
   if (electric(m))
     return [
@@ -534,13 +590,32 @@ function lessons({ m, p, f }: Props): Lesson[] {
                   ? "This brushless model averages over electronic commutation. The pole count changes electrical frequency at fixed motor constant."
                   : "A mechanical commutator switches rotor windings."),
             ],
+      k === "induction"
+        ? [
+            "Field and voltage",
+            "B̂ ≈ Vphase / (4.44 f NA)",
+            "The ideal sinusoidal field estimate assumes 1.1 m²-turn of effective winding area. Increasing frequency at fixed voltage reduces field strength. The estimate ignores magnetic saturation.",
+          ]
+        : [
+            "Permanent magnet circuit",
+            "Bg ≈ 0.84 Br / (1 + 1.05 g / ℓm)",
+            "A wider air gap raises reluctance. The illustrative 4 mm magnet loses remanence with temperature. Gap flux rescales the torque constant and back EMF together. Magnet temperature is specified independently of the windings.",
+          ],
       [
-        "Copper heating",
-        "R(T) = R₂₀ [1 + 0.00393(T − 20)]",
+        "Energy in the gap",
+        "u = (Br² + Bθ²) / (2 μ₀)",
+        "The air gap field probe resolves a smooth cylindrical gap into radial and tangential components. The excitation field is one spatial harmonic. The load current and rotor slot details are excluded from this field solution.",
+      ],
+      [
+        metal.name + " heating",
+        "R(T) = R₂₀ [1 + " +
+          (p.material === 1 ? "0.00429" : "0.00393") +
+          "(T − 20)]",
         "Winding loss scales with current squared. The thermal mass stores heat while a linear cooling term rejects it. Increase load and watch the winding temperature rise. Inverter and core losses are omitted.",
       ],
       power,
       common,
+      ...wall,
     ];
   return [
     [
@@ -572,7 +647,20 @@ function lessons({ m, p, f }: Props): Lesson[] {
           ? "A separate bypass stream accelerates additional air. Change bypass ratio and check the turbine work penalty."
           : "At static conditions useful flight power is zero even when thrust is large."),
     ],
+    [
+      "Static exhaust temperature",
+      "Te = Tₜ − Vₑ² / (2cₚ)",
+      "A nozzle converts stagnation enthalpy to kinetic energy. " +
+        (r.fuel
+          ? "The core jet leaves at " +
+            fmt(r.stream!.velocity!) +
+            " m/s and " +
+            fmt(r.stream!.outletT - 273.15) +
+            "°C."
+          : "There is no powered exhaust at this operating point."),
+    ],
     ...(k === "turboprop" ? [propLesson] : k === "turboshaft" ? [power] : []),
+    ...wall,
   ];
 }
 const propLesson: Lesson = [
@@ -676,8 +764,52 @@ export function partInfo(part: string, m: Machine) {
       "The rotating part transfers electromagnetic torque to the output shaft.",
     Stator:
       "The stationary magnetic circuit surrounds the rotor and closes the flux path.",
-    "Copper windings":
-      "Current in copper produces magnetic flux and resistive heating.",
+    "Ball bearing":
+      "Rolling elements transfer radial loads from the shaft and inner race to a stationary outer race.",
+    "Permanent magnets":
+      "The pole pieces set the excitation field. Flux across the air gap depends on magnet material, temperature and gap width.",
+    "Terminal box":
+      "Connects the incoming supply or controller leads to the windings.",
+    Laminations:
+      "Thin electrical steel sheets limit circulating eddy currents. The simulation omits iron losses.",
+    "Balance plate":
+      "An end plate retains the rotor stack. Its holes illustrate mass reduction and balancing.",
+    "Mounting foot":
+      "The motor frame carries reaction torque into the mounting surface.",
+    "Piston skirt":
+      "Guides the piston against side thrust. The dark coating marks contact areas on the skirt.",
+    "Wrist pin":
+      "The pin pivots as the connecting rod changes angle during the stroke.",
+    "Oil return": "Drillings let scraped oil drain away from the ring pack.",
+    "Intake runner":
+      "Carries the incoming charge. Boost heats the air and the intercooler removes part of that temperature rise.",
+    "Exhaust header":
+      "Collects the hot products of combustion. Exhaust restriction increases pumping work.",
+    "Exhaust collector":
+      "Combines the individual exhaust pulses into a common outlet.",
+    "Water jacket":
+      "Cooling passages around the cylinders remove heat. The bore wall follows the specified coolant temperature.",
+    "Main bearings":
+      "The crankshaft turns in bearing saddles that transmit journal loads to the block.",
+    "Oil sump": "Collects oil draining from bearings and cylinder walls.",
+    "Side seal":
+      "Limits leakage between the moving rotor flank and the side plate.",
+    "Side plate":
+      "Seals the axial face of the rotor housing and carries the shaft bearings.",
+    "Turbine vane":
+      "A stationary row turns hot gas into a rotating blade row. Its estimated wall temperature depends on alloy conductivity and film cooling.",
+    "Burner liner":
+      "The inner shell shields the outer casing from the flame. Cooling passages reduce its thermal load.",
+    "Fuel injectors":
+      "Introduce fuel around the annular combustion chamber. The model balances heat input against the mixed gas temperature.",
+    "Bypass guide vanes":
+      "The stationary vanes straighten the airflow leaving the fan before it passes around the core.",
+    "Rear frame":
+      "Supports the aft bearing structure and tail cone at the end of the turbine.",
+    "Tail cone":
+      "The centre body sets the inner boundary of the exhaust passage.",
+    "Reduction gearbox":
+      "Allows the propeller or driven shaft to rotate more slowly than the turbine spool.",
     Windings:
       "Insulated turns produce magnetic flux. Winding resistance increases with temperature.",
     "Squirrel cage":

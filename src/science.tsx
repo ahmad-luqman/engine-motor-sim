@@ -567,3 +567,89 @@ export function Maps({
     </div>
   );
 }
+
+import { offset } from "./sim/catalog";
+export function Probe({ m, p, f, part }: Data & { part: string }) {
+  const { r, body: b } = f,
+    { stream: s, field } = r;
+  const tag = (key: string, value: string) => (
+    <span className="partProbe">
+      <span>{key}</span>
+      <b>{value}</b>
+    </span>
+  );
+  const gas = (t: number, P: number) =>
+    fmt(t - 273.15) + "°C · " + fmt(P / 1000) + " kPa";
+  if (s && /^Intake/.test(part)) return tag("Inlet", gas(s.intakeT, s.intakeP));
+  if (s && /^Exhaust/.test(part))
+    return tag("Outlet", gas(s.outletT, s.outletP));
+  if (field) {
+    if (part === "Windings")
+      return tag(
+        stock(m, p).name,
+        fmt(b.temp) + "°C · " + fmt(field.resistance, 4) + " Ω",
+      );
+    if (
+      ["Permanent magnets", "Stator", "Squirrel cage", "Laminations"].includes(
+        part,
+      )
+    )
+      return tag("Gap flux", fmt(field.flux, 3) + " T");
+  }
+  if (
+    ["Cylinder liner", "Water jacket", "Rotor housing"].includes(part) &&
+    p.coolant !== undefined
+  )
+    return tag("Cooling fluid", fmt(p.coolant) + "°C");
+  if (
+    [
+      "Piston",
+      "Piston skirt",
+      "Triangular rotor",
+      "Turbine vane",
+      "Hot cylinder",
+    ].includes(part) ||
+    (part === "Burner liner" && m.kind === "ramjet")
+  )
+    return tag(stock(m, p).name, fmt(b.temp) + "°C · " + fmt(b.growth) + " µm");
+  if (m.kind === "stirling" && part === "Cold cylinder")
+    return tag("Cold gas", fmt(deg(p.cold)) + "°C");
+  if (r.stations) {
+    const labels: Record<string, string> = {
+      Inlet: "Diffuser",
+      Fan: "Fan",
+      Nacelle: "Diffuser",
+      Diffuser: "Diffuser",
+      Compressor: "Compressor",
+      Combustor: "Burner",
+      "Burner liner": "Burner",
+      Turbine: "Core turbine",
+      Nozzle: "Core exit",
+      "Tail cone": "Core exit",
+    };
+    const point = r.stations.find((s) => s.label === labels[part]);
+    if (point) return tag("Gas", gas(point.temp, point.pressure));
+  }
+  const index = Number(part.match(/^Cylinder (\d+)$/)?.[1]) - 1;
+  if (index >= 0 && r.cycle.length) {
+    const angle = mod(f.angle - offset(m, index), r.cycle.length - 1);
+    const sample = (r.cylinders?.[index] ?? r.cycle)[Math.floor(angle)];
+    return tag(Math.floor(angle) + "°", gas(sample.temp, sample.pressure));
+  }
+  if (
+    [
+      "Rotor",
+      "Flywheel",
+      "Crankshaft",
+      "Output shaft",
+      "Eccentric shaft",
+      "Camshaft",
+      "Core shaft",
+    ].includes(part)
+  )
+    return tag(
+      "Speed",
+      fmt(r.rpm * (part === "Camshaft" ? 0.5 : 1), 0) + " rpm",
+    );
+  return null;
+}

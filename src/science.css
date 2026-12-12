@@ -572,3 +572,18 @@ aside > .panelTitle {
     width: 100%;
   }
 }
+.partProbe {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid #343b44;
+  padding-top: 9px;
+  margin-top: 9px;
+  font-size: 11px;
+  color: #a9b3c1;
+}
+.partProbe b {
+  font: 500 11px var(--mono);
+  color: #ff8a61;
+  text-align: right;
+}
