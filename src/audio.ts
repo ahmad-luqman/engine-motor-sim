@@ -17,6 +17,8 @@ export class Sound {
   harmonics = this.ctx.createGain();
   tones: OscillatorNode[] = [];
   noise = this.ctx.createGain();
+  chuff = this.ctx.createOscillator();
+  chuffLevel = this.ctx.createGain();
   filter = this.ctx.createBiquadFilter();
   constructor() {
     const c = this.ctx;
@@ -39,6 +41,23 @@ export class Sound {
     hiss.loop = true;
     hiss.connect(this.filter).connect(this.noise).connect(this.output);
     hiss.start();
+    // Amplitude-modulate the hiss with the non-constant part of a
+    // raised cosine to the fourth power. The gain supplies the mean.
+    const coefficients = new Float32Array([
+      0,
+      56 / 128,
+      28 / 128,
+      8 / 128,
+      1 / 128,
+    ]);
+    this.chuff.setPeriodicWave(
+      c.createPeriodicWave(coefficients, new Float32Array(5), {
+        disableNormalization: true,
+      }),
+    );
+    this.chuffLevel.gain.value = 0;
+    this.chuff.connect(this.chuffLevel).connect(this.noise.gain);
+    this.chuff.start();
     for (let i = 0; i < 6; i++) {
       const o = c.createOscillator(),
         gain = c.createGain();
@@ -53,15 +72,27 @@ export class Sound {
       t = c.currentTime,
       jet = turbine(m),
       e = electric(m);
+    const steam = r.steam,
+      reciprocating = steam && steam.stages.length > 0;
+    const beats = reciprocating ? (2 * m.n * r.rpm) / 60 : 0;
+    const amplitude = reciprocating
+      ? (steam.closed ? 0.76 : 2.86) * Math.min(1, Math.sqrt(steam.mass / 0.32))
+      : 0;
+    this.chuff.frequency.setTargetAtTime(beats, t, 0.033);
+    this.chuffLevel.gain.setTargetAtTime(amplitude, t, 0.013);
     const hz =
       (r.rpm / 60) *
-      (jet
-        ? 3
-        : e
-          ? p.pairs || 1
-          : m.kind === "stirling"
-            ? 1
-            : m.n / (m.kind === "rotary" ? 1 : 2));
+      (steam
+        ? reciprocating
+          ? 2 * m.n
+          : 12
+        : jet
+          ? 3
+          : e
+            ? p.pairs || 1
+            : m.kind === "stirling"
+              ? 1
+              : m.n / (m.kind === "rotary" ? 1 : 2));
     // Fourier coefficients of the enabled exhaust pulses in one firing sequence.
     const key = m.id + "-" + (p.cut || 0);
     if (combustionEngine(m) && key !== this.pulseKey) {
@@ -95,7 +126,11 @@ export class Sound {
       t,
       0.05,
     );
-    this.harmonics.gain.setTargetAtTime(combustionEngine(m) ? 0 : 1, t, 0.01);
+    this.harmonics.gain.setTargetAtTime(
+      combustionEngine(m) ? 0 : steam ? 0.28 : 1,
+      t,
+      0.01,
+    );
     this.tones.forEach((o, i) =>
       o.frequency.setTargetAtTime(
         combustionEngine(m) ? 0 : Math.min(12000, hz * (i === 5 ? 0.5 : i + 1)),
@@ -103,9 +138,27 @@ export class Sound {
         0.035,
       ),
     );
-    this.noise.gain.setTargetAtTime(jet ? 1.4 : e ? 0.045 : 0.48, t, 0.05);
+    this.noise.gain.setTargetAtTime(
+      steam
+        ? reciprocating
+          ? 0.074 + (35 / 128) * amplitude
+          : 0.41
+        : jet
+          ? 1.4
+          : e
+            ? 0.045
+            : 0.48,
+      t,
+      0.05,
+    );
     this.filter.frequency.setTargetAtTime(
-      jet ? 1250 + p.throttle * 35 : 150 + hz * 4,
+      steam
+        ? reciprocating
+          ? 1090 + Math.min(hz * 56, 1630)
+          : 2270
+        : jet
+          ? 1250 + p.throttle * 35
+          : 150 + hz * 4,
       t,
       0.04,
     );

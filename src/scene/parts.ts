@@ -6,6 +6,7 @@ export type View = "Cutaway" | "Assembled" | "Exploded";
 export type Rig = {
   root: T.Group;
   moving?: Parent[];
+  envelope?: T.Vector3[];
   update: (frame: Frame) => void;
   focus: T.Vector3;
   size: number;

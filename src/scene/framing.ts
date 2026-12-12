@@ -56,6 +56,13 @@ function cloud(rig: Rig, direction: T.Vector3) {
       }
     }
   });
+  // Additional extrema of mechanisms that can extend outside the
+  // static envelope between two sampled crank angles.
+  local.multiplyMatrices(view, rig.root.matrixWorld);
+  for (const pt of rig.envelope ?? []) {
+    v.copy(pt);
+    add();
+  }
   return out;
 }
 
@@ -75,7 +82,8 @@ export function fit(
   const tools = bounds(".tools"),
     map = bounds(".mapButtons"),
     values = bounds(".liveProbe"),
-    play = bounds(".playback");
+    play = bounds(".playback"),
+    status = bounds(".status");
   const machine = viewport
     .closest(".work")
     ?.querySelector(".machine")
@@ -89,7 +97,7 @@ export function fit(
           0.275 * w,
           Math.max(
             values?.width ? values.right : 0,
-            viewport.classList.contains("void") || !values?.width
+            viewport.matches(".void,.steamViewport") || !values?.width
               ? (map?.right ?? 0)
               : 0,
           ) -
@@ -107,7 +115,11 @@ export function fit(
       ((mobile ? map : machine)?.bottom ?? rect.top) - rect.top + 9,
     ),
   );
-  const bottom = Math.min(h - 12, (play?.top ?? rect.bottom) - rect.top - 12);
+  const bottom = Math.min(
+    h - 12,
+    (play?.top ?? rect.bottom) - rect.top - 12,
+    mobile && status?.height ? status.top - rect.top - 7 : h,
+  );
   const focal = (h * 0.5) / Math.tan(camera.fov * 0.5 * rad);
   const points = cloud(rig, direction);
   let d = rig.size * 2.31 * (mobile ? Math.max(1, 1.22 / camera.aspect) : 1);

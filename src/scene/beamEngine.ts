@@ -196,5 +196,9 @@ export function beamEngine(w: Foundry) {
   // The rear pedestal carries the flywheel bearing.
   box(base, green, 0.48, 1.068, 0.462, span, -1.174, -0.525 - gap, 0.041);
   ring(base, black, 0.218, 0.093, 0.411, span, axle, -0.544 - gap, "z");
-  return output(vec(-0.14, -0.072, 0), 4.06);
+  const envelope = [-1, 1].flatMap((sign) => [
+    vec(sign * span, pivot + r + 0.195, 0),
+    vec(sign * span, pivot + r + 0.21, z + 0.14),
+  ]);
+  return { ...output(vec(-0.14, -0.072, 0), 4.06), envelope };
 }

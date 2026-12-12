@@ -440,7 +440,15 @@ function App() {
       <main>
         <div className="work">
           <div className={"stageArea " + (page ? "hidden" : "")}>
-            <div className={space(m) ? "viewport void" : "viewport"}>
+            <div
+              className={
+                space(m)
+                  ? "viewport void"
+                  : steamEngine(m)
+                    ? "viewport steamViewport"
+                    : "viewport"
+              }
+            >
               <div className="floor"></div>
               <div className="shadow"></div>
               <canvas ref={canvas} aria-label="3D machine assembly" />

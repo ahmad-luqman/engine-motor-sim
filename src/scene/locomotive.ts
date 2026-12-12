@@ -3,6 +3,7 @@ import { type Foundry } from "./foundry";
 import { barrel } from "./steamCylinder";
 import { vec, tau } from "./parts";
 import { crosshead } from "../sim/steamMotion";
+import { mist } from "./vapor";
 import { rad } from "../sim/common";
 
 export function locomotive(w: Foundry) {
@@ -223,6 +224,7 @@ export function locomotive(w: Foundry) {
   ring(exhaust, copper, 0.249, 0.148, 0.115, 0, 0.438);
   ring(exhaust, black, 0.267, 0.143, 0.062, 0, 0.493);
   anchor(exhaust, 0, 0.398, 0);
+  animate.push(mist(exhaust));
   // Rear firebox and top fittings.
   const fire = group(boiler, "Firebox", 2.326 + gap);
   box(fire, green, 0.745, 1.221, 1.326, 0, 0, 0, 0.116);
@@ -299,5 +301,8 @@ export function locomotive(w: Foundry) {
     cyl(valve, black, 0.061, 0.062, 0, 0.128, 0, "y", 8);
     cyl(valve, cream, 0.043, 0.043, 0, 0.169);
   }
-  return output(vec(0, 0.179, 0.11), 4.09);
+  return {
+    ...output(vec(0, 0.179, 0.11), 4.09),
+    envelope: [vec(-2.55 - gap, 2.97 + gap * 1.1, 0.23)],
+  };
 }
