@@ -82,3 +82,39 @@ test("cutout keeps pumping and friction while removing the selected pulse", () =
   );
   assert.ok(trace[405].torque < trace[585].torque);
 });
+
+import { advance, initial } from "../src/sim/bench";
+test("a low-inertia, boosted V12 settles instead of alternating between stops", () => {
+  const machine = getMachine("v12"),
+    q = {
+      ...defaults(machine),
+      inertia: 0.005,
+      throttle: 100,
+      load: 50,
+      stroke: 130,
+      bore: 135,
+      boost: 1.5,
+    };
+  const f = advance(machine, q, initial(machine, q), 0.3, 1);
+  assert.ok(f.r.rpm > 1000 && f.r.rpm < 1.1 * machine.limit);
+  close(f.r.torque, f.load, 0.1);
+});
+test("high slip stiffness cannot launch the rotor past synchronous speed", () => {
+  const machine = getMachine("induction"),
+    q = {
+      ...defaults(machine),
+      inertia: 0.005,
+      throttle: 100,
+      load: 50,
+      freq: 20,
+      pairs: 5,
+      voltage: 480,
+      rotorR: 0.15,
+    };
+  const f = advance(machine, q, initial(machine, q), 0.05, 1);
+  assert.ok(f.r.rpm < 240 && f.r.rpm > 239);
+});
+test("disabling every cylinder allows the crankshaft to stop", () => {
+  const q = { ...p, cut: 15 };
+  close(advance(m, q, initial(m, q), 5, 1).r.rpm, 0);
+});

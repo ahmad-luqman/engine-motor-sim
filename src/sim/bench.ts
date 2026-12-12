@@ -89,16 +89,35 @@ export function advance(
     let speed = r.rpm;
     for (let i = 0; i < steps; i++) {
       r = e ? motor(m, p, speed, temp, r.current, dt) : evaluate(m, p, speed);
-      load = brake(m, p, speed);
-      const starter =
-        piston(m) && p.throttle > 0 && speed < 500
-          ? displacement(m, p) * 25
-          : 0;
-      const next = clamp(
-        speed + (dt * (r.torque - load + starter)) / (p.inertia * rpmRad),
-        0,
-        m.limit * 1.2,
-      );
+      const J = p.inertia * rpmRad;
+      // The starter tapers out near idle. A fully disabled bank can coast to rest.
+      function net(rpm: number, tau: number) {
+        const starter =
+          piston(m) && p.throttle > 0 && p.cut !== (1 << m.n) - 1
+            ? displacement(m, p) * 25 * clamp((500 - rpm) / 150)
+            : 0;
+        return tau + starter - brake(m, p, rpm);
+      }
+      const accel = net(speed, r.torque);
+      const limit = m.limit * 1.2;
+      const estimate = clamp(speed + (dt * accel) / J, 0, limit);
+      let next = estimate;
+      // Near synchronous speed and with very small inertia the torque slope
+      // can make an explicit Euler step jump straight through equilibrium.
+      // Solve the backward Euler residual inside the proposed interval.
+      if (m.kind === "induction" || (!e && Math.abs(estimate - speed) > 0.01)) {
+        const tau = (x: number) => net(x, evaluate(m, p, x, temp).torque);
+        if (tau(estimate) * accel < 0) {
+          let a = speed,
+            b = estimate;
+          for (let j = 0; j < 26 && Math.abs(a - b) > 1e-6; j++) {
+            const mid = (a + b) / 2;
+            if ((dt * tau(mid) - J * (mid - speed)) * accel > 0) a = mid;
+            else b = mid;
+          }
+          next = (a + b) / 2;
+        }
+      }
       angle += (speed + next) * 3 * dt * slow;
       speed = next;
       if (e)
@@ -107,6 +126,9 @@ export function advance(
           (m.kind === "pmsm" || m.kind === "induction" ? 15000 : 1800);
     }
     r = e ? motor(m, p, speed, temp, r.current, 0) : evaluate(m, p, speed);
+    load = brake(m, p, speed);
+    if (speed >= m.limit * 1.2) r.warning = "Bench speed limit";
+    else if (speed === 0) r.warning = "Stopped";
   }
   return { time: time + seconds, angle: mod(angle, 720), r, temp, load };
 }
