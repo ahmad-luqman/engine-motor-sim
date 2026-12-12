@@ -9,7 +9,9 @@
     "preview": "vite preview",
     "test": "tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "test:browser": "tsx tests/browser.ts"
+    "test:browser": "tsx tests/browser.ts",
+    "bench": "tsx scripts/bench.ts",
+    "check": "npm run typecheck && npm test && npm run build && npm run test:browser"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.2.6",
