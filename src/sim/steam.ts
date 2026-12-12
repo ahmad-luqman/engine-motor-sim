@@ -16,6 +16,7 @@ import {
   type Water,
   type Saturation,
 } from "./water";
+import { flywheel } from "./flywheel";
 import { steamTravel } from "./steamMotion";
 
 export type SteamStage = {
@@ -299,22 +300,28 @@ export function steamTrace(
   const { effort, mean, stages } = reference(m, p);
   if (!stages.length) return [];
   const s = stages[stage];
-  return effort.map((value, i) => {
+  const wheel = flywheel(
+    effort.map((t) => (torque * t) / mean),
+    rpm,
+    p.inertia,
+  );
+  return wheel.torque.map((moment, i) => {
     const j = mod(i + stage * 120, 360),
       head = s.head[j],
       rear = s.rear[j];
-    const moment = (torque * value) / mean;
     return {
       x: i,
-      rpm,
+      rpm: wheel.speed[i],
       torque: moment,
-      power: (moment * rpm * rpmRad) / 1000,
+      power: (moment * wheel.speed[i] * rpmRad) / 1000,
       pressure: head.pressure / 1e5,
       temp: head.temp,
       volume: head.volume * 1e6,
       rear_bar: rear.pressure / 1e5,
       rear_K: rear.temp,
       rear_cm3: rear.volume * 1e6,
+      net_work_J: wheel.work[i],
+      continuous_turn: Number(wheel.continuous),
     };
   });
 }

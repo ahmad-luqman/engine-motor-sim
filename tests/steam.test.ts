@@ -7,7 +7,9 @@ import {
   defaults,
   getMachine,
 } from "../src/sim/catalog";
-import { steam, steamTable, steamTrace } from "../src/sim/steam";
+import { flywheel } from "../src/sim/flywheel";
+import { rpmRad, rad } from "../src/sim/common";
+import { steam, steamTable, steamTrace, heatingTable } from "../src/sim/steam";
 import { initial, advance, retune } from "../src/sim/bench";
 import { beamMotion, beamSize, crosshead } from "../src/sim/steamMotion";
 import { sample } from "../src/sim/recorder";
@@ -84,7 +86,22 @@ for (const m of machines.filter(steamEngine)) {
         }
         const trace = steamTrace(m, p, r.rpm, r.torque, idx);
         near(trace.reduce((a, v) => a + v.torque, 0) / 360, r.torque);
-        near(trace.reduce((a, v) => a + v.power, 0) / 360, r.power / 1000);
+        let period = 0,
+          work = 0;
+        for (const [i, a] of trace.entries()) {
+          const b = trace[(i + 1) % trace.length];
+          assert.equal(a.continuous_turn, 1);
+          const sector = (a.torque + b.torque) / 2;
+          const dt = (2 * rad) / ((a.rpm + b.rpm) * rpmRad);
+          work += sector * rad;
+          period += dt;
+          near(a.power * 1000, a.torque * a.rpm * rpmRad);
+          const dK = (p.inertia / 2) * rpmRad ** 2 * (b.rpm ** 2 - a.rpm ** 2);
+          near(dK, (sector - r.torque) * rad);
+          near(dK, b.net_work_J - a.net_work_J);
+        }
+        near(period, 60 / r.rpm);
+        near(work / period, r.power);
       }
       const table = steamTable(s);
       assert.equal(table.length, 3 + m.n);
@@ -123,7 +140,6 @@ test("beam pins, crossheads and links maintain fixed lengths throughout a turn",
   }
 });
 
-import { heatingTable } from "../src/sim/steam";
 test("water heating separates sensible, latent and superheat energy and gives a boiling plateau", () => {
   for (const m of machines.filter(steamEngine)) {
     const p = defaults(m),
@@ -148,4 +164,29 @@ test("water heating separates sensible, latent and superheat energy and gives a 
       }
     }
   }
+});
+test("a larger flywheel reduces speed ripple without changing the required work", () => {
+  const torque = Array.from(
+    { length: 360 },
+    (_, i) => 2400 + 1200 * Math.cos(2 * i * rad),
+  );
+  const a = flywheel(torque, 110, 90),
+    b = flywheel(torque, 110, 180);
+  const span = (s: number[]) => Math.max(...s) - Math.min(...s);
+  assert.ok(a.continuous && b.continuous);
+  near(a.swing, b.swing);
+  near(a.swing, 1200, 0.0002);
+  assert.ok(span(b.speed) < span(a.speed) * 0.51);
+  const stopped = flywheel(torque, 0, 90);
+  assert.ok(!stopped.continuous && stopped.speed.every((v) => v === 0));
+  const slow = flywheel(torque, 0.1, 90);
+  assert.ok(!slow.continuous && slow.speed.every((v) => v === 0.1));
+  const flat = flywheel(
+    torque.map(() => 2300),
+    240,
+    180,
+  );
+  assert.ok(flat.continuous);
+  near(flat.swing, 0);
+  near(flat.speed[30], 240);
 });
