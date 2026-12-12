@@ -7,7 +7,7 @@ import {
   defaults,
   getMachine,
 } from "../src/sim/catalog";
-import { flywheel } from "../src/sim/flywheel";
+import { flywheel, wheelAngle } from "../src/sim/flywheel";
 import { rpmRad, rad } from "../src/sim/common";
 import { steam, steamTable, steamTrace, heatingTable } from "../src/sim/steam";
 import { initial, advance, retune } from "../src/sim/bench";
@@ -189,4 +189,29 @@ test("a larger flywheel reduces speed ripple without changing the required work"
   assert.ok(flat.continuous);
   near(flat.swing, 0);
   near(flat.speed[30], 240);
+});
+test("wheel motion honors speed in each sector and is independent of animation frame size", () => {
+  const torques = Array.from(
+    { length: 360 },
+    (_, i) => 750 + 720 * Math.sin(2 * i * rad),
+  );
+  const w = flywheel(torques, 70, 90);
+  for (const start of [0, 88.51, 120.99, 359.999]) {
+    near(wheelAngle(w, start, 360), start, 1e-7);
+    const a = wheelAngle(w, start, 93.8);
+    near(wheelAngle(w, a, 602.3), wheelAngle(w, start, 696.1));
+  }
+  for (let i = 0; i < 360; i++) {
+    const elapsed = (2 * w.rpm) / (w.speed[i] + w.speed[(i + 1) % 360]);
+    const actual = wheelAngle(w, i, elapsed);
+    near(Math.cos(actual * rad), Math.cos((i + 1) * rad));
+    near(Math.sin(actual * rad), Math.sin((i + 1) * rad));
+  }
+  const m = getMachine("beam"),
+    p = defaults(m),
+    f = initial(m, p);
+  const a = advance(m, p, f, 0.000001, 1);
+  const speed = (a.angle - (f.angle % 360)) / (6 * 0.000001);
+  near(speed, steamTrace(m, p, f.r.rpm, f.r.torque)[78].rpm, 0.0001);
+  near(a.r.rpm, advance(m, p, f, 0.000001, 0.25).r.rpm);
 });

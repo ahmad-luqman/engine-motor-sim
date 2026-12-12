@@ -290,6 +290,14 @@ export function steam(m: Machine, p: Params, rpm: number) {
   });
 }
 
+export function steamWheel(m: Machine, p: Params, rpm: number, torque: number) {
+  const { effort, mean } = reference(m, p);
+  return flywheel(
+    effort.map((t) => (torque * t) / mean),
+    rpm,
+    p.inertia,
+  );
+}
 export function steamTrace(
   m: Machine,
   p: Params,
@@ -297,14 +305,10 @@ export function steamTrace(
   torque: number,
   stage = 0,
 ) {
-  const { effort, mean, stages } = reference(m, p);
+  const { stages } = reference(m, p);
   if (!stages.length) return [];
   const s = stages[stage];
-  const wheel = flywheel(
-    effort.map((t) => (torque * t) / mean),
-    rpm,
-    p.inertia,
-  );
+  const wheel = steamWheel(m, p, rpm, torque);
   return wheel.torque.map((moment, i) => {
     const j = mod(i + stage * 120, 360),
       head = s.head[j],

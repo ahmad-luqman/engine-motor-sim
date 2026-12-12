@@ -18,7 +18,8 @@ import {
 } from "./materials";
 import { motor } from "./electric";
 import { combustion, stirling } from "./thermal";
-import { steam } from "./steam";
+import { steam, steamWheel } from "./steam";
+import { wheelAngle } from "./flywheel";
 import { flight } from "./flight";
 import { inSpace, spaceAxis, spaceColumns } from "./space";
 export function evaluate(m: Machine, p: Params, x: number, temp = p.ambient) {
@@ -195,6 +196,14 @@ export function advance(
       if (e) temp += (dt * (r.heat - p.cool * (temp - p.ambient))) / capacity;
     }
     r = e ? motor(m, p, speed, temp, r.current, 0) : evaluate(m, p, speed);
+    // Preserve integrated average travel and resolve the nonuniform
+    // part of the turn at the midpoint speed of the displayed frame.
+    if (r.steam?.stages.length && seconds * slow > 0) {
+      const travel = angle - frame.angle;
+      const meanRpm = travel / (6 * seconds * slow);
+      const wheel = steamWheel(m, p, meanRpm, steam(m, p, meanRpm).torque);
+      angle = wheelAngle(wheel, frame.angle, travel);
+    }
     load = brake(m, p, speed);
     if (speed >= m.limit * 1.2) r.warning = "Bench speed limit";
     else if (speed === 0) r.warning = "Stopped";
