@@ -1,5 +1,5 @@
 import { type Machine, type Params, displacement } from "./catalog";
-import { clamp, rad, result, type Sample } from "./common";
+import { clamp, rad, result, type Sample, type Exhaust } from "./common";
 export const fuels = [
   { name: "Iso-octane", formula: "C₈H₁₈", C: 8, H: 18, O: 0, lhv: 44.3 },
   { name: "Ethanol", formula: "C₂H₆O", C: 2, H: 6, O: 1, lhv: 26.8 },
@@ -22,6 +22,22 @@ export function chemistry(m: Machine, p: Params) {
     afr: stoich * p.lambda,
     co2: (fraction * f.C * 44.009) / molar,
     water: (((fraction * f.H) / 2) * 18.015) / molar,
+  };
+}
+// Mass rates in kg/s, with oxygen-limited complete oxidation of a fuel fraction.
+export function products(
+  mix: ReturnType<typeof chemistry>,
+  air: number,
+  fuel: number,
+): Exhaust {
+  const burned = Math.min(fuel, air / mix.stoich);
+  const oxygenShare = 31.998 / (31.998 + 3.76 * 28.014);
+  return {
+    co2: (burned * mix.C * 44.009) / mix.molar,
+    water: (burned * mix.H * 18.015) / (2 * mix.molar),
+    oxygen: Math.max(0, (air - burned * mix.stoich) * oxygenShare),
+    nitrogen: air * (1 - oxygenShare),
+    unburned: fuel - burned,
   };
 }
 // All slider dimensions use the same unit as stroke. Zero is top dead center.
@@ -47,6 +63,11 @@ export function combustion(m: Machine, p: Params, rpm: number, step = 1) {
   const active = cylinders.filter((c) => c === lit.cycle).length;
   const share = active / m.n;
   const torque = lit.torque * share + off.torque * (1 - share);
+  const exhaust = { ...lit.exhaust! };
+  for (const species of Object.keys(exhaust) as (keyof Exhaust)[]) {
+    exhaust[species] =
+      lit.exhaust![species] * share + off.exhaust![species] * (1 - share);
+  }
   const details = lit.details.map(
     ([name, value, unit], index): [string, number, string] => {
       const cold = off.details[index][1];
@@ -72,6 +93,7 @@ export function combustion(m: Machine, p: Params, rpm: number, step = 1) {
   details.push(["Fueled cylinders", active, "of " + m.n]);
   return result(rpm, torque, lit.input * share, details, {
     cylinders,
+    exhaust,
     cycle: cylinders[0],
     fuel: lit.fuel * share,
     heat: lit.heat * share,
@@ -112,7 +134,7 @@ function singleZone(
     gamma = d ? 1.34 : 1.32;
   const heat =
     Q *
-    mix.fraction *
+    (fuel ? Math.min(1, air / (fuel * mix.stoich)) : 0) *
     (d ? 0.76 : rotary ? 0.65 : 0.73) *
     (d ? 1 : clamp(1 - 1.3 * Math.max(0, p.lambda - 1.1) ** 2));
   const start = 2 * quarter - p.advance,
@@ -158,6 +180,7 @@ function singleZone(
   const friction = (0.68 + 0.58 * speed + 1.1 * speed ** 2) * 1e5 * v;
   const torque = ((work - friction) * m.n) / ((rotary ? 2 : 4) * Math.PI);
   const rate = (m.n * rpm) / (rotary ? 60 : 120);
+  const exhaustFlow = products(mix, air * rate, fuel * rate);
   return result(
     rpm,
     torque,
@@ -170,8 +193,8 @@ function singleZone(
       ["Intake pressure", inlet / 1e5, "bar"],
       ["Air / fuel", fuel ? air / fuel : 0, "kg/kg"],
       ["Fuel flow", fuel * rate * 3600, "kg/h"],
-      ["Ideal CO₂", fuel * rate * mix.co2 * 1000, "g/s"],
-      ["Ideal H₂O", fuel * rate * mix.water * 1000, "g/s"],
+      ["Ideal CO₂", exhaustFlow.co2 * 1000, "g/s"],
+      ["Ideal H₂O", exhaustFlow.water * 1000, "g/s"],
       ["Heat to gas", heat, rotary ? "J/face" : "J/cyl"],
       rotary
         ? ["Rotor speed", rpm / 3, "rpm"]
@@ -179,6 +202,7 @@ function singleZone(
     ],
     {
       cycle,
+      exhaust: exhaustFlow,
       fuel: fuel * rate,
       heat: (Q - heat) * rate,
       warning: !fuel ? "Fuel cut" : torque <= 0 ? "Motoring" : "",

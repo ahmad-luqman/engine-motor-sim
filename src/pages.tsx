@@ -17,7 +17,7 @@ import { cycleTrace } from "./sim/traces";
 import { colors, fmt, csv } from "./widgets";
 import type { Setup } from "./sim/setup";
 import "./pages.css";
-import { Instrument } from "./instruments";
+import { Composition, Instrument } from "./instruments";
 type Props = { m: Machine; p: Params; f: Frame; curve: Point[] };
 type Field = "power" | "torque" | "efficiency" | "thrust" | "fuel" | "rpm";
 const units = {
@@ -360,6 +360,7 @@ export function Readings(props: Props) {
       ) : (
         <Instrument f={props.f} />
       )}
+      <Composition f={props.f} />
       <Table f={props.f} />
     </div>
   );
@@ -582,6 +583,7 @@ export function Learn(props: Props) {
             <p>{body}</p>
           </article>
         ))}
+        <Composition f={f} />
         <h3>Calculated values</h3>
         <Table f={f} />
       </div>

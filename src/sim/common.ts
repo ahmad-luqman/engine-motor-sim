@@ -11,7 +11,15 @@ export type Sample = {
   burn: number;
 };
 export type Reading = [string, number, string];
+export type Exhaust = {
+  co2: number;
+  water: number;
+  oxygen: number;
+  nitrogen: number;
+  unburned: number;
+};
 export type Result = {
+  exhaust?: Exhaust;
   stations?: { label: string; pressure: number; temp: number }[];
   rpm: number;
   torque: number;

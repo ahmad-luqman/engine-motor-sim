@@ -89,3 +89,41 @@ export function Instrument({ f }: { f: Frame }) {
     </div>
   );
 }
+export function Composition({ f }: { f: Frame }) {
+  const gas = f.r.exhaust;
+  if (!gas) return null;
+  const species = [
+    ["N₂", gas.nitrogen, "#91a1b9"],
+    ["O₂", gas.oxygen, colors[3]],
+    ["CO₂", gas.co2, colors[2]],
+    ["H₂O", gas.water, colors[1]],
+    ["Fuel", gas.unburned, colors[0]],
+  ] as const;
+  const total = Object.values(gas).reduce((a, b) => a + b, 0);
+  if (total <= 0) return <p>There is no exhaust flow at zero speed.</p>;
+  return (
+    <section className="instrument">
+      <h3>Ideal exhaust · {fmt(total * 1000, 2)} g/s</h3>
+      <div className="powerbar">
+        {species.map(([label, v, color]) => (
+          <i
+            key={label}
+            style={{ width: (100 * v) / total + "%", background: color }}
+          />
+        ))}
+      </div>
+      <div className="legend">
+        {species.map(([label, v, color]) => (
+          <span key={label} style={{ color }}>
+            {label} {fmt((100 * v) / total, 2)}%
+          </span>
+        ))}
+      </div>
+      <p>
+        Wet mass fractions include water and unreacted fuel. Rich mixtures leave
+        fuel behind. Lean mixtures leave oxygen. Air from disabled cylinders is
+        included downstream.
+      </p>
+    </section>
+  );
+}

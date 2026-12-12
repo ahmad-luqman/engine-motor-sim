@@ -118,3 +118,29 @@ test("disabling every cylinder allows the crankshaft to stop", () => {
   const q = { ...p, cut: 15 };
   close(advance(m, q, initial(m, q), 5, 1).r.rpm, 0);
 });
+
+import { products } from "../src/sim/thermal";
+test("wet exhaust mass balance spans lean, rich, oxygenated and hydrogen fuels", () => {
+  for (const fuel of [0, 1, 2, 3, 4]) {
+    const mix = chemistry(m, { ...p, fuel });
+    for (const lambda of [0.7, 1, 1.5]) {
+      const air = mix.stoich * lambda;
+      const gas = products(mix, air, 1);
+      close(
+        Object.values(gas).reduce((a, b) => a + b, 0),
+        air + 1,
+      );
+      if (lambda < 1) close(gas.oxygen, 0);
+      else close(gas.unburned, 0);
+      if (fuel === 3) close(gas.co2, 0);
+    }
+  }
+});
+test("cutout air mixes with the exhaust after burning", () => {
+  const rich = { ...p, lambda: 0.85 };
+  const lit = combustion(m, rich, 3000).exhaust!,
+    cut = combustion(m, { ...rich, cut: 1 }, 3000).exhaust!;
+  close(lit.oxygen, 0);
+  assert.ok(cut.oxygen > 0);
+  close(cut.unburned, 0.75 * lit.unburned);
+});
