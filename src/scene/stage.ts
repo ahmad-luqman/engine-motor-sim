@@ -34,7 +34,7 @@ export class Stage {
     this.selected.clear();
     this.dirty = true;
     if (!name || !this.rig) return;
-    const target = name === "Windings" ? "Copper windings" : name;
+    const target = name;
     this.rig.root.traverse((obj) => {
       if (
         !(obj instanceof T.Mesh) ||
@@ -42,8 +42,8 @@ export class Stage {
       )
         return;
       let owner: T.Object3D | null = obj;
-      while (owner && !owner.name) owner = owner.parent;
-      if (owner?.name !== target) return;
+      while (owner && owner.name !== target) owner = owner.parent;
+      if (!owner) return;
       this.selected.set(obj, obj.material);
       obj.material = obj.material.clone();
       obj.material.emissive.set(0xd94c14);
@@ -126,12 +126,15 @@ export class Stage {
     this.camera.updateProjectionMatrix();
     this.home();
   }
-  home() {
+  axial(m: Machine) {
+    this.home(m.kind === "rotary" ? vec(0, 0, 1) : vec(1, 0, 0));
+  }
+  home(direction = this.orientation) {
     if (!this.rig) return;
     const dist = this.rig.size * 2.42 * Math.max(1, 1.49 / this.camera.aspect);
     this.orbit.target.copy(this.rig.focus);
     this.camera.position
-      .copy(this.orientation)
+      .copy(direction)
       .normalize()
       .multiplyScalar(dist)
       .add(this.rig.focus);
@@ -201,6 +204,20 @@ export class Stage {
     this.dirty = false;
     this.rig.update(f);
     if (this.params) this.effect?.update(f, this.params);
+    for (const [o, base] of this.selected) {
+      if (
+        base instanceof T.MeshStandardMaterial &&
+        o.material instanceof T.MeshStandardMaterial
+      ) {
+        o.material.color.copy(base.color);
+        o.material.emissive
+          .copy(base.emissive)
+          .multiplyScalar(base.emissiveIntensity)
+          .addScalar(0.22);
+        o.material.emissive.r += 0.58;
+        o.material.emissiveIntensity = 1;
+      }
+    }
     this.finish.draw(this.renderer, this.scene, this.camera);
     if (this.labels) {
       const items = [...this.rig.labels.values()]

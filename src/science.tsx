@@ -265,6 +265,8 @@ function Phases({ m, p, f }: Data) {
                 ? "Traces use ideal six-step commutation."
                 : "A sinusoidal q-axis command gives balanced phase currents.")}{" "}
         Field lines show a pole pattern, with the gap enlarged for visibility.
+        Coil colors indicate positive (orange) or negative (blue) current along
+        each winding.
       </p>
     </section>
   );

@@ -1,3 +1,4 @@
+import { phaseCurrents } from "../sim/electric";
 import * as T from "three";
 import { offset, turbine, type Machine, type Params } from "../sim/catalog";
 import type { Frame } from "../sim/bench";
@@ -282,6 +283,7 @@ export function overlay(
   if (mode === "Studio") return;
   const effect = mode === "Field" ? magnetic(root, m, p, v) : flow(root, m, v);
   const previous = new Map<T.Mesh, T.Material>();
+  const sectors = new Map<number, T.MeshStandardMaterial>();
   const dim = new Map<T.MeshStandardMaterial, T.MeshStandardMaterial>();
   root.traverse((o) => {
     if (
@@ -291,6 +293,13 @@ export function overlay(
     )
       return;
     const mat = o.material;
+    const sector = o.parent?.userData.phase;
+    if (mode === "Field" && sector !== undefined) {
+      if (!sectors.has(sector)) sectors.set(sector, mat.clone());
+      previous.set(o, mat);
+      o.material = sectors.get(sector)!;
+      return;
+    }
     if (!dim.has(mat)) {
       const newMat = mat.clone();
       newMat.color.lerp(new T.Color(0x4b5868), 0.63);
@@ -303,10 +312,34 @@ export function overlay(
     o.material = dim.get(mat)!;
   });
   return {
-    update: effect.update,
+    update(f, p) {
+      effect.update(f, p);
+      const field = f.r.field;
+      if (!field) return;
+      const currents = phaseCurrents(
+        m,
+        p,
+        f.fieldAngle,
+        f.r.current,
+        field.slip,
+        field.resistance,
+      );
+      // Opposite coil sides reverse the polarity. In a brushed armature
+      // the neutral plane stays fixed as the commutator turns.
+      sectors.forEach((mat, j) => {
+        const val =
+          m.kind === "dc"
+            ? currents[0] * Math.sign(Math.sin(f.angle * rad + (j * tau) / 12))
+            : currents[[0, 2, 1][j % 3]] * (j % 2 ? -1 : 1);
+        mat.emissive.set(val >= 0 ? 0xff3e09 : 0x008aff);
+        mat.emissiveIntensity =
+          clamp(Math.abs(val) / (p.amps ?? 45), 0, 1.4) * 1.25;
+      });
+    },
     dispose() {
       previous.forEach((v, o) => (o.material = v));
       dim.forEach((d) => d.dispose());
+      sectors.forEach((mat) => mat.dispose());
       effect.dispose();
     },
   };

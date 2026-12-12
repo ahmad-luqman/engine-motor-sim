@@ -1025,7 +1025,8 @@ kbd {
     width: 29px;
     height: 31px;
   }
-  .tools button:nth-child(3) {
+  .tools button[title="Save transparent PNG"],
+  .tools button[title="Axial view"] {
     display: none;
   }
   .playback {

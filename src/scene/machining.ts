@@ -376,5 +376,68 @@ export function workshop(k: Tools) {
       ).rotation.x = -dir * 0.025;
     }
   }
-  return { bolt, lathe, blockSection, crown, beam, cut, cast, oxide, titanium };
+  function bearing(parent: Parent, x: number, scale = 1) {
+    const journal = group(parent, "Ball bearing", x);
+    journal.scale.setScalar(scale);
+    ring(journal, steel, 0.475, 0.411, 0.218, 0, 0, 0, "x");
+    ring(journal, oxide, 0.446, 0.422, 0.012, 0.109, 0, 0, "x");
+    ring(journal, steel, 0.317, 0.241, 0.246, 0, 0, 0, "x");
+    ring(journal, black, 0.414, 0.315, 0.089, -0.056, 0, 0, "x");
+    ring(journal, titanium, 0.403, 0.327, 0.031, 0.024, 0, 0, "x");
+    ring(journal, al, 0.301, 0.267, 0.01, 0.123, 0, 0, "x");
+    const balls = new T.InstancedMesh(
+      new T.SphereGeometry(0.055, 16, 12),
+      steel,
+      17,
+    );
+    repeat(17, (a, i) => {
+      balls.setMatrixAt(
+        i,
+        new T.Matrix4().makeTranslation(
+          0.062,
+          0.363 * Math.cos(a),
+          0.363 * Math.sin(a),
+        ),
+      );
+      const b = a + Math.PI / 17;
+      cyl(
+        journal,
+        brass,
+        0.019,
+        0.062,
+        0.064,
+        0.364 * Math.cos(b),
+        0.364 * Math.sin(b),
+        "x",
+        12,
+      );
+    });
+    journal.add(balls);
+    return journal;
+  }
+  function circleBolts(
+    parent: Parent,
+    n: number,
+    x: number,
+    r: number,
+    size: number,
+    finish = steel,
+  ) {
+    repeat(n, (a) =>
+      bolt(parent, x, r * Math.cos(a), r * Math.sin(a), size, "x", finish),
+    );
+  }
+  return {
+    bolt,
+    lathe,
+    blockSection,
+    crown,
+    beam,
+    cut,
+    cast,
+    oxide,
+    titanium,
+    bearing,
+    circleBolts,
+  };
 }

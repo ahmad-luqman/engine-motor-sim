@@ -14,6 +14,7 @@ import {
   Maximize,
   Minimize,
   Scan,
+  ScanLine,
   Pause,
   Play,
   RotateCcw,
@@ -411,6 +412,12 @@ function App() {
                 onClick={() => stage.current?.home()}
               >
                 <Scan />
+              </button>
+              <button
+                title="Axial view"
+                onClick={() => stage.current?.axial(m)}
+              >
+                <ScanLine />
               </button>
               <button
                 className={labels ? "on" : ""}
