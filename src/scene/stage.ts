@@ -1,4 +1,5 @@
 import { overlay, type Effect, type Overlay } from "./paths";
+import { batchRigid } from "./batch";
 import { Finish } from "./finish";
 import * as T from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -167,6 +168,7 @@ export class Stage {
             ? jetRig
             : pistonRig
     )(m, p, v);
+    batchRigid(this.rig);
     this.rig.root.traverse((o) => {
       if (o instanceof T.Mesh && !o.material.transparent) {
         o.castShadow = true;

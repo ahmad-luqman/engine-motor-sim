@@ -364,6 +364,7 @@ export function motorRig(m: Machine, p: Params, view: View): Rig {
   labels.set("Windings", winding.children[1]);
   return {
     root,
+    moving: [rotor],
     labels,
     size: 4.47 + gap * 2.77,
     focus: vec(0.255, 0.073),

@@ -83,8 +83,8 @@ function App() {
     [name, setName] = useState(""),
     [error, warn] = useState(""),
     [renderError, fail] = useState(false);
-  const frame = useRef(initial(m, p)),
-    [f, update] = useState(frame.current);
+  const [f, update] = useState(() => initial(m, p)),
+    frame = useRef(f);
   const canvas = useRef<HTMLCanvasElement>(null),
     layer = useRef<HTMLDivElement>(null),
     stage = useRef<Stage | null>(null),

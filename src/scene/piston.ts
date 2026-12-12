@@ -102,6 +102,8 @@ export function pistonRig(m: Machine, p: Params, view: View): Rig {
     m.kind === "prop"
       ? propeller(root, snout + 0.61, p.diameter * 1.45, 3)
       : null;
+  const moving: T.Object3D[] = [crank];
+  if (prop) moving.push(prop);
   const cams: T.Group[] = [],
     cylinders: ((angle: number, res: Result) => void)[] = [];
   for (let j = 0; j < (split ? 2 : 1); j++) {
@@ -304,6 +306,7 @@ export function pistonRig(m: Machine, p: Params, view: View): Rig {
     cyl(rod, iron, 0.141, rw * 1.35, 0, 0, 0, "x");
     cyl(rod, steel, 0.142, rw, 0, l, 0, "x");
     const piston = group(bankGroup, "Piston");
+    moving.push(rod, piston);
     tools.crown(
       piston,
       b,
@@ -387,6 +390,7 @@ export function pistonRig(m: Machine, p: Params, view: View): Rig {
           0,
           z,
         );
+        moving.push(valve);
         valves.push({ g: valve, dir });
         cyl(valve, steel, 0.038, 0.63, 0, 0.245);
         cyl(valve, dark, b * 0.31, 0.038, 0, -0.05);
@@ -512,6 +516,7 @@ export function pistonRig(m: Machine, p: Params, view: View): Rig {
   const width = span + 1.42 + 1.25 * explode;
   return {
     root,
+    moving: [...moving, ...cams],
     labels,
     size: Math.max(
       height,

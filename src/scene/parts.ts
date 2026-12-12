@@ -5,6 +5,7 @@ import type { Frame } from "../sim/bench";
 export type View = "Cutaway" | "Assembled" | "Exploded";
 export type Rig = {
   root: T.Group;
+  moving?: Parent[];
   update: (frame: Frame) => void;
   focus: T.Vector3;
   size: number;

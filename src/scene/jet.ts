@@ -150,6 +150,7 @@ export function jetRig(m: Machine, p: Params, view: View): Rig {
   labels.set("Nozzle", nozzle);
   return {
     root,
+    moving: wheels.map((s) => s.object),
     labels,
     focus: vec(prop ? 0.52 : 0.045),
     size: (prop ? Math.max(5.76, p.diameter * 1.72) : 4.85) + gap * 2.77,

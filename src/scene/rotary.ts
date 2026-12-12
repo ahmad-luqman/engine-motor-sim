@@ -57,6 +57,7 @@ export function rotaryRig(m: Machine, p: Params, view: View): Rig {
   const fly = group(shaft, "Flywheel", 0, 0, -depth / 2 - 0.35);
   fly.rotation.y = -Math.PI / 2;
   gear(fly, 1.29, 0.24, 0, 0, 0, 68, iron);
+  const moving: T.Object3D[] = [shaft];
   const animate: ((a: number, r: Result) => void)[] = [];
   for (let j = 0; j < m.n; j++) {
     const z = j * (w + gap) - (depth - w) / 2;
@@ -105,6 +106,7 @@ export function rotaryRig(m: Machine, p: Params, view: View): Rig {
     tools.airway(housing, R, e, w, j);
     tools.plate(housing, R, e, w, closed);
     const body = group(root, "Triangular rotor");
+    moving.push(body);
     const apex = (i: number) =>
       new T.Vector2(R, 0).rotateAround(new T.Vector2(), (tau * i) / 3);
     const flank = (i: number) =>
@@ -219,6 +221,7 @@ export function rotaryRig(m: Machine, p: Params, view: View): Rig {
   labels.set("Eccentric shaft", shaft.children[1]);
   return {
     root,
+    moving,
     labels,
     size: Math.max(5.27, R * 2 + 1.789) + (exploded ? 1.58 : 0),
     focus: vec(0, 0.054, exploded ? 0.46 : 0),
