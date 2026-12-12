@@ -1,0 +1,197 @@
+import * as T from "three";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { type Machine, type Params, electric, turbine } from "../sim/catalog";
+import type { Frame } from "../sim/bench";
+import { studio, dispose, vec, type Rig, type View } from "./parts";
+import { motorRig } from "./motor";
+import { jetRig } from "./jet";
+import { pistonRig } from "./piston";
+export class Stage {
+  renderer: T.WebGLRenderer;
+  scene = new T.Scene();
+  camera = new T.PerspectiveCamera(29, 1, 0.05, 150);
+  orbit: OrbitControls;
+  rig?: Rig;
+  env = studio();
+  observer: ResizeObserver;
+  down = [0, 0];
+  orientation = vec();
+  labels = false;
+  ray = new T.Raycaster();
+  dirty = true;
+  constructor(
+    public canvas: HTMLCanvasElement,
+    public layer: HTMLDivElement,
+    public pick: (s: string) => void,
+  ) {
+    this.renderer = new T.WebGLRenderer({
+      canvas,
+      alpha: true,
+      antialias: true,
+      powerPreference: "high-performance",
+    });
+    this.renderer.toneMapping = T.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.02;
+    this.scene.environment = this.env;
+    this.scene.environmentIntensity = 0.79;
+    const key = new T.DirectionalLight(0xfff6e9, 2.1);
+    key.position.set(3, 7, 4);
+    const rim = new T.DirectionalLight(0xcfe2ff, 2.6);
+    rim.position.set(-4, 4, -5);
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = T.PCFSoftShadowMap;
+    key.castShadow = true;
+    key.shadow.mapSize.set(1024, 1024);
+    Object.assign(key.shadow.camera, {
+      left: -5,
+      right: 5,
+      top: 5,
+      bottom: -5,
+      near: 0.2,
+      far: 20,
+    });
+    key.shadow.normalBias = 0.012;
+    key.shadow.bias = -0.0002;
+    this.scene.add(key, rim, new T.HemisphereLight(0xf5f7ff, 0xaab4ca, 0.23));
+    this.orbit = new OrbitControls(this.camera, canvas);
+    this.orbit.enableDamping = true;
+    this.orbit.dampingFactor = 0.11;
+    this.orbit.enablePan = false;
+    this.orbit.addEventListener("change", () => (this.dirty = true));
+    this.observer = new ResizeObserver(() => this.resize());
+    this.observer.observe(canvas);
+    canvas.onpointerdown = (e) => (this.down = [e.clientX, e.clientY]);
+    canvas.onclick = (e) => {
+      if (
+        !this.rig ||
+        Math.hypot(e.clientX - this.down[0], e.clientY - this.down[1]) > 5
+      )
+        return;
+      const rect = canvas.getBoundingClientRect();
+      this.ray.setFromCamera(
+        new T.Vector2(
+          ((e.clientX - rect.left) / rect.width) * 2 - 1,
+          1 - ((e.clientY - rect.top) / rect.height) * 2,
+        ),
+        this.camera,
+      );
+      let o: T.Object3D | null =
+        this.ray
+          .intersectObject(this.rig.root)
+          .find(
+            (hit) => hit.object.visible && !(hit.object instanceof T.Points),
+          )?.object ?? null;
+      while (o && !o.name) o = o.parent;
+      pick(o?.name ?? "");
+    };
+  }
+  resize() {
+    const { clientWidth: w, clientHeight: h } = this.canvas;
+    if (!w || !h) return;
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.home();
+  }
+  home() {
+    if (!this.rig) return;
+    const dist = this.rig.size * 2.35 * Math.max(1, 1.49 / this.camera.aspect);
+    this.orbit.target.copy(this.rig.focus);
+    this.camera.position
+      .copy(this.orientation)
+      .normalize()
+      .multiplyScalar(dist)
+      .add(this.rig.focus);
+    this.orbit.minDistance = dist * 0.245;
+    this.orbit.maxDistance = dist * 2.5;
+    this.orbit.update();
+    this.dirty = true;
+  }
+  build(m: Machine, p: Params, v: View, reset: boolean) {
+    if (this.rig) {
+      this.scene.remove(this.rig.root);
+      dispose(this.rig.root);
+    }
+    this.rig = (electric(m) ? motorRig : turbine(m) ? jetRig : pistonRig)(
+      m,
+      p,
+      v,
+    );
+    this.rig.root.traverse((o) => {
+      if (o instanceof T.Mesh && !o.material.transparent) {
+        o.castShadow = true;
+        o.receiveShadow = true;
+      }
+    });
+    this.scene.add(this.rig.root);
+    this.orientation = electric(m)
+      ? vec(0.92, 0.4, 1)
+      : turbine(m)
+        ? vec(0.53, 0.32, 1)
+        : m.layout === "boxer"
+          ? vec(0.52, 1, 0.82)
+          : vec(0.55, 0.35, 1);
+    if (reset) this.home();
+    this.layer.replaceChildren(
+      ...[...this.rig.labels.keys()].map((name) => {
+        const button = document.createElement("button");
+        button.textContent = name;
+        button.onclick = () => this.pick(name);
+        return button;
+      }),
+    );
+    this.dirty = true;
+  }
+  draw(f: Frame, animate: boolean) {
+    if (!this.rig) return;
+    this.orbit.update();
+    if (!animate && !this.dirty) return;
+    this.dirty = false;
+    this.rig.update(f);
+    this.renderer.render(this.scene, this.camera);
+    if (this.labels) {
+      const items = [...this.rig.labels.values()]
+        .map((item, i) => {
+          const pos = item.getWorldPosition(vec()).project(this.camera);
+          return {
+            el: this.layer.children[i] as HTMLElement,
+            x: ((pos.x + 1) * this.canvas.clientWidth) / 2,
+            y: ((1 - pos.y) * this.canvas.clientHeight) / 2,
+          };
+        })
+        .sort((a, b) => a.y - b.y);
+      let left = 64,
+        right = 64;
+      for (const item of items) {
+        const onRight = item.x > this.canvas.clientWidth / 2;
+        const y = Math.min(
+          this.canvas.clientHeight - 72,
+          Math.max(item.y, onRight ? right : left),
+        );
+        if (onRight) right = y + 35;
+        else left = y + 35;
+        const el = item.el;
+        el.style.top = y + "px";
+        el.className = onRight ? "right" : "";
+        el.style.setProperty(
+          "--dx",
+          Math.max(
+            14,
+            (onRight ? this.canvas.clientWidth - item.x : item.x) -
+              el.offsetWidth -
+              22,
+          ) + "px",
+        );
+        el.style.setProperty("--dy", item.y - y + "px");
+      }
+    }
+  }
+  destroy() {
+    this.observer.disconnect();
+    this.orbit.dispose();
+    if (this.rig) dispose(this.rig.root);
+    this.env.dispose();
+    this.renderer.dispose();
+  }
+}

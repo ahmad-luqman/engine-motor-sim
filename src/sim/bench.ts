@@ -57,7 +57,7 @@ export const initial = (m: Machine, p: Params): Frame => {
         ? (p.freq * 50) / p.pairs
         : m.limit * 0.26,
   );
-  return { r, time: 0, angle: 387, temp: p.ambient ?? 25, load: 0 };
+  return { r, time: 0, angle: 438, temp: p.ambient ?? 25, load: 0 };
 };
 export function brake(m: Machine, p: Params, rpm: number) {
   const nominal = piston(m)
