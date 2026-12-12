@@ -27,6 +27,8 @@ export type Stream = {
   air: number;
   out: number;
   bypass?: number;
+  bypassT?: number;
+  bypassVelocity?: number;
   velocity?: number;
 };
 export type Field = {

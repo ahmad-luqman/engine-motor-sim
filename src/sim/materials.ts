@@ -90,6 +90,9 @@ export type BodyState = {
   growth: number;
   length: number;
   gradient: number;
+  heatIn: number;
+  heatOut: number;
+  biot?: number;
   clearance?: number;
   equilibrium: number;
   tau: number;
@@ -186,6 +189,9 @@ export function body(
     growth,
     length,
     gradient,
+    heatIn: coil ? r.heat : ua(h) * (hot - temp),
+    heatOut: coil ? G * (temp - air) : ua(g) * (temp - cold),
+    biot: coil ? undefined : (Math.max(h, g) * thickness) / (2 * metal.k),
     clearance,
     equilibrium,
     tau,

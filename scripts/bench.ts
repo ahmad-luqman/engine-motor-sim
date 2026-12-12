@@ -9,6 +9,7 @@ import {
 } from "../src/sim/catalog";
 import { advance, evaluate, initial, sweep } from "../src/sim/bench";
 import { cycleTrace } from "../src/sim/traces";
+import { body, stock } from "../src/sim/materials";
 import { sample } from "../src/sim/recorder";
 import { parseSetup } from "../src/sim/setup";
 
@@ -64,8 +65,20 @@ switch (command) {
   case "point": {
     const r = evaluate(machine, p, x);
     const { cycle, cylinders, ...point } = r;
+    const air = r.stream ? r.stream.ambient - 273.15 : p.ambient;
+    const component = body(machine, p, r, air, 0, air);
     console.log(
-      JSON.stringify({ id: machine.id, parameters: p, ...point }, null, 2),
+      JSON.stringify(
+        {
+          id: machine.id,
+          parameters: p,
+          material: stock(machine, p),
+          component,
+          ...point,
+        },
+        null,
+        2,
+      ),
     );
     break;
   }

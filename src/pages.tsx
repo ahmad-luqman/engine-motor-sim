@@ -277,10 +277,39 @@ export function Dyno({
   );
 }
 function Table({ f }: { f: Frame }) {
+  const { field, stream: s } = f.r,
+    b = f.body;
+  const values: [string, number, string][] = [
+    [b.name + " bulk", b.temp, "°C"],
+    ["Thermal response time", b.tau, "s"],
+    ["Free expansion", b.growth, "µm"],
+    ["Heat into " + b.name.toLowerCase(), b.heatIn, "W"],
+    ["Heat to coolant or air", b.heatOut, "W"],
+  ];
+  if (b.clearance !== undefined)
+    values.push(["Running clearance", b.clearance, "µm"]);
+  if (s)
+    values.push(
+      ["Intake temperature", s.intakeT - 273.15, "°C"],
+      ["Exhaust temperature", s.outletT - 273.15, "°C"],
+      ["Exhaust pressure", s.outletP / 1000, "kPa"],
+      ["Inlet air", s.air, "kg/s"],
+      ["Outlet gas", s.out, "kg/s"],
+    );
+  if (s?.bypassT !== undefined)
+    values.push(["Bypass exit temperature", s.bypassT - 273.15, "°C"]);
+  if (field)
+    values.push(
+      ["Gap flux density", field.flux, "T"],
+      ["Field speed", field.fieldRPM, "rpm"],
+      ["Inductive reactance", field.reactance, "Ω"],
+      ["Gap energy density", field.flux ** 2 / (8 * Math.PI * 1e-4), "kJ/m³"],
+    );
   return (
     <div className="readings">
       {[
         ...f.r.details,
+        ...values,
         ["Conversion efficiency", 100 * f.r.efficiency, "%"] as const,
         ["Input power", f.r.input / 1000, "kW"] as const,
       ].map(([name, v, u]) => (
@@ -699,12 +728,42 @@ export function History({ rows, m }: { rows: RecordPoint[]; m: Machine }) {
       ? ["mach" as const, "altitude_m" as const]
       : ["brake_Nm" as const, "load_pct" as const]),
     ...(m.kind === "stirling" ? [] : ["command_pct" as const]),
+    ...(
+      [
+        "solid_C",
+        "surface_C",
+        "growth_um",
+        "clearance_um",
+        "heatIn_W",
+        "heatOut_W",
+        "intake_C",
+        "exhaust_C",
+        "intake_kPa",
+        "exhaust_kPa",
+        "air_kg_s",
+        "out_kg_s",
+        "jet_m_s",
+        "bypass_kg_s",
+        "bypass_C",
+        "flux_T",
+        "emf_V",
+        "resistance_ohm",
+        "electrical_Hz",
+        "field_rpm",
+        "slip_pct",
+      ] as const
+    ).filter(
+      (key) =>
+        rows[0]?.[key] !== undefined &&
+        !(key === "slip_pct" && m.kind !== "induction") &&
+        !(electric(m) && (key === "surface_C" || key === "solid_C")),
+    ),
   ];
   const [field, set] = useState(fields[0]);
   const [cursor, seek] = useState(rows.length - 1);
   const xy = rows.map((row) => ({
     x: row.time_s - rows[0].time_s,
-    y: row[field],
+    y: row[field]!,
   }));
   const label = (s: string) =>
     s
@@ -712,7 +771,14 @@ export function History({ rows, m }: { rows: RecordPoint[]; m: Machine }) {
       .replace("pct", "%")
       .replace("_h", "/h")
       .replace("Nm", "N·m")
-      .replace("temperature · C", "winding · °C");
+      .replace("temperature · C", "winding · °C")
+      .replace(/ · C$/, " · °C")
+      .replace(" · kg_s", " · kg/s")
+      .replace(" · m_s", " · m/s")
+      .replace(" · um", " · µm")
+      .replace("ohm", "Ω")
+      .replace("heatIn", "heat in")
+      .replace("heatOut", "heat out");
   return (
     <div>
       <div className="pills">
@@ -745,7 +811,7 @@ export function History({ rows, m }: { rows: RecordPoint[]; m: Machine }) {
           />
           <p>
             At {fmt(rows[cursor].time_s, 2)} s · {label(field)} ={" "}
-            {fmt(rows[cursor][field], 3)}
+            {fmt(rows[cursor][field]!, 3)}
           </p>
         </>
       ) : (

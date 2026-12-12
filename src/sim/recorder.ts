@@ -1,7 +1,8 @@
 import type { Frame } from "./bench";
 import type { Params } from "./catalog";
 export function sample(f: Frame, p: Params) {
-  const { r } = f;
+  const { r, body } = f;
+  const { stream: s, field: b } = r;
   return {
     time_s: f.time,
     rpm: r.rpm,
@@ -10,7 +11,7 @@ export function sample(f: Frame, p: Params) {
     input_kW: r.input / 1000,
     efficiency_pct: r.efficiency * 100,
     current_A: r.current,
-    temperature_C: f.temp,
+    temperature_C: body.temp,
     fuel_kg_h: r.fuel * 3600,
     thrust_N: r.thrust,
     brake_Nm: f.load,
@@ -19,6 +20,44 @@ export function sample(f: Frame, p: Params) {
     mach: p.mach ?? 0,
     altitude_m: p.alt ?? 0,
     cut_mask: p.cut ?? 0,
+    material_index: p.material,
+    solid_C: body.temp,
+    surface_C: body.temp + body.gradient,
+    equilibrium_C: body.equilibrium,
+    heatIn_W: body.heatIn,
+    heatOut_W: body.heatOut,
+    growth_um: body.growth,
+    ...(body.clearance === undefined ? {} : { clearance_um: body.clearance }),
+    ...(s
+      ? {
+          ambient_C: s.ambient - 273.15,
+          intake_C: s.intakeT - 273.15,
+          exhaust_C: s.outletT - 273.15,
+          intake_kPa: s.intakeP / 1000,
+          exhaust_kPa: s.outletP / 1000,
+          air_kg_s: s.air,
+          out_kg_s: s.out,
+          ...(s.velocity === undefined ? {} : { jet_m_s: s.velocity }),
+          ...(s.bypassT === undefined
+            ? {}
+            : {
+                bypass_kg_s: s.bypass,
+                bypass_C: s.bypassT - 273.15,
+                bypass_m_s: s.bypassVelocity,
+              }),
+        }
+      : {}),
+    ...(b
+      ? {
+          flux_T: b.flux,
+          emf_V: b.emf,
+          resistance_ohm: b.resistance,
+          electrical_Hz: b.frequency,
+          field_rpm: b.fieldRPM,
+          slip_pct: b.slip * 100,
+          windingLoss_W: r.heat,
+        }
+      : {}),
   };
 }
 export type RecordPoint = ReturnType<typeof sample>;

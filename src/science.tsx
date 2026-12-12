@@ -112,7 +112,11 @@ function GasPath({ m, p, f }: Data) {
           ["Intake rise", s.intakeT - s.ambient, "K"],
           ["Fuel added", f.r.fuel * rate, unit, 3],
           ...(m.kind === "turbofan"
-            ? [["Bypass air", s.bypass ?? 0, unit, 2] as const]
+            ? [
+                ["Bypass air", s.bypass ?? 0, unit, 2] as const,
+                ["Bypass exit", deg(s.bypassT!), "°C"] as const,
+                ["Bypass speed", s.bypassVelocity!, "m/s"] as const,
+              ]
             : []),
           ...(jet
             ? [["Exit speed", s.velocity ?? 0, "m/s"] as const]
@@ -287,11 +291,15 @@ function Solid({ m, p, f }: Data) {
   const data: Fields = [
     ["Bulk temperature", b.temp, "°C"],
     ...(!e ? [["Hot face", b.temp + b.gradient, "°C"] as const] : []),
+    ["Heat input", b.heatIn, "W"],
+    ["Heat rejected", b.heatOut, "W"],
+    ["Heating rate", (b.heatIn - b.heatOut) / b.capacity, "K/s", 3],
     ["Time constant", b.tau, "s"],
     ["Thermal capacity", b.capacity, "J/K", 0],
     ["Modelled mass", b.mass * 1000, "g"],
     ["Growth over " + b.length + " mm", b.growth, "µm"],
   ];
+  if (b.biot !== undefined) data.push(["Biot number", b.biot, "", 3]);
   if (b.clearance !== undefined)
     data.push(["Diametral clearance", b.clearance, "µm"]);
   if (inertia)
@@ -348,6 +356,12 @@ function Solid({ m, p, f }: Data) {
         </div>
       </div>
       <Rows data={data} />
+      {b.biot !== undefined && b.biot > 0.1 && (
+        <p className="limit">
+          A large internal temperature gradient is possible. Treat the
+          single-node projection as a rough estimate.
+        </p>
+      )}
       {b.clearance !== undefined && b.clearance <= 0 && (
         <p className="limit">
           Estimated interference. The ideal shaft model continues to turn.

@@ -177,6 +177,8 @@ export function flight(m: Machine, p: Params) {
         air: valid ? core : 0,
         out: valid ? core + fuel : 0,
         bypass: valid ? core * b : 0,
+        bypassT: fan ? (valid ? tf - vf ** 2 / (2 * cp) : T) : undefined,
+        bypassVelocity: fan ? (valid ? vf : 0) : undefined,
         velocity: valid ? ve : 0,
       },
       stations,

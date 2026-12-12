@@ -137,3 +137,27 @@ test("tuning at rest changes heat transfer without advancing the wall temperatur
   near(t.body.temp, s.body.temp);
   near(t.time, s.time);
 });
+
+import { sample } from "../src/sim/recorder";
+test("heat balance matches the slope of each single-node thermal solution", () => {
+  for (const m of machines) {
+    const p = defaults(m),
+      f = initial(m, p),
+      b = f.body;
+    near(b.heatIn - b.heatOut, ((b.equilibrium - b.temp) * b.capacity) / b.tau);
+    const row = sample(f, p);
+    for (const [key, v] of Object.entries(row))
+      assert.ok(Number.isFinite(v), m.id + "." + key);
+    if (f.r.stream) near(row.exhaust_C! + 273.15, f.r.stream.outletT);
+    if (f.r.field) near(row.emf_V!, f.r.field.emf);
+  }
+});
+test("fan bypass conserves stagnation enthalpy through the cold nozzle", () => {
+  const m = getMachine("fan"),
+    p = defaults(m);
+  const res = evaluate(m, p, 0.78);
+  const fan = res.stations!.find((s) => s.label === "Fan")!;
+  const gas = res.stream!;
+  near(fan.temp, gas.bypassT! + gas.bypassVelocity! ** 2 / (2 * 1004.5));
+  near(gas.air * p.bypass, gas.bypass!);
+});
