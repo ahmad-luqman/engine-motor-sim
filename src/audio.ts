@@ -1,0 +1,62 @@
+import { electric, turbine, type Machine, type Params } from "./sim/catalog";
+import type { Result } from "./sim/common";
+export class Sound {
+  ctx = new AudioContext();
+  output = this.ctx.createGain();
+  tones: OscillatorNode[] = [];
+  noise = this.ctx.createGain();
+  filter = this.ctx.createBiquadFilter();
+  constructor() {
+    const c = this.ctx;
+    this.output.gain.value = 0;
+    this.output.connect(c.destination);
+    const buffer = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    const hiss = c.createBufferSource();
+    hiss.buffer = buffer;
+    hiss.loop = true;
+    hiss.connect(this.filter).connect(this.noise).connect(this.output);
+    hiss.start();
+    for (let i = 0; i < 6; i++) {
+      const o = c.createOscillator(),
+        gain = c.createGain();
+      gain.gain.value = 0.38 / (1 + i * 0.62);
+      o.connect(gain).connect(this.output);
+      o.start();
+      this.tones.push(o);
+    }
+  }
+  update(m: Machine, p: Params, r: Result, play: boolean) {
+    const c = this.ctx,
+      t = c.currentTime,
+      jet = turbine(m),
+      e = electric(m);
+    const hz =
+      (r.rpm / 60) *
+      (jet ? 3 : e ? p.pairs || 1 : m.kind === "stirling" ? 1 : m.n / 2);
+    this.tones.forEach((o, i) =>
+      o.frequency.setTargetAtTime(
+        Math.min(12000, hz * (i === 5 ? 0.5 : i + 1)),
+        t,
+        0.035,
+      ),
+    );
+    this.noise.gain.setTargetAtTime(jet ? 1.4 : e ? 0.045 : 0.48, t, 0.05);
+    this.filter.frequency.setTargetAtTime(
+      jet ? 1250 + p.throttle * 35 : 150 + hz * 4,
+      t,
+      0.04,
+    );
+    this.output.gain.setTargetAtTime(
+      play && (r.rpm || r.fuel)
+        ? (jet || e ? 0.055 : 0.145) * (0.32 + (p.throttle ?? 60) / 150)
+        : 0,
+      t,
+      0.035,
+    );
+  }
+  close() {
+    void this.ctx.close();
+  }
+}

@@ -1,0 +1,635 @@
+import { useMemo, useState } from "react";
+import { Download, ChartSpline, BookOpen, ArrowUpRight } from "lucide-react";
+import {
+  type Machine,
+  type Params,
+  getMachine,
+  piston,
+  jet,
+  aviation,
+  electric,
+} from "./sim/catalog";
+import { type Point, type Frame, sweep } from "./sim/bench";
+import { mod, clamp } from "./sim/common";
+import { chemistry } from "./sim/thermal";
+import { cycleTrace } from "./sim/traces";
+import { colors, fmt, csv } from "./widgets";
+import type { Setup } from "./main";
+import "./pages.css";
+type Props = { m: Machine; p: Params; f: Frame; curve: Point[] };
+type Field = "power" | "torque" | "efficiency" | "thrust" | "fuel" | "rpm";
+const units = {
+  power: "kW",
+  torque: "N·m",
+  efficiency: "%",
+  thrust: "N",
+  fuel: "kg/h",
+  rpm: "rpm",
+};
+const titles = {
+  power: "Power",
+  torque: "Torque",
+  efficiency: "Efficiency",
+  thrust: "Net thrust",
+  fuel: "Fuel flow",
+  rpm: "Speed",
+};
+type XY = { x: number; y: number };
+function Plot({
+  series,
+  xLabel,
+  yLabel,
+  index,
+  select,
+}: {
+  series: XY[][];
+  xLabel: string;
+  yLabel: string;
+  index: number;
+  select?: (i: number) => void;
+}) {
+  const points = series.flat(),
+    x = Math.max(...points.map((a) => a.x), 0.001),
+    y = Math.max(...points.map((a) => a.y), 0.001),
+    lo = Math.min(0, ...points.map((a) => a.y));
+  const X = (n: number) => 66 + (664 * n) / x,
+    Y = (n: number) => 269 - (240 * (n - lo)) / (y - lo);
+  const selected = series[0][index];
+  return (
+    <svg
+      className="plot"
+      viewBox="0 0 760 326"
+      onPointerMove={(event) => {
+        if (!select) return;
+        const pt = new DOMPoint(event.clientX, event.clientY).matrixTransform(
+          event.currentTarget.getScreenCTM()!.inverse(),
+        );
+        select(Math.round(clamp((pt.x - 66) / 664) * (series[0].length - 1)));
+      }}
+    >
+      {[0, 0.2, 0.4, 0.6, 0.8, 1].map((t) => (
+        <g key={t}>
+          <path
+            d={"M66 " + (269 - 240 * t) + "h664 M" + X(x * t) + " 29v240"}
+            stroke="#30343e"
+            strokeWidth="1"
+          />
+          <text x={56} y={273 - 240 * t} textAnchor="end">
+            {fmt(lo + (y - lo) * t, y - lo < 10 ? 2 : y - lo < 100 ? 1 : 0)}
+          </text>
+          <text x={X(x * t)} y={290} textAnchor="middle">
+            {fmt(x * t, x < 5 ? 2 : 0)}
+          </text>
+        </g>
+      ))}
+      <text x="66" y="17">
+        {yLabel}
+      </text>
+      <text x="398" y="317" textAnchor="middle">
+        {xLabel}
+      </text>
+      {series.map((s, i) => (
+        <polyline
+          key={i}
+          points={s
+            .map((pt) => X(pt.x).toFixed(2) + "," + Y(pt.y).toFixed(2))
+            .join(" ")}
+          stroke={colors[i]}
+          strokeWidth="2.5"
+          strokeLinejoin="round"
+          fill="none"
+        />
+      ))}
+      {selected && (
+        <>
+          <path
+            d={"M" + X(selected.x) + " 29v240"}
+            stroke="#949aa8"
+            strokeDasharray="4 5"
+            strokeWidth="1"
+          />
+          <circle
+            cx={X(selected.x)}
+            cy={Y(selected.y)}
+            r="5"
+            fill={colors[0]}
+            stroke="#16171a"
+          />
+        </>
+      )}
+    </svg>
+  );
+}
+export function Dyno({
+  m,
+  p,
+  f,
+  curve,
+  saved,
+  save,
+}: Props & { saved: Setup[]; save: () => void }) {
+  const flight = aviation(m);
+  const fields: Field[] = jet(m)
+    ? ["thrust", "power", "fuel", "efficiency"]
+    : m.kind === "turboshaft"
+      ? ["power", "torque", "fuel", "efficiency"]
+      : [
+          "torque",
+          "power",
+          "efficiency",
+          ...(piston(m) ? ["fuel" as const] : []),
+        ];
+  const [metric, set] = useState<Field>(fields[0]),
+    [comparison, compare] = useState<Setup>(),
+    [index, select] = useState(60);
+  const field = fields.includes(metric) ? metric : fields[0];
+  const options = saved.filter(
+    (item) =>
+      aviation(getMachine(item.id)) === flight &&
+      jet(getMachine(item.id)) === jet(m) &&
+      (field !== "fuel" || piston(getMachine(item.id)) || flight),
+  );
+  const reference =
+    comparison && options.includes(comparison) ? comparison : undefined;
+  const other = useMemo(
+    () => (reference ? sweep(getMachine(reference.id), reference.p) : null),
+    [reference],
+  );
+  const rows = other ? [curve, other] : [curve];
+  const series = rows.map((c) => c.map((pt) => ({ x: pt.x, y: pt[field] })));
+  const unit = units[field],
+    xUnit = flight ? "Mach" : "rpm";
+  const x = curve[index].x;
+  return (
+    <section className="page">
+      <div className="pageTop">
+        <button
+          className="text"
+          onClick={() =>
+            csv(
+              rows.flatMap((row, i) => row.map((pt) => ({ setup: i, ...pt }))),
+              m.id + "-dyno",
+            )
+          }
+        >
+          <Download />
+          Export CSV
+        </button>
+      </div>
+      <div className="pageBody">
+        <h1>
+          <ChartSpline />
+          {flight ? "Flight envelope" : "Dynamometer"}
+        </h1>
+        <p>
+          {flight
+            ? "Sweep flight speed at the current altitude and throttle."
+            : "Steady shaft output at each commanded speed. The dynamometer replaces the external brake."}
+          {electric(m) && " Windings start at ambient temperature."}
+        </p>
+        <div className="chartControls">
+          <div className="pills">
+            {fields.map((k) => (
+              <button
+                key={k}
+                className={field === k ? "selected" : ""}
+                onClick={() => set(k)}
+              >
+                {titles[k]}
+              </button>
+            ))}
+          </div>
+          {options.length ? (
+            <select
+              aria-label="Compare saved setup"
+              value={reference ? options.indexOf(reference) : -1}
+              onChange={(e) => compare(options[+e.target.value])}
+            >
+              <option value="-1">Compare setup</option>
+              {options.map((s, i) => (
+                <option key={i} value={i}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <button className="text" onClick={save}>
+              Save baseline
+            </button>
+          )}
+        </div>
+        <div className="chartBox">
+          <div className="legend">
+            <b>
+              {fmt(x, flight ? 2 : 0)} {xUnit}
+            </b>
+            {series.map((row, i) => {
+              const nearest = row.reduce((a, b) =>
+                Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a,
+              );
+              return (
+                <span key={i} style={{ color: colors[i] }}>
+                  {i ? reference?.name : m.name} ·{" "}
+                  {x > row.at(-1)!.x ? "—" : fmt(nearest.y) + " " + unit}
+                </span>
+              );
+            })}
+          </div>
+          <Plot
+            series={series}
+            xLabel={flight ? "Flight Mach number" : "Shaft speed (rpm)"}
+            yLabel={titles[field] + " (" + unit + ")"}
+            index={index}
+            select={select}
+          />
+          <input
+            type="range"
+            aria-label="Probe sweep"
+            value={index}
+            min={0}
+            max={120}
+            onChange={(e) => select(+e.target.value)}
+          />
+        </div>
+        <div className="peaks">
+          {fields.map((k) => {
+            const best = curve.reduce((a, b) => (b[k] > a[k] ? b : a));
+            return (
+              <div key={k}>
+                Peak {titles[k].toLowerCase()}
+                <b>
+                  {fmt(best[k])} {units[k]}
+                </b>
+                at {fmt(best.x, flight ? 2 : 0)} {xUnit}
+              </div>
+            );
+          })}
+        </div>
+        <p>
+          Live point · {fmt(flight ? p.mach : f.r.rpm, flight ? 2 : 0)} {xUnit}.
+          The probe reads the nearest sampled point on each curve. Save a setup
+          to overlay it after tuning.
+        </p>
+      </div>
+    </section>
+  );
+}
+function Table({ f }: { f: Frame }) {
+  return (
+    <div className="readings">
+      {[
+        ...f.r.details,
+        ["Conversion efficiency", 100 * f.r.efficiency, "%"] as const,
+        ["Input power", f.r.input / 1000, "kW"] as const,
+      ].map(([name, v, u]) => (
+        <div key={name}>
+          {name}
+          <b>
+            {fmt(v, Math.abs(v) < 0.1 ? 4 : 2)} {u}
+          </b>
+        </div>
+      ))}
+    </div>
+  );
+}
+function Cycle({ m, p, f }: Props) {
+  const [state, set] = useState("Pressure–volume");
+  const pts = cycleTrace(m, p, f.r);
+  const pv = state === "Pressure–volume",
+    temp = state === "Temperature";
+  const index = Math.floor(mod(f.angle, pts.length));
+  return (
+    <div className="cycle">
+      <div className="pills">
+        {["Pressure–volume", "Pressure", "Temperature", "Torque"].map((k) => (
+          <button
+            key={k}
+            className={state === k ? "selected" : ""}
+            onClick={() => set(k)}
+          >
+            {k}
+          </button>
+        ))}
+        <button onClick={() => csv(pts, m.id + "-cycle")}>
+          <Download />
+          CSV
+        </button>
+      </div>
+      <Plot
+        series={[
+          pts.map((v) => ({
+            x: pv ? v.volume : v.x,
+            y: temp ? v.temp : state === "Torque" ? v.torque : v.pressure,
+          })),
+        ]}
+        xLabel={pv ? "Volume (cm³)" : "Crank angle (°)"}
+        yLabel={
+          temp
+            ? "Temperature (K)"
+            : state === "Torque"
+              ? "Net torque (N·m)"
+              : "Pressure (bar)"
+        }
+        index={index}
+      />
+      <div className="legend">
+        <b>{index}°</b>
+        <span>{fmt(pts[index].volume)} cm³</span>
+        <span>{fmt(pts[index].pressure, 2)} bar</span>
+        <span>{fmt(pts[index].temp, 0)} K</span>
+      </div>
+      <p>
+        {piston(m)
+          ? "Pressure, temperature and volume refer to cylinder 1."
+          : "The helium charge shares a common pressure."}{" "}
+        Torque includes all cylinders. The main display reports cycle means for
+        the shaft and instantaneous values on the traces.
+      </p>
+    </div>
+  );
+}
+export function Readings(props: Props) {
+  return (
+    <div>
+      {props.f.r.cycle.length > 0 ? (
+        <Cycle {...props} />
+      ) : (
+        <p>
+          Traces show the steady {aviation(props.m) ? "Mach" : "speed"} sweep.
+          Use the Dyno tab to probe the curves.
+        </p>
+      )}
+      <Table f={props.f} />
+    </div>
+  );
+}
+type Lesson = [string, string, string];
+function lessons({ m, p, f }: Props): Lesson[] {
+  const k = m.kind,
+    r = f.r;
+  const common: Lesson = [
+    "Rotating inertia",
+    "J dω/dt = τshaft − τbrake",
+    "Torque changes angular momentum. Increasing inertia slows acceleration. A quadratic brake absorbs more torque as speed rises. Try stepping the throttle, then double the inertia and repeat.",
+  ];
+  const power: Lesson = [
+    "Shaft power",
+    "P = τω = τ × 2π × rpm / 60",
+    fmt(r.torque, 2) +
+      " N·m at " +
+      fmt(r.rpm, 0) +
+      " rpm delivers " +
+      fmt(r.power / 1000, 2) +
+      " kW. Torque alone transfers no energy at zero speed.",
+  ];
+  if (piston(m)) {
+    const mix = chemistry(m, p);
+    return [
+      [
+        "Slider-crank geometry",
+        "s = r(1 − cos θ) + L − √(L² − r² sin² θ)",
+        "A " +
+          fmt(p.stroke / 2, 1) +
+          " mm crank radius and " +
+          p.rod +
+          " mm rod set the piston position. The bore sets its area. Increase stroke and watch swept volume grow on the loop.",
+      ],
+      [
+        "The four strokes",
+        "Intake → compression → expansion → exhaust",
+        "Each stroke spans 180°. The crank turns twice per cycle. Firing order is " +
+          m.order.join(" → ") +
+          ", with " +
+          fmt(720 / m.n, 0) +
+          "° between power strokes. The animation speed affects only the displayed angle.",
+      ],
+      [
+        "Fuel chemistry",
+        mix.formula +
+          " + " +
+          mix.oxygen +
+          " O₂ → " +
+          (mix.C ? mix.C + " CO₂ + " : "") +
+          mix.H / 2 +
+          " H₂O",
+        mix.name +
+          " requires " +
+          fmt(mix.stoich, 2) +
+          " kg of dry air per kg of fuel at stoichiometry. Its assumed lower heating value is " +
+          mix.lhv +
+          " MJ/kg. λ scales air demand." +
+          (k === "diesel"
+            ? " Injection quantity also scales with throttle."
+            : "") +
+          " For rich mixtures, available oxygen limits the completely burned fraction. Predicted products omit dissociation, CO and NOₓ.",
+      ],
+      [
+        "Heat release",
+        "xᵦ = (1 − exp(−5u³)) / (1 − exp(−5))",
+        "A normalized Wiebe law spreads combustion across the burn interval. u runs from 0 to 1 starting at " +
+          (360 - p.advance) +
+          "°. Advance the start and watch peak pressure shift relative to top dead center. Early pressure can oppose compression.",
+      ],
+      [
+        "Work and efficiency",
+        "ΔU = Q − ∫p dV     W = ∮p dV",
+        "The enclosed loop area measures indicated work. Friction reduces useful shaft power. Charge mass uses an empirical filling curve, and heat retention is prescribed. This single-zone model excludes knock and detailed valve flow.",
+      ],
+      power,
+      ...(k === "prop" ? [propLesson] : [common]),
+    ];
+  }
+  if (k === "stirling")
+    return [
+      [
+        "Isothermal expansion",
+        "p = nR / (Vₕ/Tₕ + V𝚌/T𝚌 + Vᵣ/Tᵣ)",
+        "Two pistons share helium at a common pressure and move 90° apart. Expansion on the hot side produces more work than cold compression consumes. The model assumes instantaneous heat exchange.",
+      ],
+      [
+        "Heat recovery",
+        "ηCarnot = 1 − T𝚌/Tₕ",
+        "At these temperatures the reversible ceiling is " +
+          fmt(100 * (1 - p.cold / p.hot)) +
+          "%. Reduce regenerator effectiveness to increase external heat demand while keeping the idealized pressure loop fixed.",
+      ],
+      power,
+      common,
+    ];
+  if (electric(m))
+    return [
+      k === "induction"
+        ? [
+            "Rotating field",
+            "s = 1 − ω / ωsync     ωsync = 2πf / pole pairs",
+            "The rotating field induces cage currents. At " +
+              fmt((60 * p.freq) / p.pairs, 0) +
+              " rpm the rotor matches field speed and torque vanishes. Above synchronous speed the machine generates. The series equivalent circuit neglects magnetizing current.",
+          ]
+        : k === "pmsm"
+          ? [
+              "Field-oriented drive",
+              "τ = 3/2 × pole pairs × ψ × iq",
+              "A surface permanent magnet rotor follows a synchronous field. The controller commands q-axis current with zero d-axis current. Bus voltage limits the current available at high speed. No field weakening is assumed.",
+            ]
+          : [
+              "Electromagnetic torque",
+              "V = Ri + L di/dt + kω     τ = ki",
+              "Back EMF increases with speed. A current-limited drive reduces torque near the no-load speed. " +
+                (k === "bldc"
+                  ? "This brushless model averages over electronic commutation. The pole count changes electrical frequency at fixed motor constant."
+                  : "A mechanical commutator switches rotor windings."),
+            ],
+      [
+        "Copper heating",
+        "R(T) = R₂₀ [1 + 0.00393(T − 20)]",
+        "Winding loss scales with current squared. The thermal mass stores heat while a linear cooling term rejects it. Increase load and watch the winding temperature rise. Inverter and core losses are omitted.",
+      ],
+      power,
+      common,
+    ];
+  return [
+    [
+      "Inlet conditions",
+      "Tₜ = T (1 + 0.2 M²)",
+      "The atmosphere changes with altitude. Slowing the incoming stream raises stagnation temperature. Pressure recovery accounts for inlet losses. Compare takeoff with cruise on the flight envelope.",
+    ],
+    k === "ramjet"
+      ? [
+          "Ram compression",
+          "pₜ / p = (1 + 0.2 M²)³·⁵",
+          "There is no driven compressor. Flight must provide enough recovered pressure for the burner and nozzle. At rest there is no captured mass flow and no thrust.",
+        ]
+      : [
+          "Core work balance",
+          "ṁgas cₚ ΔTturbine ηmech = Pcompressor + Pfan",
+          "The turbine pays for the upstream pressure rise. Raise compressor pressure ratio at fixed burner temperature and observe the pressure remaining for expansion. Spool speed and corrected flow are approximate design schedules.",
+        ],
+    [
+      "Fuel and heat",
+      "f = cₚ,g (T₄ − T₃) / (ηburn LHV − cₚ,g T₄)",
+      "Jet fuel supplies 43 MJ/kg in this model. An idealized burner loses 5% of total pressure. Constant heat capacities and an ideal fully expanded nozzle simplify the gas path.",
+    ],
+    [
+      "Momentum",
+      "F = ṁout Vout − ṁin Vflight",
+      "Net thrust accounts for incoming air momentum and the extra fuel mass. " +
+        (k === "turbofan"
+          ? "A separate bypass stream accelerates additional air. Change bypass ratio and check the turbine work penalty."
+          : "At static conditions useful flight power is zero even when thrust is large."),
+    ],
+    ...(k === "turboprop" ? [propLesson] : k === "turboshaft" ? [power] : []),
+  ];
+}
+const propLesson: Lesson = [
+  "Propeller disk",
+  "P = 2ρA vᵢ (V + vᵢ)²",
+  "An actuator disk accelerates air through an induced velocity vᵢ. Solving for that velocity gives thrust even at zero airspeed. A larger disk can move more air with less induced loss. The blades illustrate the disk and do not resolve local airfoil lift.",
+];
+export function Learn(props: Props) {
+  const { m, f } = props;
+  const link = piston(m)
+    ? "https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/engine-thermodynamic-analysis/"
+    : m.kind === "stirling"
+      ? "https://people.ohio.edu/urieli/stirling/isothermal/Schmidt.html"
+      : electric(m)
+        ? m.kind === "induction"
+          ? "https://www.mathworks.com/help/simscape-electrical/ref/simplifiedinductionmotor.html"
+          : "https://ctms.engin.umich.edu/CTMS/index.php?example=MotorSpeed&section=SystemModeling"
+        : "https://www.grc.nasa.gov/www/k-12/airplane/thsum.html";
+  return (
+    <section className="page">
+      <div className="pageTop">
+        <a href={link} target="_blank" rel="noreferrer">
+          Reference <ArrowUpRight />
+        </a>
+      </div>
+      <div className="pageBody">
+        <h1>
+          <BookOpen />
+          How it works
+        </h1>
+        <p>{m.name} · Adjust the parameters to explore each equation.</p>
+        {f.r.cycle.length > 0 && <Cycle {...props} />}
+        {lessons(props).map(([title, formula, body], i) => (
+          <article key={title}>
+            <h3>
+              <span>{String(i + 1).padStart(2, "0")}</span>
+              {title}
+            </h3>
+            <code>{formula}</code>
+            <p>{body}</p>
+          </article>
+        ))}
+        <h3>Calculated values</h3>
+        <Table f={f} />
+      </div>
+    </section>
+  );
+}
+export function partInfo(part: string, m: Machine) {
+  const info: Record<string, string> = {
+    Flywheel:
+      "Stores kinetic energy between power strokes. Its inertia limits how quickly speed changes.",
+    Piston:
+      "Gas pressure acts over the crown area. The wrist pin transfers the force to the connecting rod.",
+    Crankshaft:
+      "Offset journals convert piston force into torque. Leverage vanishes at top and bottom dead center.",
+    "Connecting rod":
+      "Links the wrist pin to the crank journal. A shorter rod increases angularity and changes piston dwell.",
+    "Timing belt":
+      "Drives the camshafts at half crankshaft speed so each valve opens once in two revolutions.",
+    Camshaft:
+      "The lobes open the intake and exhaust valves in time with the four strokes.",
+    "Spark plug": "Ignites the compressed mixture near the end of compression.",
+    Injector:
+      "Meters fuel into hot compressed air. The model sets combustion timing with the injection control.",
+    "Cylinder liner":
+      "Guides the piston and forms the chamber wall. Blue indicates fresh charge and orange indicates expansion.",
+    Counterweight:
+      "Balances part of the rotating and reciprocating mass on the opposite side of the crank.",
+    "Intake valve": "Opens on the intake stroke to admit fresh charge.",
+    "Exhaust valve": "Opens to let burned gas leave as the piston rises.",
+    Rotor:
+      "The rotating part transfers electromagnetic torque to the output shaft.",
+    Stator:
+      "The stationary magnetic circuit surrounds the rotor and closes the flux path.",
+    "Copper windings":
+      "Current in copper produces magnetic flux and resistive heating.",
+    Windings:
+      "Insulated turns produce magnetic flux. Winding resistance increases with temperature.",
+    "Squirrel cage":
+      "Slip induces currents in the conducting bars, producing rotor torque.",
+    Fan: "Accelerates a large bypass stream around the core. It draws power from the turbine.",
+    Compressor: "Rotating blade rows supply work to compress the incoming air.",
+    Combustor:
+      "Fuel increases gas enthalpy while a small total pressure loss accompanies combustion.",
+    Turbine:
+      "Expanding hot gas turns blades that drive the compressor and any external load.",
+    Nozzle: "Expands the remaining gas pressure into exhaust velocity.",
+    Propeller:
+      "Transfers shaft work to the air. Thrust depends on power, disk area and air density.",
+    Inlet: "Decelerates the incoming flow before compression.",
+    "Crank pulley":
+      "The crank nose delivers rotary motion and drives the timing system.",
+    "Cylinder head":
+      "Seals the combustion chambers and supports the ports and valve train.",
+    "Cam lobe":
+      "The eccentric profile converts shaft rotation into valve lift.",
+    Housing:
+      "Protects the stator and increases the surface area available for cooling.",
+    "Output shaft": "Transmits torque from the rotor to the load.",
+    "End bell":
+      "Locates the bearing and holds the rotor concentric with the stator.",
+  };
+  return (
+    info[part] ??
+    (part.startsWith("Cylinder ")
+      ? "Firing order " +
+        m.order.join(" → ") +
+        ". Each cylinder follows a 720° sequence."
+      : "Select Learn to explore the operating equations for the " +
+        m.name +
+        ".")
+  );
+}

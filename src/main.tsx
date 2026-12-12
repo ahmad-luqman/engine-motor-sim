@@ -1,0 +1,516 @@
+import { createRoot } from "react-dom/client";
+import { useEffect, useState, useRef, useMemo } from "react";
+import {
+  BookOpen,
+  Box,
+  ChartSpline,
+  FolderOpen,
+  Volume2,
+  VolumeX,
+  ChevronDown,
+  Tags,
+  Maximize,
+  Minimize,
+  Scan,
+  Pause,
+  Play,
+  RotateCcw,
+  StepForward,
+  Layers,
+  Boxes,
+  Trash2,
+  X,
+  Camera,
+  Check,
+  Mouse,
+  Keyboard,
+  SlidersHorizontal,
+} from "lucide-react";
+import "@fontsource-variable/inter";
+import "@fontsource-variable/jetbrains-mono";
+import "./style.css";
+import { Stage } from "./scene/stage";
+import type { View } from "./scene/parts";
+import {
+  getMachine,
+  defaults,
+  aviation,
+  piston,
+  electric,
+  displacement,
+  controls,
+  type Machine,
+  type Params,
+} from "./sim/catalog";
+import { initial, advance, sweep, evaluate } from "./sim/bench";
+import { Library, MachineIcon, Modal, Parameters, Telemetry } from "./widgets";
+import { Sound } from "./audio";
+import { Dyno, Learn, Readings, partInfo } from "./pages";
+export type Setup = { name: string; id: string; p: Params };
+const storage = "torquelab.setups.1";
+function readSaved(): Setup[] {
+  try {
+    const items: Setup[] = JSON.parse(localStorage.getItem(storage) || "[]");
+    return items.filter(
+      (v) =>
+        typeof v.name === "string" &&
+        v.id === getMachine(v.id).id &&
+        controls(getMachine(v.id)).every((s) =>
+          s.items.every(
+            (c) =>
+              Number.isFinite(v.p[c.key]) &&
+              v.p[c.key] >= c.min &&
+              v.p[c.key] <= c.max,
+          ),
+        ),
+    );
+  } catch {
+    return [];
+  }
+}
+const pages = ["Simulator", "Dyno", "Learn"];
+const views: View[] = ["Cutaway", "Assembled", "Exploded"];
+function App() {
+  const [m, setMachine] = useState(() => getMachine(location.hash.slice(1)));
+  const [p, setParams] = useState(() => defaults(m));
+  const [page, setPage] = useState(0),
+    [modal, show] = useState(""),
+    [play, setPlay] = useState(true),
+    [rate, setRate] = useState(1 / 64),
+    [audio, toggle] = useState(false);
+  const [full, expand] = useState(false),
+    [labels, label] = useState(false),
+    [part, pick] = useState(""),
+    [view, setView] = useState<View>("Cutaway");
+  const [saved, setSaved] = useState(readSaved),
+    [name, setName] = useState(""),
+    [error, warn] = useState(""),
+    [renderError, fail] = useState(false);
+  const frame = useRef(initial(m, p)),
+    [f, update] = useState(frame.current);
+  const canvas = useRef<HTMLCanvasElement>(null),
+    layer = useRef<HTMLDivElement>(null),
+    stage = useRef<Stage | null>(null),
+    sound = useRef<Sound | null>(null);
+  const curve = useMemo(() => sweep(m, p), [m, p]);
+  const close = () => show("");
+  function choose(item: Machine, q = defaults(item)) {
+    frame.current = initial(item, q);
+    setMachine(item);
+    setParams(q);
+    update(frame.current);
+    pick("");
+    close();
+    setView("Cutaway");
+    history.replaceState(null, "", "#" + item.id);
+  }
+  const save = () => {
+    warn("");
+    setName(m.name + " #" + (saved.length + 1));
+    show("Save setup");
+  };
+  const store = (items: Setup[]) => {
+    try {
+      localStorage.setItem(storage, JSON.stringify(items));
+      setSaved(items);
+      return true;
+    } catch {
+      warn("Browser storage unavailable.");
+      return false;
+    }
+  };
+  function reset() {
+    frame.current = initial(m, p);
+    update(frame.current);
+    stage.current?.draw(frame.current, true);
+  }
+  function step() {
+    setPlay(false);
+    const current = frame.current;
+    frame.current = { ...current, angle: (current.angle + 5) % 720 };
+    stage.current?.draw(frame.current, true);
+    update(frame.current);
+  }
+  useEffect(() => {
+    if (!canvas.current || !layer.current) return;
+    try {
+      stage.current = new Stage(canvas.current, layer.current, pick);
+    } catch {
+      fail(true);
+    }
+    return () => stage.current?.destroy();
+  }, []);
+  const prev = useRef("");
+  useEffect(() => {
+    const key = m.id + view;
+    stage.current?.build(m, p, view, key !== prev.current);
+    prev.current = key;
+    pick("");
+  }, [m, view, p.bore, p.stroke, p.rod, p.cr, p.pairs, p.diameter]);
+  useEffect(() => {
+    if (stage.current) {
+      stage.current.labels = labels;
+      stage.current.dirty = true;
+    }
+  }, [labels]);
+  useEffect(() => {
+    const listener = (e: KeyboardEvent) => {
+      if (
+        modal ||
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLSelectElement
+      )
+        return;
+      if (e.key === "Escape") {
+        expand(false);
+        pick("");
+      }
+      if (e.code === "Space" && !(e.target instanceof HTMLButtonElement)) {
+        e.preventDefault();
+        setPlay((v) => !v);
+      }
+      if (e.key === ".") step();
+      if (e.key === "r") reset();
+      if (e.key === "l") label((v) => !v);
+      if (e.key === "?") show("Keyboard shortcuts");
+    };
+    window.addEventListener("keydown", listener);
+    return () => window.removeEventListener("keydown", listener);
+  });
+  useEffect(() => {
+    if (!play) {
+      const old = frame.current;
+      frame.current = {
+        ...old,
+        r: evaluate(m, p, aviation(m) ? p.mach : old.r.rpm, old.temp),
+      };
+      update(frame.current);
+      stage.current?.draw(frame.current, true);
+    }
+    let id = 0,
+      last = performance.now(),
+      report = 0;
+    const tick = (t: number) => {
+      const dt = Math.max(0, Math.min(0.1, (t - last) / 1000));
+      last = t;
+      if (play) frame.current = advance(m, p, frame.current, dt, rate);
+      if (!page) stage.current?.draw(frame.current, play);
+      if (t - report > 65) {
+        report = t;
+        if (play) update(frame.current);
+        sound.current?.update(
+          m,
+          p,
+          frame.current.r,
+          play && audio && !document.hidden,
+        );
+      }
+      id = requestAnimationFrame(tick);
+    };
+    id = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(id);
+  }, [m, p, play, rate, audio, page]);
+  function screenshot() {
+    if (stage.current) {
+      stage.current.draw(frame.current, true);
+      const a = document.createElement("a");
+      a.href = canvas.current!.toDataURL();
+      a.download = m.id + "-" + view + ".png";
+      a.click();
+    }
+  }
+  const desc = piston(m)
+    ? displacement(m, p).toFixed(1) +
+      " L  ·  " +
+      (m.kind === "diesel"
+        ? "Diesel"
+        : ["Gasoline", "Ethanol", "Methane", "Hydrogen"][p.fuel]) +
+      "  ·  4-stroke"
+    : electric(m)
+      ? p.voltage +
+        " V  ·  " +
+        (m.kind === "dc" ? "Brushed" : p.pairs * 2 + " poles")
+      : aviation(m)
+        ? "Mach " + p.mach.toFixed(2) + "  ·  " + p.alt + " m"
+        : "Helium  ·  " + p.charge + " bar";
+  const shared = { m, p, f, curve };
+  return (
+    <div className={"app " + (full ? "expanded" : "")}>
+      <header>
+        <div className="logo">
+          <img src="/mark.svg" alt="" />
+          TorqueLab
+        </div>
+        <nav>
+          {pages.map((v, i) => {
+            const Icon = [Box, ChartSpline, BookOpen][i];
+            return (
+              <button
+                key={v}
+                className={page === i ? "active" : ""}
+                onClick={() => setPage(i)}
+              >
+                <Icon />
+                {v}
+              </button>
+            );
+          })}
+        </nav>
+        <div className="actions">
+          <button
+            title={audio ? "Mute sound" : "Enable sound"}
+            className={audio ? "on" : ""}
+            onClick={() => {
+              if (!sound.current) sound.current = new Sound();
+              void sound.current.ctx.resume();
+              toggle(!audio);
+            }}
+          >
+            {audio ? <Volume2 /> : <VolumeX />}
+          </button>
+          <button
+            className="shortcuts"
+            title="Keyboard shortcuts"
+            onClick={() => show("Keyboard shortcuts")}
+          >
+            <Keyboard />
+          </button>
+          <button
+            className="saved"
+            onClick={() => {
+              warn("");
+              show("Saved setups");
+            }}
+          >
+            <FolderOpen />
+            <span>My setups</span>
+          </button>
+        </div>
+      </header>
+      <main>
+        <div className="work">
+          <div className={"viewport " + (page ? "hidden" : "")}>
+            <div className="floor"></div>
+            <div className="shadow"></div>
+            <canvas ref={canvas} aria-label="3D machine assembly" />
+            {renderError && (
+              <p className="no3d">
+                WebGL 2 is unavailable. The solver, dyno and data tools remain
+                active.
+              </p>
+            )}
+            <div
+              ref={layer}
+              className={"labels " + (labels ? "visible" : "")}
+            />
+            <div className="views">
+              {views.map((s, i) => {
+                const Icon = [Layers, Box, Boxes][i];
+                return (
+                  <button
+                    className={s === view ? "current" : ""}
+                    key={s}
+                    onClick={() => setView(s)}
+                    title={s}
+                  >
+                    <Icon />
+                    <span>{s}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="tools">
+              <button
+                title="Reset camera"
+                onClick={() => stage.current?.home()}
+              >
+                <Scan />
+              </button>
+              <button
+                className={labels ? "on" : ""}
+                title="Part labels (L)"
+                onClick={() => label(!labels)}
+              >
+                <Tags />
+              </button>
+              <button title="Save transparent PNG" onClick={screenshot}>
+                <Camera />
+              </button>
+              <button
+                title={full ? "Exit focus mode" : "Focus mode"}
+                onClick={() => expand(!full)}
+              >
+                {full ? <Minimize /> : <Maximize />}
+              </button>
+            </div>
+            <div className="status">
+              <i className={play ? "" : "paused"} />
+              {play ? "Running" : "Paused"}
+              {f.r.warning && <span>{f.r.warning}</span>}
+            </div>
+            <div className="playback">
+              <button title="Restart" onClick={reset}>
+                <RotateCcw />
+              </button>
+              <button
+                className="transport"
+                title={play ? "Pause" : "Play"}
+                onClick={() => setPlay(!play)}
+              >
+                {play ? (
+                  <Pause fill="currentColor" />
+                ) : (
+                  <Play fill="currentColor" />
+                )}
+              </button>
+              <button title="Step 5°" onClick={step}>
+                <StepForward />
+              </button>
+              <div className="divider" />
+              <label title="Visual shaft speed">
+                <select
+                  aria-label="Visual shaft speed"
+                  value={rate}
+                  onChange={(e) => setRate(+e.target.value)}
+                >
+                  {[256, 128, 64, 32, 16, 8, 4, 2, 1].map((n) => (
+                    <option key={n} value={1 / n}>
+                      {n === 1 ? "1" : "1/" + n}×
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown />
+              </label>
+            </div>
+            <div className="orbitHint">
+              <Mouse />
+              Drag to orbit
+            </div>
+            {part && (
+              <div className="part">
+                <button title="Dismiss" onClick={() => pick("")}>
+                  <X />
+                </button>
+                <b>{part}</b>
+                <p>{partInfo(part, m)}</p>
+              </div>
+            )}
+          </div>
+          <button
+            className="machine"
+            onClick={() => show("Select machine")}
+            title="Select machine"
+          >
+            <div>
+              <MachineIcon m={m} />
+            </div>
+            <span>
+              {m.name}
+              <small>{desc}</small>
+            </span>
+            <ChevronDown />
+          </button>
+          {page === 0 ? (
+            <Telemetry {...shared} open={() => show("Measurements")} />
+          ) : page === 1 ? (
+            <Dyno {...shared} saved={saved} save={save} />
+          ) : (
+            <Learn {...shared} />
+          )}
+        </div>
+        <Parameters m={m} p={p} set={setParams} save={save} />
+      </main>
+      {modal && (
+        <Modal
+          title={modal}
+          close={close}
+          wide={modal === "Select machine" || modal === "Measurements"}
+        >
+          {modal === "Select machine" && <Library m={m} choose={choose} />}
+          {modal === "Save setup" && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (
+                  name.trim() &&
+                  store([...saved, { name: name.trim(), p, id: m.id }])
+                )
+                  show("Saved setups");
+              }}
+            >
+              <label>
+                Setup name
+                <input
+                  maxLength={50}
+                  required
+                  autoFocus
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </label>
+              <button className="primary" disabled={!name.trim()}>
+                <Check />
+                Save locally
+              </button>
+            </form>
+          )}
+          {modal === "Saved setups" && (
+            <div className="savedList">
+              {!saved.length && (
+                <p>
+                  Save your first setup to reload it here or compare it on the
+                  dyno.
+                </p>
+              )}
+              {saved.map((s, i) => (
+                <div key={i}>
+                  <button onClick={() => choose(getMachine(s.id), s.p)}>
+                    <MachineIcon m={getMachine(s.id)} />
+                    <span>
+                      {s.name}
+                      <small>{getMachine(s.id).name}</small>
+                    </span>
+                  </button>
+                  <button
+                    title="Delete setup"
+                    onClick={() => store(saved.filter((_, j) => j !== i))}
+                  >
+                    <Trash2 />
+                  </button>
+                </div>
+              ))}
+              <button className="primary" onClick={save}>
+                Save current setup
+              </button>
+            </div>
+          )}
+          {modal === "Measurements" && <Readings {...shared} />}
+          {modal === "Keyboard shortcuts" && (
+            <div className="keys">
+              {[
+                ["Space", "Pause or resume"],
+                [".", "Advance shaft by 5°"],
+                ["R", "Restart simulation"],
+                ["L", "Toggle part labels"],
+                ["Esc", "Exit focus mode"],
+                ["?", "Show shortcuts"],
+              ].map(([key, text]) => (
+                <div key={key}>
+                  <kbd>{key}</kbd>
+                  {text}
+                </div>
+              ))}
+              <p>
+                Drag the model to orbit. Scroll or pinch to zoom. Click a
+                component to inspect it. The speed selector slows the displayed
+                shaft while the bench and audio run at normal speed.
+              </p>
+            </div>
+          )}
+          {error && <p>{error}</p>}
+        </Modal>
+      )}
+    </div>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);
