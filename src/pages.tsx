@@ -5,6 +5,7 @@ import {
   type Params,
   getMachine,
   piston,
+  combustionEngine,
   jet,
   aviation,
   electric,
@@ -138,7 +139,7 @@ export function Dyno({
           "torque",
           "power",
           "efficiency",
-          ...(piston(m) ? ["fuel" as const] : []),
+          ...(combustionEngine(m) ? ["fuel" as const] : []),
         ];
   const [metric, set] = useState<Field>(fields[0]),
     [comparison, compare] = useState<Setup>(),
@@ -148,7 +149,7 @@ export function Dyno({
     (item) =>
       aviation(getMachine(item.id)) === flight &&
       jet(getMachine(item.id)) === jet(m) &&
-      (field !== "fuel" || piston(getMachine(item.id)) || flight),
+      (field !== "fuel" || combustionEngine(getMachine(item.id)) || flight),
   );
   const reference =
     comparison && options.includes(comparison) ? comparison : undefined;
@@ -340,11 +341,13 @@ function Cycle({ m, p, f }: Props) {
         <span>{fmt(pts[index].temp, 0)} K</span>
       </div>
       <p>
-        {piston(m)
-          ? "Pressure, temperature and volume refer to cylinder 1."
-          : "The helium charge shares a common pressure."}{" "}
-        Torque includes all cylinders. The main display reports cycle means for
-        the shaft and instantaneous values on the traces.
+        {m.kind === "rotary"
+          ? "Pressure, temperature and volume refer to the first rotor face."
+          : piston(m)
+            ? "Pressure, temperature and volume refer to cylinder 1."
+            : "The helium charge shares a common pressure."}{" "}
+        Torque includes the entire assembly. The main display reports cycle
+        means for the shaft and instantaneous values on the traces.
       </p>
     </div>
   );
@@ -380,27 +383,44 @@ function lessons({ m, p, f }: Props): Lesson[] {
       fmt(r.power / 1000, 2) +
       " kW. Torque alone transfers no energy at zero speed.",
   ];
-  if (piston(m)) {
+  if (combustionEngine(m)) {
     const mix = chemistry(m, p);
+    const geometry: Lesson[] =
+      k === "rotary"
+        ? [
+            [
+              "Epitrochoid",
+              "x = R cos t + e cos 3t     y = R sin t + e sin 3t",
+              "As the eccentric shaft turns, the rotor turns at one third of its speed. Each apex follows the housing wall. R is the generating radius and e is the eccentricity.",
+            ],
+            [
+              "Three working faces",
+              "V = Vmin + ½ Vd (1 − cos(2θ/3))",
+              "A face sweeps 3√3 e R b of volume, where b is housing depth. Each phase lasts 270 shaft degrees. The three faces together produce one expansion per revolution per rotor. The drawing uses approximate flanks and seals. The thermodynamic clearance follows the compression setting.",
+            ],
+          ]
+        : [
+            [
+              "Slider-crank geometry",
+              "s = r(1 − cos θ) + L − √(L² − r² sin² θ)",
+              "A " +
+                fmt(p.stroke / 2, 1) +
+                " mm crank radius and " +
+                p.rod +
+                " mm rod set the piston position. The bore sets its area. Increase stroke and watch swept volume grow on the loop.",
+            ],
+            [
+              "The four strokes",
+              "Intake → compression → expansion → exhaust",
+              "Each stroke spans 180°. The crank turns twice per cycle. Firing order is " +
+                m.order.join(" → ") +
+                ", with " +
+                fmt(720 / m.n, 0) +
+                "° between power strokes. The animation speed affects only the displayed angle.",
+            ],
+          ];
     return [
-      [
-        "Slider-crank geometry",
-        "s = r(1 − cos θ) + L − √(L² − r² sin² θ)",
-        "A " +
-          fmt(p.stroke / 2, 1) +
-          " mm crank radius and " +
-          p.rod +
-          " mm rod set the piston position. The bore sets its area. Increase stroke and watch swept volume grow on the loop.",
-      ],
-      [
-        "The four strokes",
-        "Intake → compression → expansion → exhaust",
-        "Each stroke spans 180°. The crank turns twice per cycle. Firing order is " +
-          m.order.join(" → ") +
-          ", with " +
-          fmt(720 / m.n, 0) +
-          "° between power strokes. The animation speed affects only the displayed angle.",
-      ],
+      ...geometry,
       [
         "Fuel chemistry",
         mix.formula +
@@ -425,7 +445,7 @@ function lessons({ m, p, f }: Props): Lesson[] {
         "Heat release",
         "xᵦ = (1 − exp(−5u³)) / (1 − exp(−5))",
         "A normalized Wiebe law spreads combustion across the burn interval. u runs from 0 to 1 starting at " +
-          (360 - p.advance) +
+          ((k === "rotary" ? 540 : 360) - p.advance) +
           "°. Advance the start and watch peak pressure shift relative to top dead center. Early pressure can oppose compression.",
       ],
       [
@@ -526,15 +546,18 @@ const propLesson: Lesson = [
 ];
 export function Learn(props: Props) {
   const { m, f } = props;
-  const link = piston(m)
-    ? "https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/engine-thermodynamic-analysis/"
-    : m.kind === "stirling"
-      ? "https://people.ohio.edu/urieli/stirling/isothermal/Schmidt.html"
-      : electric(m)
-        ? m.kind === "induction"
-          ? "https://www.mathworks.com/help/simscape-electrical/ref/simplifiedinductionmotor.html"
-          : "https://ctms.engin.umich.edu/CTMS/index.php?example=MotorSpeed&section=SystemModeling"
-        : "https://www.grc.nasa.gov/www/k-12/airplane/thsum.html";
+  const link =
+    m.kind === "rotary"
+      ? "https://purehost.bath.ac.uk/ws/portalfiles/portal/312063864/300087732_Redacted.pdf#page=74"
+      : piston(m)
+        ? "https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/engine-thermodynamic-analysis/"
+        : m.kind === "stirling"
+          ? "https://people.ohio.edu/urieli/stirling/isothermal/Schmidt.html"
+          : electric(m)
+            ? m.kind === "induction"
+              ? "https://www.mathworks.com/help/simscape-electrical/ref/simplifiedinductionmotor.html"
+              : "https://ctms.engin.umich.edu/CTMS/index.php?example=MotorSpeed&section=SystemModeling"
+            : "https://www.grc.nasa.gov/www/k-12/airplane/thsum.html";
   return (
     <section className="page">
       <div className="pageTop">
@@ -585,6 +608,16 @@ export function partInfo(part: string, m: Machine) {
     Nacelle: "The outer case guides air through the inlet and around the core.",
     Spinner:
       "The forward cone directs the oncoming flow toward the blade passages.",
+    "Stationary gear":
+      "A fixed gear meshes with the internal rotor gear to enforce one rotor revolution per three shaft revolutions.",
+    "Apex seal":
+      "Each corner follows the epitrochoid and separates two working chambers.",
+    "Rotor housing":
+      "The two-lobed inner surface follows the path traced by the three rotor tips.",
+    "Triangular rotor":
+      "Three faces form separate chambers, each completing a four-phase cycle in one rotor turn.",
+    "Eccentric shaft":
+      "The rotor center orbits the shaft axis. Gas force acting on the eccentric generates output torque.",
     Crankshaft:
       "Offset journals convert piston force into torque. Leverage vanishes at top and bottom dead center.",
     "Connecting rod":

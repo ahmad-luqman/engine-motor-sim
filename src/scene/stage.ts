@@ -4,6 +4,7 @@ import { type Machine, type Params, electric, turbine } from "../sim/catalog";
 import type { Frame } from "../sim/bench";
 import { studio, dispose, vec, type Rig, type View } from "./parts";
 import { motorRig } from "./motor";
+import { rotaryRig } from "./rotary";
 import { jetRig } from "./jet";
 import { pistonRig } from "./piston";
 export class Stage {
@@ -139,11 +140,15 @@ export class Stage {
       this.scene.remove(this.rig.root);
       dispose(this.rig.root);
     }
-    this.rig = (electric(m) ? motorRig : turbine(m) ? jetRig : pistonRig)(
-      m,
-      p,
-      v,
-    );
+    this.rig = (
+      m.kind === "rotary"
+        ? rotaryRig
+        : electric(m)
+          ? motorRig
+          : turbine(m)
+            ? jetRig
+            : pistonRig
+    )(m, p, v);
     this.rig.root.traverse((o) => {
       if (o instanceof T.Mesh && !o.material.transparent) {
         o.castShadow = true;
@@ -151,15 +156,18 @@ export class Stage {
       }
     });
     this.scene.add(this.rig.root);
-    this.orientation = electric(m)
-      ? vec(0.92, 0.4, 1)
-      : turbine(m)
-        ? vec(0.53, 0.32, 1)
-        : m.layout === "boxer"
-          ? vec(0.52, 1, 0.82)
-          : m.layout === "V"
-            ? vec(1, 0.27, 0.55)
-            : vec(0.55, 0.35, 1);
+    this.orientation =
+      m.kind === "rotary"
+        ? vec(m.n === 1 ? 0.49 : 0.85, 0.27, 1)
+        : electric(m)
+          ? vec(0.92, 0.4, 1)
+          : turbine(m)
+            ? vec(0.53, 0.32, 1)
+            : m.layout === "boxer"
+              ? vec(0.52, 1, 0.82)
+              : m.layout === "V"
+                ? vec(1, 0.27, 0.55)
+                : vec(0.55, 0.35, 1);
     if (reset) this.home();
     this.layer.replaceChildren(
       ...[...this.rig.labels.keys()].map((name) => {

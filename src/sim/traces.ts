@@ -5,11 +5,14 @@ import { type Result, mod, rad, rpmRad } from "./common";
 export function cycleTrace(m: Machine, p: Params, r: Result) {
   const n = r.cycle.length - 1;
   if (n < 1) return [];
-  const count = piston(m) ? m.n : 1;
+  const count = m.kind === "rotary" ? m.n * 3 : piston(m) ? m.n : 1;
   const torque = Array.from({ length: n }, (_, a) => {
     let t = 0;
     for (let j = 0; j < count; j++) {
-      const idx = mod(a - Math.round(offset(m, j)), n);
+      const idx = mod(
+        a - (m.kind === "rotary" ? (j * 360) / m.n : Math.round(offset(m, j))),
+        n,
+      );
       const cycle = r.cylinders?.[j] ?? r.cycle;
       const prev = cycle[mod(idx - 1, n)],
         next = cycle[(idx + 1) % n];

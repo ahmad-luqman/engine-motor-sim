@@ -37,6 +37,7 @@ import {
   defaults,
   aviation,
   piston,
+  combustionEngine,
   electric,
   displacement,
   type Machine,
@@ -140,7 +141,11 @@ function App() {
     stage.current?.draw(frame.current, true);
   }
   const period =
-    piston(m) || m.kind === "turbofan" || m.kind === "turboprop" ? 720 : 360;
+    m.kind === "rotary"
+      ? 1080
+      : piston(m) || m.kind === "turbofan" || m.kind === "turboprop"
+        ? 720
+        : 360;
   function step(degrees?: number) {
     setPlay(false);
     const current = frame.current;
@@ -178,7 +183,19 @@ function App() {
     stage.current?.build(m, p, view, key !== prev.current);
     prev.current = key;
     pick("");
-  }, [m, view, p.bore, p.stroke, p.rod, p.cr, p.pairs, p.diameter]);
+  }, [
+    m,
+    view,
+    p.bore,
+    p.stroke,
+    p.rod,
+    p.cr,
+    p.pairs,
+    p.diameter,
+    p.ecc,
+    p.radius,
+    p.width,
+  ]);
   useEffect(() => {
     if (stage.current) {
       stage.current.labels = labels;
@@ -254,13 +271,13 @@ function App() {
       a.click();
     }
   }
-  const desc = piston(m)
+  const desc = combustionEngine(m)
     ? displacement(m, p).toFixed(1) +
       " L  ·  " +
       (m.kind === "diesel"
         ? "Diesel"
         : ["Gasoline", "Ethanol", "Methane", "Hydrogen"][p.fuel]) +
-      "  ·  4-stroke"
+      (m.kind === "rotary" ? "  ·  Rotary" : "  ·  4-stroke")
     : electric(m)
       ? p.voltage +
         " V  ·  " +

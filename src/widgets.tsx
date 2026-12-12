@@ -447,7 +447,11 @@ export function Telemetry({
         cyclic
           ? ([
               Activity,
-              piston(m) ? "Cylinder 1" : "Pressure",
+              piston(m)
+                ? "Cylinder 1"
+                : m.kind === "rotary"
+                  ? "Face 1"
+                  : "Pressure",
               cycle[index].pressure,
               "bar",
               cycle.map((v) => v.pressure),

@@ -1,5 +1,6 @@
 export type Kind =
   | "petrol"
+  | "rotary"
   | "diesel"
   | "stirling"
   | "dc"
@@ -57,6 +58,8 @@ add(
 );
 add("d4", "Diesel inline-4", "diesel", "Combustion", 4800, "inline", four);
 add("d6", "Diesel inline-6", "diesel", "Combustion", 4800, "inline", six);
+add("r1", "Single-rotor Wankel", "rotary", "Combustion", 9000);
+add("r2", "Twin-rotor Wankel", "rotary", "Combustion", 9000, "inline", [1, 2]);
 add("alpha", "Alpha Stirling", "stirling", "External heat", 2400, "V", [1, 2]);
 add("dc", "Brushed DC", "dc", "Electric", 8000);
 add("bldc", "Brushless DC", "bldc", "Electric", 11000);
@@ -138,6 +141,8 @@ export const electric = (m: Machine) => m.group === "Electric";
 export const aviation = (m: Machine) => m.group === "Aviation";
 export const piston = (m: Machine) =>
   ["petrol", "diesel", "prop"].includes(m.kind);
+export const combustionEngine = (m: Machine) =>
+  piston(m) || m.kind === "rotary";
 export const turbine = (m: Machine) => aviation(m) && !piston(m);
 export const jet = (m: Machine) => aviation(m) && m.kind !== "turboshaft";
 export const bank = (m: Machine, i: number) =>
@@ -268,7 +273,7 @@ export function controls(m: Machine): Section[] {
       c("dead", "Dead volume", 100, 40, 350, "cm³", 5),
     );
   } else group("Operating point", throttle, load);
-  if (piston(m)) {
+  if (combustionEngine(m)) {
     const fuels = d
       ? ["Diesel"]
       : ["Gasoline", "Ethanol", "Methane", "Hydrogen"];
@@ -302,9 +307,23 @@ export function controls(m: Machine): Section[] {
         0.1,
       ),
       c("boost", "Boost pressure", d ? 0.65 : 0, 0, 1.5, "bar", 0.05),
-      c("duration", "Burn duration", d ? 62 : 48, 22, 95, "°"),
+      c(
+        "duration",
+        "Burn duration",
+        d ? 62 : k === "rotary" ? 72 : 48,
+        22,
+        95,
+        "°",
+      ),
     );
   }
+  if (k === "rotary")
+    group(
+      "Rotor geometry",
+      c("radius", "Generating radius", 105, 95, 130, "mm"),
+      c("ecc", "Eccentricity", 15, 10, 16, "mm", 0.5),
+      c("width", "Housing depth", 80, 50, 100, "mm"),
+    );
   if (piston(m) || s)
     group(
       "Geometry",
@@ -380,7 +399,7 @@ export function controls(m: Machine): Section[] {
         "kg·m²",
         0.005,
       ),
-      ...(piston(m)
+      ...(combustionEngine(m)
         ? [c("pressure", "Atmospheric pressure", 1.01, 0.55, 1.1, "bar", 0.01)]
         : []),
     );
@@ -391,4 +410,6 @@ export const defaults = (m: Machine): Params =>
     controls(m).flatMap((g) => g.items.map((i) => [i.key, i.value])),
   );
 export const displacement = (m: Machine, p: Params) =>
-  (m.n * Math.PI * p.bore ** 2 * p.stroke) / 4e6;
+  m.kind === "rotary"
+    ? (3 * Math.sqrt(3) * p.ecc * p.radius * p.width * m.n) / 1e6
+    : (m.n * Math.PI * p.bore ** 2 * p.stroke) / 4e6;

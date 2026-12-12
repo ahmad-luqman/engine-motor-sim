@@ -1,7 +1,7 @@
 import {
   aviation,
   electric,
-  piston,
+  combustionEngine,
   displacement,
   type Params,
   type Machine,
@@ -68,8 +68,8 @@ export const initial = (m: Machine, p: Params): Frame => {
   };
 };
 export function brake(m: Machine, p: Params, rpm: number) {
-  const nominal = piston(m)
-    ? displacement(m, p) * 90
+  const nominal = combustionEngine(m)
+    ? displacement(m, p) * (m.kind === "rotary" ? 150 : 90)
     : m.kind === "stirling"
       ? 25
       : m.kind === "induction"
@@ -101,7 +101,7 @@ export function advance(
       // The starter tapers out near idle. A fully disabled bank can coast to rest.
       function net(rpm: number, tau: number) {
         const starter =
-          piston(m) && p.throttle > 0 && p.cut !== (1 << m.n) - 1
+          combustionEngine(m) && p.throttle > 0 && p.cut !== (1 << m.n) - 1
             ? displacement(m, p) * 25 * clamp((500 - rpm) / 150)
             : 0;
         return tau + starter - brake(m, p, rpm);
@@ -141,7 +141,7 @@ export function advance(
   return {
     time: time + seconds,
     flow: frame.flow + seconds * slow,
-    angle: mod(angle, 720),
+    angle: mod(angle, m.kind === "rotary" ? 1080 : 720),
     r,
     temp,
     load,

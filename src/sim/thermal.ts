@@ -85,6 +85,8 @@ function singleZone(
   step: number,
   firing: boolean,
 ) {
+  const rotary = m.kind === "rotary",
+    quarter = rotary ? 270 : 180;
   const d = m.kind === "diesel",
     mix = chemistry(m, p);
   const v = displacement(m, p) / 1000 / m.n,
@@ -111,9 +113,9 @@ function singleZone(
   const heat =
     Q *
     mix.fraction *
-    (d ? 0.76 : 0.73) *
+    (d ? 0.76 : rotary ? 0.65 : 0.73) *
     (d ? 1 : clamp(1 - 1.3 * Math.max(0, p.lambda - 1.1) ** 2));
-  const start = 360 - p.advance,
+  const start = 2 * quarter - p.advance,
     duration = p.duration * (0.87 + 0.3 * speed);
   const exhaust = ambient * (1.035 + 0.1 * speed ** 2);
   let pressure = inlet,
@@ -123,10 +125,15 @@ function singleZone(
     tPeak = 0,
     xb = 0;
   const cycle: Sample[] = [];
-  for (let angle = 0; angle <= 720; angle += step) {
-    const next = clearance + (v * position(angle, p.stroke, p.rod)) / p.stroke;
+  for (let angle = 0; angle <= 4 * quarter; angle += step) {
+    const next =
+      clearance +
+      v *
+        (rotary
+          ? (1 - Math.cos((angle * rad * 2) / 3)) / 2
+          : position(angle, p.stroke, p.rod) / p.stroke);
     let temp = t0;
-    if (angle > 180 && angle <= 540) {
+    if (angle > quarter && angle <= 3 * quarter) {
       const fraction = fuel ? burn(angle, start, duration) : 0;
       // Split the adiabatic step around an isochoric heat pulse at mid-volume.
       const mid = (volume + next) / 2;
@@ -139,9 +146,9 @@ function singleZone(
       xb = fraction;
       temp = (t0 * pressure * next) / (inlet * (clearance + v));
     } else {
-      pressure = angle <= 180 ? inlet : exhaust;
+      pressure = angle <= quarter ? inlet : exhaust;
       work += pressure * (next - volume);
-      if (angle > 540) temp = t0 + (tPeak - t0) * 0.27;
+      if (angle > 3 * quarter) temp = t0 + (tPeak - t0) * 0.27;
     }
     volume = next;
     peak = Math.max(peak, pressure);
@@ -149,8 +156,8 @@ function singleZone(
     cycle.push({ angle, pressure, volume, temp, burn: xb });
   }
   const friction = (0.68 + 0.58 * speed + 1.1 * speed ** 2) * 1e5 * v;
-  const torque = ((work - friction) * m.n) / (4 * Math.PI);
-  const rate = (m.n * rpm) / 120;
+  const torque = ((work - friction) * m.n) / ((rotary ? 2 : 4) * Math.PI);
+  const rate = (m.n * rpm) / (rotary ? 60 : 120);
   return result(
     rpm,
     torque,
@@ -158,15 +165,17 @@ function singleZone(
     [
       ["Peak pressure", peak / 1e5, "bar"],
       ["Peak gas temperature", tPeak, "K"],
-      ["Indicated work", work, "J/cyl"],
+      ["Indicated work", work, rotary ? "J/face" : "J/cyl"],
       ["Brake MEP", (work - friction) / v / 1e5, "bar"],
       ["Intake pressure", inlet / 1e5, "bar"],
       ["Air / fuel", fuel ? air / fuel : 0, "kg/kg"],
       ["Fuel flow", fuel * rate * 3600, "kg/h"],
       ["Ideal CO₂", fuel * rate * mix.co2 * 1000, "g/s"],
       ["Ideal H₂O", fuel * rate * mix.water * 1000, "g/s"],
-      ["Heat to gas", heat, "J/cyl"],
-      ["Mean piston speed", (((2 * p.stroke) / 1000) * rpm) / 60, "m/s"],
+      ["Heat to gas", heat, rotary ? "J/face" : "J/cyl"],
+      rotary
+        ? ["Rotor speed", rpm / 3, "rpm"]
+        : ["Mean piston speed", (((2 * p.stroke) / 1000) * rpm) / 60, "m/s"],
     ],
     {
       cycle,

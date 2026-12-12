@@ -2,7 +2,7 @@ import { enabled } from "./sim/thermal";
 import {
   electric,
   turbine,
-  piston,
+  combustionEngine,
   type Machine,
   type Params,
 } from "./sim/catalog";
@@ -55,10 +55,16 @@ export class Sound {
       e = electric(m);
     const hz =
       (r.rpm / 60) *
-      (jet ? 3 : e ? p.pairs || 1 : m.kind === "stirling" ? 1 : m.n / 2);
-    // Fourier coefficients of the enabled exhaust pulses in a 720° cycle.
+      (jet
+        ? 3
+        : e
+          ? p.pairs || 1
+          : m.kind === "stirling"
+            ? 1
+            : m.n / (m.kind === "rotary" ? 1 : 2));
+    // Fourier coefficients of the enabled exhaust pulses in one firing sequence.
     const key = m.id + "-" + (p.cut || 0);
-    if (piston(m) && key !== this.pulseKey) {
+    if (combustionEngine(m) && key !== this.pulseKey) {
       const re = new Float32Array(129),
         im = new Float32Array(129);
       m.order.forEach((id, j) => {
@@ -74,9 +80,13 @@ export class Sound {
         this.pulse.setPeriodicWave(c.createPeriodicWave(re, im));
       this.pulseKey = key;
     }
-    this.pulse.frequency.setTargetAtTime(r.rpm / 120, t, 0.027);
+    this.pulse.frequency.setTargetAtTime(
+      r.rpm / (m.kind === "rotary" ? 60 : 120),
+      t,
+      0.027,
+    );
     this.pulseGain.gain.setTargetAtTime(
-      piston(m) && r.fuel ? 1.38 : 0,
+      combustionEngine(m) && r.fuel ? 1.38 : 0,
       t,
       0.022,
     );
@@ -85,10 +95,10 @@ export class Sound {
       t,
       0.05,
     );
-    this.harmonics.gain.setTargetAtTime(piston(m) ? 0 : 1, t, 0.01);
+    this.harmonics.gain.setTargetAtTime(combustionEngine(m) ? 0 : 1, t, 0.01);
     this.tones.forEach((o, i) =>
       o.frequency.setTargetAtTime(
-        piston(m) ? 0 : Math.min(12000, hz * (i === 5 ? 0.5 : i + 1)),
+        combustionEngine(m) ? 0 : Math.min(12000, hz * (i === 5 ? 0.5 : i + 1)),
         t,
         0.035,
       ),
