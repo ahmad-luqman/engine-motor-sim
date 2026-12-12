@@ -571,6 +571,20 @@ export function partInfo(part: string, m: Machine) {
       "Stores kinetic energy between power strokes. Its inertia limits how quickly speed changes.",
     Piston:
       "Gas pressure acts over the crown area. The wrist pin transfers the force to the connecting rod.",
+    Brushes:
+      "Stationary carbon contacts conduct current to the spinning commutator.",
+    Commutator:
+      "Copper segments reverse the armature current as the rotor turns.",
+    Regenerator:
+      "A porous thermal store absorbs heat from the hot gas and returns it on the reverse flow.",
+    Diffuser:
+      "Incoming air slows down, increasing static pressure before combustion.",
+    "Hot cylinder":
+      "The working gas expands at the prescribed heater temperature.",
+    "Cold cylinder": "The cooler rejects heat during compression.",
+    Nacelle: "The outer case guides air through the inlet and around the core.",
+    Spinner:
+      "The forward cone directs the oncoming flow toward the blade passages.",
     Crankshaft:
       "Offset journals convert piston force into torque. Leverage vanishes at top and bottom dead center.",
     "Connecting rod":

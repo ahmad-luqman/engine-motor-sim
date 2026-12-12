@@ -162,9 +162,39 @@ export function motorRig(m: Machine, p: Params, view: View): Rig {
         t,
       );
     });
+  if (dc) {
+    const brushes = group(stator, "Brushes", -1.377);
+    for (const d of [-1, 1]) {
+      box(brushes, black, 0.228, 0.244, 0.19, 0, d * 0.506, 0, 0.018);
+      box(brushes, brass, 0.271, 0.133, 0.236, 0, d * 0.684, 0, 0.018);
+      tube(
+        brushes,
+        copper,
+        [
+          vec(0, d * 0.68, 0),
+          vec(0.03, d * 0.892, 0.06),
+          vec(0.21, d * 1.21, 0.21),
+        ],
+        0.039,
+      );
+    }
+    labels.set("Brushes", brushes.children[1]);
+  }
   if (dc)
     repeat(2, (t, i) =>
-      ring(stator, i ? red : blue, 1.29, 0.913, 2.34, 0, 0, 0, "x", 2.65, t),
+      ring(
+        stator,
+        i ? red : blue,
+        1.29,
+        0.913,
+        2.34,
+        0,
+        0,
+        0,
+        "x",
+        closed ? 2.65 : 1.81,
+        t + 0.7,
+      ),
     );
   labels.set("Rotor", rotor);
   labels.set("Stator", housing.children[1]);

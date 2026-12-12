@@ -2,7 +2,7 @@ import * as T from "three";
 import type { Machine, Params } from "../sim/catalog";
 import { rad } from "../sim/common";
 import { kit, tau, vec, type Rig, type View } from "./parts";
-import { propeller } from "./propeller";
+import { blade, propeller } from "./propeller";
 export function jetRig(m: Machine, p: Params, view: View): Rig {
   const root = new T.Group(),
     labels = new Map<string, T.Object3D>();
@@ -12,7 +12,7 @@ export function jetRig(m: Machine, p: Params, view: View): Rig {
     ring,
     mesh,
     repeat,
-    box,
+    gear,
     iron,
     al,
     steel,
@@ -45,21 +45,12 @@ export function jetRig(m: Machine, p: Params, view: View): Rig {
     const g = group(parent, "", x);
     cyl(g, dark, h, 0.171, 0, 0, 0, "x");
     ring(g, steel, h + 0.042, h - 0.036, 0.18, 0, 0, 0, "x");
-    repeat(n, (t) => {
-      const blade = group(g, "");
-      blade.rotation.x = t;
-      box(
-        blade,
-        reverse ? iron : al,
-        r > 1 ? 0.337 : 0.145,
-        r - h,
-        r > 1 ? 0.065 : 0.043,
-        0,
-        (r + h) / 2,
-        0,
-        0.02,
-      ).rotation.y = reverse ? -0.59 : 0.62;
-    });
+    const foil = blade(h, r, r > 1 ? "fan" : reverse ? "vane" : "rotor");
+    const blades = new T.InstancedMesh(foil, reverse ? iron : al, n);
+    repeat(n, (t, i) =>
+      blades.setMatrixAt(i, new T.Matrix4().makeRotationX(t)),
+    );
+    g.add(blades);
     if (!reverse) wheels.push(g);
   }
   const radius = fan ? 1.73 : 0.94;
@@ -85,6 +76,27 @@ export function jetRig(m: Machine, p: Params, view: View): Rig {
     stage(rotor, 0.04, radius - 0.022, 0.357, fan ? 26 : 19);
     mesh(rotor, new T.ConeGeometry(0.364, 0.867, 48), dark, 0.55).rotation.z =
       -Math.PI / 2;
+    if (m.kind === "turboshaft") {
+      const output = group(front, "Output shaft", 1.06);
+      cyl(output, al, 0.172, 1.58, 0, 0, 0, "x");
+      gear(output, 0.45, 0.19, 0.5, 0, 0, 31, brass);
+      ring(output, steel, 0.271, 0.11, 0.14, 0.784, 0, 0, "x");
+      repeat(8, (t) =>
+        cyl(
+          output,
+          iron,
+          0.031,
+          0.159,
+          0.794,
+          0.218 * Math.cos(t),
+          0.218 * Math.sin(t),
+          "x",
+          6,
+        ),
+      );
+      wheels.push(output);
+      labels.set("Output shaft", output);
+    }
     if (prop) {
       const blades = propeller(front, 1.31, p.diameter * 0.75, 5);
       wheels.push(blades);
@@ -179,7 +191,11 @@ export function jetRig(m: Machine, p: Params, view: View): Rig {
         wheel.rotation.x =
           rad *
           f.angle *
-          (wheel.parent === rotor || wheel.name === "Propeller" ? 0.5 : 1);
+          (wheel.parent === rotor && fan
+            ? 0.5
+            : wheel.name === "Propeller"
+              ? 0.1
+              : 1);
       glow.emissiveIntensity = f.r.fuel
         ? Math.min(2.5, Math.sqrt(f.r.fuel) * 2.3)
         : 0;
