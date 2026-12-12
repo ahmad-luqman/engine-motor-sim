@@ -87,7 +87,14 @@ export function fit(
         14,
         Math.min(
           0.275 * w,
-          (values?.width ? values.right : (map?.right ?? 0)) - rect.left + 11,
+          Math.max(
+            values?.width ? values.right : 0,
+            viewport.classList.contains("void") || !values?.width
+              ? (map?.right ?? 0)
+              : 0,
+          ) -
+            rect.left +
+            11,
         ),
       );
   const right = mobile
