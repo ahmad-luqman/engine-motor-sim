@@ -2,7 +2,7 @@ import { type CSSProperties, useMemo, useState } from "react";
 import { Check, Download } from "lucide-react";
 import type { Frame } from "./sim/bench";
 import { type Machine, type Params, electric, piston } from "./sim/catalog";
-import { compareAtPoint } from "./sim/soak";
+import { compareAtPoint, materialTable } from "./sim/soak";
 import { fmt, colors, csv } from "./widgets";
 import { Plot } from "./pages";
 import { temperatureColor } from "./scene/thermal";
@@ -43,30 +43,7 @@ export function Materials({ m, p, f, apply }: Props) {
   const values = current.flatMap((row) => [row.face, row.back]);
   const high = Math.max(...values),
     low = Math.min(...values);
-  const exportAll = () =>
-    csv(
-      data.flatMap(({ metal, rows }) =>
-        rows.map((row) => ({
-          material: metal.name,
-          time_s: row.time,
-          bulk_C: row.temp,
-          growth_um: row.growth,
-          absorbed_W: row.heatIn,
-          rejected_W: row.heatOut,
-          ...(coil
-            ? { resistance_ohm: row.resistance, torque_Nm: row.torque }
-            : {
-                face_C: row.face,
-                back_C: row.back,
-                ...(piston(m) ? { clearance_um: row.clearance } : {}),
-                ...Object.fromEntries(
-                  row.layers.map((v, i) => ["cell" + (i + 1) + "_C", v]),
-                ),
-              }),
-        })),
-      ),
-      m.id + "-materials",
-    );
+  const exportAll = () => csv(materialTable(data), m.id + "-materials");
   return (
     <div className="testLab">
       <div className="labHeader">

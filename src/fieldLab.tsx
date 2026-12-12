@@ -2,7 +2,7 @@ import { useState, type CSSProperties } from "react";
 import { Pause, Play, Download } from "lucide-react";
 import { type Machine, type Params } from "./sim/catalog";
 import { type Frame } from "./sim/bench";
-import { annulus, fieldVector } from "./sim/field";
+import { annulus, fieldVector, fieldTable } from "./sim/field";
 import { rad, mod, clamp } from "./sim/common";
 import { csv, fmt } from "./widgets";
 
@@ -36,23 +36,7 @@ export function FieldLab({ m, p, f }: { m: Machine; p: Params; f: Frame }) {
   const max = Math.max(0.001, field.peak);
   const positions = (p.pairs ?? 1) * 2;
   const visiblePoles = field.peak > 0 ? positions : 0;
-  const exportMap = () =>
-    csv(
-      Array.from({ length: 360 }, (_, angle) => {
-        const v = fieldVector(field, r, angle * rad);
-        return {
-          angle_deg: angle,
-          radius_mm: r * 1000,
-          radial_T: v.radial,
-          tangential_T: v.tangential,
-          flux_T: v.magnitude,
-          energy_J_m3: v.density,
-          normal_Pa: v.normalStress,
-          shear_Pa: v.shearStress,
-        };
-      }),
-      m.id + "-gap",
-    );
+  const exportMap = () => csv(fieldTable(field, r), m.id + "-gap");
   return (
     <div className="fieldLab">
       <div className="labHeader">

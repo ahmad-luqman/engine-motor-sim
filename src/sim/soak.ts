@@ -61,7 +61,7 @@ export function slab(
 export function compareAtPoint(
   m: Machine,
   p: Params,
-  f: Frame,
+  f: Pick<Frame, "body" | "r">,
   seconds: number,
 ) {
   const samples = 180,
@@ -109,4 +109,29 @@ export function compareAtPoint(
     });
     return { metal, rows };
   });
+}
+
+export function materialTable(data: ReturnType<typeof compareAtPoint>) {
+  return data.flatMap(({ metal, rows }) =>
+    rows.map((row) => ({
+      material: metal.name,
+      time_s: row.time,
+      bulk_C: row.temp,
+      growth_um: row.growth,
+      absorbed_W: row.heatIn,
+      rejected_W: row.heatOut,
+      ...(row.resistance !== undefined
+        ? { resistance_ohm: row.resistance, torque_Nm: row.torque }
+        : {
+            face_C: row.face,
+            back_C: row.back,
+            ...(row.clearance !== undefined
+              ? { clearance_um: row.clearance }
+              : {}),
+            ...Object.fromEntries(
+              row.layers.map((v, i) => ["cell" + (i + 1) + "_C", v]),
+            ),
+          }),
+    })),
+  );
 }

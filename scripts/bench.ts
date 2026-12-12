@@ -6,8 +6,13 @@ import {
   controls,
   aviation,
   piston,
+  electric,
+  combustionEngine,
 } from "../src/sim/catalog";
 import { advance, evaluate, initial, sweep } from "../src/sim/bench";
+import { annulus, fieldTable } from "../src/sim/field";
+import { compareAtPoint, materialTable } from "../src/sim/soak";
+import { flowTable } from "../src/sim/flowLab";
 import { cycleTrace } from "../src/sim/traces";
 import { body, stock } from "../src/sim/materials";
 import { sample } from "../src/sim/recorder";
@@ -25,7 +30,7 @@ const [command = "list", target = "i4", ...args] = process.argv.slice(2);
 if (command === "list") {
   console.table(machines.map(({ id, name, group }) => ({ id, name, group })));
   console.log(
-    "npm run --silent bench -- point|sweep|cycle|run|controls ID_OR_FILE [key=value ...]",
+    "npm run --silent bench -- point|sweep|cycle|run|flow|soak|field|controls ID_OR_FILE [key=value ...]",
   );
   process.exit();
 }
@@ -44,16 +49,41 @@ if (command === "controls") {
   process.exit();
 }
 let x = aviation(machine) ? p.mach : machine.limit * 0.5;
+let seconds = 180,
+  chamber = 1,
+  depth = 50,
+  phase = 0;
 for (const arg of args) {
-  const [key, v] = arg.split("=");
-  if (!v || !Number.isFinite(+v)) fail("Expected a numeric key=value argument");
+  const [key, v, extra] = arg.split("=");
+  if (extra !== undefined || !v?.trim() || !Number.isFinite(+v))
+    fail("Expected a numeric key=value argument");
   if (
     key === "rpm" &&
     !aviation(machine) &&
-    ["point", "cycle"].includes(command)
+    ["point", "cycle", "soak", "flow"].includes(command)
   ) {
     if (+v < 0 || +v > machine.limit) fail("RPM is outside the sweep");
     x = +v;
+  } else if (
+    command === "flow" &&
+    key === "chamber" &&
+    combustionEngine(machine)
+  ) {
+    const count = machine.n * (machine.kind === "rotary" ? 3 : 1);
+    if (!Number.isInteger(+v) || +v < 1 || +v > count)
+      fail("Chamber must be an integer from 1 to " + count);
+    chamber = +v;
+  } else if (command === "soak" && key === "seconds") {
+    if (+v < 1 || +v > 600) fail("Soak duration must be 1–600 seconds");
+    seconds = +v;
+  } else if (command === "field" && key === "depth") {
+    if (+v < 0 || +v > 100)
+      fail("Gap depth must be 0–100 percent from the rotor");
+    depth = +v;
+  } else if (command === "field" && key === "phase" && machine.kind !== "dc") {
+    if (+v < 0 || +v > 360)
+      fail("Field phase must be 0–360 mechanical degrees");
+    phase = +v;
   } else if (Object.hasOwn(p, key) || (key === "cut" && piston(machine)))
     p[key] = +v;
   else fail("Unknown parameter " + key);
@@ -62,11 +92,39 @@ if (!parseSetup({ id: machine.id, p, name: "bench" }))
   fail("Out of range or off-step parameter. See controls.");
 if (aviation(machine)) x = p.mach;
 switch (command) {
+  case "field": {
+    if (!electric(machine)) fail("An electric machine is required");
+    const field = annulus(machine, p, {
+      r: evaluate(machine, p, x),
+      fieldAngle: phase,
+    });
+    csv(
+      fieldTable(
+        field,
+        field.rotor + (depth / 100) * (field.stator - field.rotor),
+      ),
+    );
+    break;
+  }
+  case "flow": {
+    if (electric(machine)) fail("An engine with a gas circuit is required");
+    csv(flowTable(machine, p, evaluate(machine, p, x), chamber - 1));
+    break;
+  }
+  case "soak":
   case "point": {
     const r = evaluate(machine, p, x);
     const { cycle, cylinders, ...point } = r;
     const air = r.stream ? r.stream.ambient - 273.15 : p.ambient;
     const component = body(machine, p, r, air, 0, air);
+    if (command === "soak") {
+      csv(
+        materialTable(
+          compareAtPoint(machine, p, { r, body: component }, seconds),
+        ),
+      );
+      break;
+    }
     console.log(
       JSON.stringify(
         {

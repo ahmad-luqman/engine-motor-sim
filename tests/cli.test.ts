@@ -22,3 +22,34 @@ test("sweep and chamber CSV have stable sampling and no log lines", () => {
   assert.equal(sweep[0], "x,torque,power,efficiency,fuel,thrust,rpm");
   assert.equal(run("cycle", "r2").stdout.trim().split("\n").length, 1081);
 });
+test("headless flow, field and material exports use the browser tables", () => {
+  const table = (...args: string[]) => {
+    const res = run(...args);
+    assert.equal(res.status, 0, res.stderr);
+    const [header, ...data] = res.stdout.trim().split("\n");
+    return { header, data };
+  };
+  const ports = table("flow", "r2", "chamber=6", "rpm=3600");
+  assert.equal(ports.data.length, 1081);
+  assert.equal(ports.data[0].split(",")[1], "6");
+  const fan = table("flow", "fan", "mach=0.78");
+  assert.match(fan.data.at(-1)!, /Bypass exit,Static/);
+  const field = table("field", "pmsm", "phase=90", "depth=100", "gap=1");
+  assert.equal(field.data.length, 360);
+  assert.ok(Math.abs(+field.data[23].split(",")[1] - 51) < 1e-9);
+  assert.ok(Math.abs(+field.data[23].split(",")[3]) < 1e-9);
+  const soak = table("soak", "i4", "seconds=45", "rpm=3600");
+  assert.equal(soak.data.length, 543);
+  assert.ok(soak.header.includes("cell16_C"));
+  assert.equal(soak.data.at(-1)!.split(",")[1], "45");
+  assert.match(table("soak", "dc").header, /resistance_ohm,torque_Nm/);
+  for (const args of [
+    ["soak", "i4", "seconds=0"],
+    ["flow", "dc"],
+    ["field", "fan"],
+    ["field", "bldc", "depth=-1"],
+    ["flow", "r2", "chamber=7"],
+  ]) {
+    assert.equal(run(...args).status, 1);
+  }
+});

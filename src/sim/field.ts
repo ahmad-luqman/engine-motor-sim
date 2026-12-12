@@ -37,7 +37,11 @@ export function fieldVector(field: Annulus, radius: number, angle: number) {
     shearStress: (radial * tangential) / mu0,
   };
 }
-export function annulus(m: Machine, p: Params, f: Frame): Annulus {
+export function annulus(
+  m: Machine,
+  p: Params,
+  f: Pick<Frame, "r" | "fieldAngle">,
+): Annulus {
   const rotor = 0.05;
   return {
     rotor,
@@ -47,4 +51,20 @@ export function annulus(m: Machine, p: Params, f: Frame): Annulus {
     phase: f.fieldAngle * rad,
     outerSource: m.kind === "dc" || m.kind === "induction",
   };
+}
+
+export function fieldTable(field: Annulus, r: number) {
+  return Array.from({ length: 360 }, (_, angle) => {
+    const v = fieldVector(field, r, angle * rad);
+    return {
+      angle_deg: angle,
+      radius_mm: r * 1000,
+      radial_T: v.radial,
+      tangential_T: v.tangential,
+      flux_T: v.magnitude,
+      energy_J_m3: v.density,
+      normal_Pa: v.normalStress,
+      shear_Pa: v.shearStress,
+    };
+  });
 }
