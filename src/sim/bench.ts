@@ -19,6 +19,7 @@ import {
 import { motor } from "./electric";
 import { combustion, stirling } from "./thermal";
 import { steam, steamWheel } from "./steam";
+import { pumpColumns } from "./newcomen";
 import { wheelAngle } from "./flywheel";
 import { flight } from "./flight";
 import { inSpace, spaceAxis, spaceColumns } from "./space";
@@ -43,7 +44,9 @@ export function sweep(m: Machine, p: Params) {
   return Array.from({ length: 121 }, (_, i) => {
     const x = axis
       ? axis.min + ((axis.max - axis.min) * i) / 120
-      : (max * i) / 120;
+      : m.kind === "newcomen"
+        ? 1 + ((max - 1) * i) / 120
+        : (max * i) / 120;
     const {
       torque,
       power,
@@ -52,6 +55,7 @@ export function sweep(m: Machine, p: Params) {
       thrust,
       rpm,
       space: state,
+      steam: plant,
     } = evaluate(m, p, x);
     return {
       x,
@@ -62,6 +66,7 @@ export function sweep(m: Machine, p: Params) {
       thrust,
       rpm,
       ...(state ? spaceColumns(state) : undefined),
+      ...(plant?.mine ? pumpColumns(plant) : undefined),
     };
   });
 }
@@ -106,13 +111,15 @@ export const initial = (m: Machine, p: Params): Frame => {
   const r = evaluate(
     m,
     p,
-    space(m)
-      ? spaceAxis(m, p).value
-      : aviation(m)
-        ? p.mach
-        : m.kind === "induction"
-          ? (p.freq * 50) / p.pairs
-          : m.limit * 0.26,
+    m.kind === "newcomen"
+      ? p.rate
+      : space(m)
+        ? spaceAxis(m, p).value
+        : aviation(m)
+          ? p.mach
+          : m.kind === "induction"
+            ? (p.freq * 50) / p.pairs
+            : m.limit * 0.26,
   );
   return {
     r,
@@ -121,12 +128,14 @@ export const initial = (m: Machine, p: Params): Frame => {
       electric(m) && m.kind !== "dc" && m.kind !== "induction" ? 78 : 0,
     time: 0,
     flow: 0,
-    angle: 438,
+    angle: m.kind === "newcomen" ? 246 : 438,
     temp: p.ambient ?? 25,
-    load: aviation(m) || space(m) ? 0 : brake(m, p, r.rpm),
+    load:
+      aviation(m) || space(m) || m.kind === "newcomen" ? 0 : brake(m, p, r.rpm),
   };
 };
 export function brake(m: Machine, p: Params, rpm: number) {
+  if (m.kind === "newcomen") return 0;
   const nominal = steamEngine(m)
     ? { locomotive: 7200, beam: 6500, marine: 8600, steamTurbine: 2250 }[m.kind]
     : combustionEngine(m)
@@ -148,7 +157,10 @@ export function advance(
   slow: number,
 ): Frame {
   let { r, time, angle, temp, load } = frame;
-  if (space(m)) {
+  if (m.kind === "newcomen") {
+    r = steam(m, p, p.rate);
+    angle += 6 * p.rate * seconds * slow;
+  } else if (space(m)) {
     r = inSpace(m, p, spaceAxis(m, p).value);
   } else if (aviation(m)) {
     r = flight(m, p);
@@ -231,14 +243,21 @@ export function retune(m: Machine, p: Params, f: Frame): Frame {
   const r = evaluate(
     m,
     p,
-    space(m) ? spaceAxis(m, p).value : aviation(m) ? p.mach : f.r.rpm,
+    m.kind === "newcomen"
+      ? p.rate
+      : space(m)
+        ? spaceAxis(m, p).value
+        : aviation(m)
+          ? p.mach
+          : f.r.rpm,
     f.temp,
   );
   return {
     ...f,
     r,
     ...solids(m, p, r, f.temp, 0, f),
-    load: aviation(m) || space(m) ? 0 : brake(m, p, r.rpm),
+    load:
+      aviation(m) || space(m) || m.kind === "newcomen" ? 0 : brake(m, p, r.rpm),
   };
 }
 export function scrub(m: Machine, frame: Frame, angle: number): Frame {

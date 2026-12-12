@@ -16,6 +16,7 @@ import {
   type Water,
   type Saturation,
 } from "./water";
+import { atmospheric, type MinePump } from "./newcomen";
 import { flywheel } from "./flywheel";
 import { steamTravel } from "./steamMotion";
 
@@ -32,6 +33,7 @@ export type SteamStage = {
   effort: number[];
 };
 export type SteamState = {
+  mine?: MinePump;
   feed: Water;
   pump: Water;
   inlet: Water;
@@ -205,6 +207,7 @@ function reference(m: Machine, p: Params) {
   return memo.value;
 }
 export function steam(m: Machine, p: Params, rpm: number) {
+  if (m.kind === "newcomen") return atmospheric(m, p, rpm);
   const {
     closed,
     high,
@@ -330,19 +333,30 @@ export function steamTrace(
   });
 }
 export function steamTable(s: SteamState) {
-  const states: [string, Water][] = [
-    [s.closed ? "Condensate" : "Makeup water", s.feed],
-    ["Pump outlet", s.pump],
-    ["Boiler outlet", s.inlet],
-    ...s.stages
-      .slice(0, -1)
-      .map((stage, i): [string, Water] => [
-        "Receiver " + (i + 1),
-        stage.outlet,
-      ]),
-    ["Exhaust", s.outlet],
-  ];
-  return states.map(([state, w]) => ({
+  const states: [string, Water, number?][] = s.mine
+    ? [
+        ["Makeup water", s.feed],
+        ["Boiler outlet", s.inlet],
+        ["Injection water", s.feed, (s.mine.injection * s.mine.rate) / 60],
+        [
+          "Mixed drain",
+          s.outlet,
+          s.mass + (s.mine.injection * s.mine.rate) / 60,
+        ],
+      ]
+    : [
+        [s.closed ? "Condensate" : "Makeup water", s.feed],
+        ["Pump outlet", s.pump],
+        ["Boiler outlet", s.inlet],
+        ...s.stages
+          .slice(0, -1)
+          .map((stage, i): [string, Water] => [
+            "Receiver " + (i + 1),
+            stage.outlet,
+          ]),
+        ["Exhaust", s.outlet],
+      ];
+  return states.map(([state, w, flow]) => ({
     state,
     pressure_kPa: w.P / 1000,
     temperature_C: w.T - 273.15,
@@ -350,7 +364,7 @@ export function steamTable(s: SteamState) {
     entropy_kJ_kgK: w.s / 1000,
     specific_m3_kg: w.v,
     quality: w.quality ?? "",
-    flow_kg_s: s.mass,
+    flow_kg_s: flow ?? s.mass,
   }));
 }
 

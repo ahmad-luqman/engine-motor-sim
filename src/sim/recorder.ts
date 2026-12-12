@@ -1,3 +1,5 @@
+import { pumpColumns, pumpMotion, pumpStroke } from "./newcomen";
+import { mod } from "./common";
 import { spaceColumns } from "./space";
 import { portTemperature } from "./thermal";
 import type { Frame } from "./bench";
@@ -5,6 +7,7 @@ import type { Params } from "./catalog";
 export function sample(f: Frame, p: Params) {
   const { r, body } = f;
   const { stream: s, field: b } = r;
+  const stroke = r.steam?.mine && pumpMotion(r.steam.mine, f.angle);
   return {
     time_s: f.time,
     ...(r.space ? spaceColumns(r.space) : undefined),
@@ -20,6 +23,15 @@ export function sample(f: Frame, p: Params) {
           outlet_C: r.steam.outlet.T - 273.15,
           supply_kPa: r.steam.inlet.P / 1000,
           outlet_kPa: r.steam.outlet.P / 1000,
+        }
+      : {}),
+    ...(stroke
+      ? {
+          ...pumpColumns(r.steam!),
+          phase_deg: mod(f.angle, 360),
+          cylinder_kPa: stroke.pressure / 1000,
+          piston_m: stroke.height * pumpStroke,
+          instant_L_s: stroke.flow * 1000,
         }
       : {}),
     rpm: r.rpm,

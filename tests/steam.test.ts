@@ -12,6 +12,7 @@ import { rpmRad, rad } from "../src/sim/common";
 import { steam, steamTable, steamTrace, heatingTable } from "../src/sim/steam";
 import { initial, advance, retune } from "../src/sim/bench";
 import { beamMotion, beamSize, crosshead } from "../src/sim/steamMotion";
+import { pumpMotion, pumpTrace, pumpStroke } from "../src/sim/newcomen";
 import { sample } from "../src/sim/recorder";
 const near = (a: number, b: number, eps = 1e-8) =>
   assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(b)), a + " vs " + b);
@@ -44,6 +45,7 @@ for (const m of machines.filter(steamEngine)) {
       }
     },
   );
+  if (m.kind === "newcomen") continue;
   test(
     m.name +
       " reaches its loaded operating range and preserves wall energy when edited",
@@ -214,4 +216,58 @@ test("wheel motion honors speed in each sector and is independent of animation f
   const speed = (a.angle - (f.angle % 360)) / (6 * 0.000001);
   near(speed, steamTrace(m, p, f.r.rpm, f.r.torque)[78].rpm, 0.0001);
   near(a.r.rpm, advance(m, p, f, 0.000001, 0.25).r.rpm);
+});
+test("atmospheric pump closes work, hydraulic lift, steam, injection and drain balances", () => {
+  const m = getMachine("newcomen");
+  const p = defaults(m);
+  for (const backP of [10, 25, 65])
+    for (const ambient of [5, 40])
+      for (const material of [0, 1, 2]) {
+        const q = { ...p, backP, ambient, material };
+        const f = initial(m, q),
+          s = f.r.steam!,
+          a = s.mine!;
+        near(f.r.rpm, 0);
+        near(f.r.torque, 0);
+        near(f.load, 0);
+        near(s.mass, ((a.charge + a.extra) * a.rate) / 60);
+        near(
+          s.mass * s.inlet.h + (a.injection * s.feed.h * a.rate) / 60,
+          s.indicated + (s.mass + (a.injection * a.rate) / 60) * s.outlet.h,
+        );
+        near(a.hydraulic, (a.delivery / s.feed.v) * 9.80665 * p.lift);
+        near(a.force, (a.air - a.cold) * a.area);
+        near(a.force * pumpStroke, a.work);
+        const rows = pumpTrace(a);
+        let integral = 0,
+          water = 0;
+        for (const [i, r] of rows.entries()) {
+          const next = rows[(i + 1) % 360];
+          integral +=
+            0.5 *
+            (r.pressure_kPa + next.pressure_kPa) *
+            (next.volume_L - r.volume_L);
+          water += r.delivery_L_s / (6 * a.rate);
+          near(r.piston_m + r.pump_m, pumpStroke);
+          assert.ok(r.saturation_C >= ambient && r.force_kN >= -1e-7);
+        }
+        near(integral, a.work);
+        near(water, a.delivery * 1000, 0.00005);
+        near(steamTable(s)[3].flow_kg_s, s.mass + (a.injection * a.rate) / 60);
+        near(advance(m, q, f, 60 / a.rate, 1).angle, f.angle);
+        assert.equal(pumpMotion(a, 160).spray, true);
+        assert.ok(sample(f, q).instant_L_s! > 0);
+      }
+});
+test("wall reheating costs steam while more lift trades flow for head", () => {
+  const m = getMachine("newcomen"),
+    p = defaults(m);
+  const a = initial(m, p),
+    b = retune(m, { ...p, skin: 0 }, a),
+    c = retune(m, { ...p, lift: 2 * p.lift }, a);
+  near(a.r.power, b.r.power);
+  near(a.r.power, c.r.power);
+  near(a.r.steam!.mine!.delivery, 2 * c.r.steam!.mine!.delivery);
+  assert.ok(a.r.steam!.mass > b.r.steam!.mass);
+  assert.ok(a.r.efficiency < b.r.efficiency);
 });

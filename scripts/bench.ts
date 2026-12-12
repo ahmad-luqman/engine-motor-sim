@@ -19,6 +19,7 @@ import { cycleTrace } from "../src/sim/traces";
 import { body, stock } from "../src/sim/materials";
 import { sample } from "../src/sim/recorder";
 import { heatingTable, steamTrace } from "../src/sim/steam";
+import { pumpTrace, pumpTable } from "../src/sim/newcomen";
 import { spaceAxis, spaceTable } from "../src/sim/space";
 import { distribution } from "../src/sim/molecules";
 import { parseSetup } from "../src/sim/setup";
@@ -64,6 +65,7 @@ for (const arg of args) {
     fail("Expected a numeric key=value argument");
   if (
     key === "rpm" &&
+    machine.kind !== "newcomen" &&
     !aviation(machine) &&
     !space(machine) &&
     ["point", "cycle", "soak", "flow"].includes(command)
@@ -104,6 +106,7 @@ for (const arg of args) {
 }
 if (!parseSetup({ id: machine.id, p, name: "bench" }))
   fail("Out of range or off-step parameter. See controls.");
+if (machine.kind === "newcomen") x = p.rate;
 if (aviation(machine)) x = p.mach;
 if (space(machine)) x = spaceAxis(machine, p).value;
 switch (command) {
@@ -180,14 +183,22 @@ switch (command) {
   case "sweep": {
     const rows = sweep(machine, p),
       state = initial(machine, p).r.space;
-    csv(state ? spaceTable(state, rows) : rows);
+    csv(
+      machine.kind === "newcomen"
+        ? pumpTable(rows)
+        : state
+          ? spaceTable(state, rows)
+          : rows,
+    );
     break;
   }
   case "cycle": {
     const r = evaluate(machine, p, x);
-    const rows = r.steam
-      ? steamTrace(machine, p, r.rpm, r.torque, chamber - 1)
-      : cycleTrace(machine, p, r);
+    const rows = r.steam?.mine
+      ? pumpTrace(r.steam.mine)
+      : r.steam
+        ? steamTrace(machine, p, r.rpm, r.torque, chamber - 1)
+        : cycleTrace(machine, p, r);
     if (!rows.length) fail("This machine has no thermodynamic chamber loop");
     csv(rows);
     break;
@@ -199,7 +210,13 @@ switch (command) {
       f = advance(machine, p, f, 0.05, 1);
       rows.push(sample(f, p));
     }
-    csv(f.r.space ? spaceTable(f.r.space, rows, true) : rows);
+    csv(
+      f.r.steam?.mine
+        ? pumpTable(rows, true)
+        : f.r.space
+          ? spaceTable(f.r.space, rows, true)
+          : rows,
+    );
     break;
   }
   default:

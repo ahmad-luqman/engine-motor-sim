@@ -94,3 +94,17 @@ test("boiling exports water properties at the chosen pressure", () => {
   assert.deepEqual(rows.at(-1)!.split(",").slice(2, 4).map(Number), [100, 100]);
   assert.equal(run("boiling", "ion").status, 1);
 });
+test("Newcomen exports use strokes, delivery and lift instead of a fictitious shaft", () => {
+  const trial = run("cycle", "newcomen", "rate=12");
+  assert.equal(trial.status, 0, trial.stderr);
+  assert.equal(trial.stdout.trim().split("\n").length, 361);
+  assert.match(trial.stdout, /Water injection/);
+  assert.match(trial.stdout, /Pump lift/);
+  for (const command of ["sweep", "run"]) {
+    const sample = run(command, "newcomen");
+    assert.equal(sample.status, 0, sample.stderr);
+    assert.match(sample.stdout, /cycles_min,delivery_L_s/);
+    assert.doesNotMatch(sample.stdout, /rpm|torque/);
+  }
+  assert.equal(run("point", "newcomen", "rpm=10").status, 1);
+});

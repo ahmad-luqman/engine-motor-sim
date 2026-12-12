@@ -6,6 +6,13 @@ export const steamStories: Record<
   SteamKind,
   { title: string; short: string; history: string }
 > = {
+  newcomen: {
+    title: "Atmospheric pumping engine",
+    short:
+      "The pump rods pull the piston up. A cold water spray condenses the steam below it. Air pressure then drives the piston down to lift water.",
+    history:
+      "This early pumping engine has a cylinder open to the atmosphere at its top. Steam fills the lower chamber on the return stroke. Injecting cool water condenses the steam, so pressure falls and outside air drives the piston down. The other end of the rocking beam raises a pump rod. Watt’s separate condenser later reduced the need to reheat the same cylinder on each stroke.",
+  },
   locomotive: {
     title: "Double-acting cylinder",
     short:
