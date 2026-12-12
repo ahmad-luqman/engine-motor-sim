@@ -311,7 +311,7 @@ export function pistonRig(m: Machine, p: Params, view: View): Rig {
             );
           }
     }
-  const glowGeo = new T.CylinderGeometry(1, 1, 1, 48, 1, true);
+  const glowGeo = new T.CylinderGeometry(1, 1, 1, 64);
   for (let i = 0; i < m.n; i++) {
     const phi = offset(m, i),
       tilt = bank(m, i);
@@ -450,7 +450,7 @@ export function pistonRig(m: Machine, p: Params, view: View): Rig {
       if (closed)
         cyl(jacket, dark, b + 0.016, linerHeight, 0, top - linerHeight / 2);
     }
-    const gasMaterial = gasShader();
+    const gasMaterial = gasShader(false, m.kind === "diesel");
     const gas = mesh(bankGroup, glowGeo, gasMaterial);
     gas.userData.gasIndex = i;
     gas.visible = !closed && !explode;
