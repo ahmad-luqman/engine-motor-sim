@@ -5,6 +5,8 @@ import {
   defaults,
   controls,
   aviation,
+  space,
+  gasLab,
   piston,
   electric,
   combustionEngine,
@@ -16,6 +18,8 @@ import { flowTable } from "../src/sim/flowLab";
 import { cycleTrace } from "../src/sim/traces";
 import { body, stock } from "../src/sim/materials";
 import { sample } from "../src/sim/recorder";
+import { spaceAxis, spaceTable } from "../src/sim/space";
+import { distribution } from "../src/sim/molecules";
 import { parseSetup } from "../src/sim/setup";
 
 function fail(message: string): never {
@@ -30,7 +34,7 @@ const [command = "list", target = "i4", ...args] = process.argv.slice(2);
 if (command === "list") {
   console.table(machines.map(({ id, name, group }) => ({ id, name, group })));
   console.log(
-    "npm run --silent bench -- point|sweep|cycle|run|flow|soak|field|controls ID_OR_FILE [key=value ...]",
+    "npm run --silent bench -- point|sweep|cycle|run|flow|soak|field|molecules|controls ID_OR_FILE [key=value ...]",
   );
   process.exit();
 }
@@ -60,6 +64,7 @@ for (const arg of args) {
   if (
     key === "rpm" &&
     !aviation(machine) &&
+    !space(machine) &&
     ["point", "cycle", "soak", "flow"].includes(command)
   ) {
     if (+v < 0 || +v > machine.limit) fail("RPM is outside the sweep");
@@ -91,7 +96,13 @@ for (const arg of args) {
 if (!parseSetup({ id: machine.id, p, name: "bench" }))
   fail("Out of range or off-step parameter. See controls.");
 if (aviation(machine)) x = p.mach;
+if (space(machine)) x = spaceAxis(machine, p).value;
 switch (command) {
+  case "molecules": {
+    if (!gasLab(machine)) fail("A reference gas sample is required");
+    csv(distribution(p.sampleTemp));
+    break;
+  }
   case "field": {
     if (!electric(machine)) fail("An electric machine is required");
     const field = annulus(machine, p, {
@@ -107,7 +118,8 @@ switch (command) {
     break;
   }
   case "flow": {
-    if (electric(machine)) fail("An engine with a gas circuit is required");
+    if (electric(machine) || space(machine))
+      fail("An engine with a gas circuit is required");
     csv(flowTable(machine, p, evaluate(machine, p, x), chamber - 1));
     break;
   }
@@ -132,7 +144,7 @@ switch (command) {
           parameters: p,
           material: stock(machine, p),
           component,
-          ...point,
+          ...(r.space ? { space: r.space, details: r.details } : point),
         },
         null,
         2,
@@ -140,9 +152,12 @@ switch (command) {
     );
     break;
   }
-  case "sweep":
-    csv(sweep(machine, p));
+  case "sweep": {
+    const rows = sweep(machine, p),
+      state = initial(machine, p).r.space;
+    csv(state ? spaceTable(state, rows) : rows);
     break;
+  }
   case "cycle": {
     const rows = cycleTrace(machine, p, evaluate(machine, p, x));
     if (!rows.length) fail("This machine has no thermodynamic chamber loop");
@@ -156,7 +171,7 @@ switch (command) {
       f = advance(machine, p, f, 0.05, 1);
       rows.push(sample(f, p));
     }
-    csv(rows);
+    csv(f.r.space ? spaceTable(f.r.space, rows, true) : rows);
     break;
   }
   default:

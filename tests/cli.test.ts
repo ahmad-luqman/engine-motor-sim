@@ -53,3 +53,19 @@ test("headless flow, field and material exports use the browser tables", () => {
     assert.equal(run(...args).status, 1);
   }
 });
+test("space CSV exports only relevant channels and separates molecule speeds from forces", () => {
+  const sweep = run("sweep", "liquid").stdout.trim().split("\n");
+  assert.equal(sweep.length, 122);
+  assert.match(sweep[0], /^sample_K,gas_index,Cp_J_molK/);
+  assert.doesNotMatch(sweep[0], /rpm|torque|thrust/);
+  const ions = run("run", "ion").stdout.trim().split("\n");
+  assert.match(ions[0], /force_mN/);
+  assert.equal(ions.length, 102);
+  assert.equal(
+    run("molecules", "hybrid").stdout.trim().split("\n").length,
+    202,
+  );
+  assert.equal(run("flow", "sail").status, 1);
+  assert.equal(run("point", "steam", "rpm=0").status, 1);
+  assert.equal(run("molecules", "jet").status, 1);
+});
