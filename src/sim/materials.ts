@@ -1,5 +1,5 @@
 import type { Machine, Params } from "./catalog";
-import { combustionEngine, electric, turbine } from "./catalog";
+import { combustionEngine, electric, turbine, space } from "./catalog";
 import { clamp, type Result } from "./common";
 
 // Rounded reference properties near room temperature. k in W/m K,
@@ -72,11 +72,13 @@ export type Boundary = {
   g: number;
 };
 export const candidates = (m: Machine) =>
-  electric(m)
-    ? [alloys.cu, alloys.al]
-    : turbine(m) || m.kind === "stirling"
-      ? [alloys.nickel, alloys.steel]
-      : [alloys.a4032, alloys.a2618, alloys.iron];
+  space(m)
+    ? [alloys.al, alloys.steel, alloys.cu]
+    : electric(m)
+      ? [alloys.cu, alloys.al]
+      : turbine(m) || m.kind === "stirling"
+        ? [alloys.nickel, alloys.steel]
+        : [alloys.a4032, alloys.a2618, alloys.iron];
 export const stock = (m: Machine, p: Params) => candidates(m)[p.material ?? 0];
 export const windingCapacity = (m: Machine, p: Params) => {
   const metal = stock(m, p);
@@ -107,6 +109,52 @@ export type BodyState = {
   equilibrium: number;
   tau: number;
 };
+// Free-standing witness panel with insulated back, normal to sunlight.
+// Exact nonlinear radiation, no convection or heating by the engine.
+// Integrate in kelvins. The time constant is the secant to equilibrium
+// at this temperature, reducing to the small-signal limit at equilibrium.
+export function radiation(
+  p: Params,
+  flux: number,
+  metal: Material,
+  previous: number,
+  dt: number,
+): BodyState {
+  const area = 0.1,
+    length = 100,
+    mass = area * 0.001 * metal.rho,
+    capacity = mass * metal.cp;
+  const k = area * 5.670374419e-8 * (p.emissivity / 100);
+  const heatIn = (flux * area * p.absorb) / 100;
+  const eq = (heatIn / k + 3 ** 4) ** 0.25;
+  const loss = (t: number) => k * (t ** 4 - 3 ** 4);
+  const rate = (t: number) => (heatIn - loss(t)) / capacity;
+  const steps = Math.max(1, Math.ceil(dt)),
+    h = dt / steps;
+  let T = previous + 273.15;
+  for (let i = 0; i < steps && dt > 0; i++) {
+    const a = rate(T),
+      b = rate(T + (h * a) / 2),
+      c = rate(T + (h * b) / 2),
+      d = rate(T + h * c);
+    T += (h * (a + 2 * b + 2 * c + d)) / 6;
+  }
+  const temp = T - 273.15;
+  return {
+    name: "Sun panel",
+    temp,
+    reference: 3 - 273.15,
+    mass,
+    capacity,
+    growth: (length * metal.alpha * (temp - 20)) / 1000,
+    length,
+    gradient: 0,
+    heatIn,
+    heatOut: loss(T),
+    equilibrium: eq - 273.15,
+    tau: capacity / (k * (T + eq) * (T * T + eq * eq)),
+  };
+}
 // A first order solid with two convective boundaries and half-thickness
 // conduction on each side. Temperatures here are °C, gas stations are K.
 export function body(
@@ -119,6 +167,7 @@ export function body(
 ): BodyState {
   const metal = stock(m, p),
     stream = r.stream;
+  if (r.space) return radiation(p, r.space.flux, metal, previous, dt);
   const air = stream ? stream.ambient - 273.15 : p.ambient;
   let length = 100,
     thickness = 0.005,

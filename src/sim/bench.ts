@@ -1,5 +1,6 @@
 import {
   aviation,
+  space,
   electric,
   combustionEngine,
   piston,
@@ -17,12 +18,15 @@ import {
 import { motor } from "./electric";
 import { combustion, stirling } from "./thermal";
 import { flight } from "./flight";
+import { inSpace, spaceAxis, spaceColumns } from "./space";
 export function evaluate(m: Machine, p: Params, x: number, temp = p.ambient) {
+  if (space(m)) return inSpace(m, p, x);
   if (aviation(m)) return flight(m, { ...p, mach: x });
   if (electric(m)) return motor(m, p, x, temp);
   return m.kind === "stirling" ? stirling(m, p, x) : combustion(m, p, x);
 }
 export function sweep(m: Machine, p: Params) {
+  const axis = space(m) ? spaceAxis(m, p) : undefined;
   const max = aviation(m)
     ? m.kind === "ramjet"
       ? 3.5
@@ -33,8 +37,18 @@ export function sweep(m: Machine, p: Params) {
           : 0.65
     : m.limit;
   return Array.from({ length: 121 }, (_, i) => {
-    const x = (max * i) / 120;
-    const { torque, power, efficiency, fuel, thrust, rpm } = evaluate(m, p, x);
+    const x = axis
+      ? axis.min + ((axis.max - axis.min) * i) / 120
+      : (max * i) / 120;
+    const {
+      torque,
+      power,
+      efficiency,
+      fuel,
+      thrust,
+      rpm,
+      space: state,
+    } = evaluate(m, p, x);
     return {
       x,
       torque,
@@ -43,6 +57,7 @@ export function sweep(m: Machine, p: Params) {
       fuel: fuel * 3600,
       thrust,
       rpm,
+      ...(state ? spaceColumns(state) : {}),
     };
   });
 }
@@ -87,11 +102,13 @@ export const initial = (m: Machine, p: Params): Frame => {
   const r = evaluate(
     m,
     p,
-    aviation(m)
-      ? p.mach
-      : m.kind === "induction"
-        ? (p.freq * 50) / p.pairs
-        : m.limit * 0.26,
+    space(m)
+      ? spaceAxis(m, p).value
+      : aviation(m)
+        ? p.mach
+        : m.kind === "induction"
+          ? (p.freq * 50) / p.pairs
+          : m.limit * 0.26,
   );
   return {
     r,
@@ -102,7 +119,7 @@ export const initial = (m: Machine, p: Params): Frame => {
     flow: 0,
     angle: 438,
     temp: p.ambient ?? 25,
-    load: aviation(m) ? 0 : brake(m, p, r.rpm),
+    load: aviation(m) || space(m) ? 0 : brake(m, p, r.rpm),
   };
 };
 export function brake(m: Machine, p: Params, rpm: number) {
@@ -125,7 +142,9 @@ export function advance(
   slow: number,
 ): Frame {
   let { r, time, angle, temp, load } = frame;
-  if (aviation(m)) {
+  if (space(m)) {
+    r = inSpace(m, p, spaceAxis(m, p).value);
+  } else if (aviation(m)) {
     r = flight(m, p);
     angle += r.rpm * 6 * seconds * slow;
   } else {
@@ -195,12 +214,17 @@ export function advance(
 // Parameter edits at rest change the operating point and heat flux, while
 // preserving stored energy in the thermal node and its elapsed time.
 export function retune(m: Machine, p: Params, f: Frame): Frame {
-  const r = evaluate(m, p, aviation(m) ? p.mach : f.r.rpm, f.temp);
+  const r = evaluate(
+    m,
+    p,
+    space(m) ? spaceAxis(m, p).value : aviation(m) ? p.mach : f.r.rpm,
+    f.temp,
+  );
   return {
     ...f,
     r,
     ...solids(m, p, r, f.temp, 0, f),
-    load: aviation(m) ? 0 : brake(m, p, r.rpm),
+    load: aviation(m) || space(m) ? 0 : brake(m, p, r.rpm),
   };
 }
 export function scrub(m: Machine, frame: Frame, angle: number): Frame {

@@ -20,8 +20,13 @@ for (const m of machines)
   test(m.id + " operates and sweeps across control limits", () => {
     const p = defaults(m);
     const { r } = advance(m, p, initial(m, p), 0.5, 0.02);
-    assert.ok(r.power > 0, m.id + " power " + r.power);
-    assert.ok(r.efficiency > 0 && r.efficiency < 1);
+    if (r.space?.type === "gas")
+      assert.ok(r.space.cp > r.space.cv && r.space.cv > 0);
+    else if (r.space?.type === "sail") assert.ok(r.thrust > 0 && r.input > 0);
+    else {
+      assert.ok(r.power > 0, m.id + " power " + r.power);
+      assert.ok(r.efficiency > 0 && r.efficiency < 1);
+    }
     for (const edge of ["min", "max"] as const) {
       const q = { ...p };
       for (const row of controls(m))

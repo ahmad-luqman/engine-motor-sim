@@ -1,4 +1,8 @@
+import { species } from "./molecules";
+export type SpaceKind =
+  "solid" | "liquid" | "hybrid" | "steam" | "ion" | "hall" | "sail";
 export type Kind =
+  | SpaceKind
   | "petrol"
   | "rotary"
   | "diesel"
@@ -79,6 +83,13 @@ add(
 add("tp", "Turboprop", "turboprop", "Aviation", 27000);
 add("ts", "Turboshaft", "turboshaft", "Aviation", 32000);
 add("ram", "Ramjet", "ramjet", "Aviation", 0);
+add("solid", "Solid rocket", "solid", "Space", 0);
+add("liquid", "Liquid rocket", "liquid", "Space", 0);
+add("hybrid", "Hybrid rocket", "hybrid", "Space", 0);
+add("steam", "Steam resistojet", "steam", "Space", 0);
+add("ion", "Gridded ion thruster", "ion", "Space", 0);
+add("hall", "Hall thruster", "hall", "Space", 0);
+add("sail", "Solar sail", "sail", "Space", 0);
 export const machines = models;
 export const counts = {
   inline: [1, 2, 3, 4, 5, 6, 8],
@@ -137,6 +148,11 @@ export function getMachine(id: string) {
   }
   return models.find((m) => m.id === id) ?? models[0];
 }
+export const space = (m: Machine): m is Machine & { kind: SpaceKind } =>
+  m.group === "Space";
+export const chemical = (m: Machine) =>
+  ["solid", "liquid", "hybrid"].includes(m.kind);
+export const gasLab = (m: Machine) => chemical(m) || m.kind === "steam";
 export const electric = (m: Machine) => m.group === "Electric";
 export const aviation = (m: Machine) => m.group === "Aviation";
 export const piston = (m: Machine) =>
@@ -193,6 +209,65 @@ export function controls(m: Machine): Section[] {
   const sections: Section[] = [];
   const group = (title: string, ...items: Control[]) =>
     sections.push({ title, items });
+  if (space(m)) {
+    const distance = c(
+      "distance",
+      "Distance from Sun",
+      1,
+      0.5,
+      3.5,
+      "AU",
+      0.05,
+    );
+    if (gasLab(m)) {
+      group(
+        "Gas sample",
+        ...(chemical(m)
+          ? [
+              c(
+                "gas",
+                "Reference molecule",
+                0,
+                0,
+                2,
+                "",
+                1,
+                species.map((g) => g.name + " · " + g.formula),
+              ),
+            ]
+          : []),
+        c("sampleTemp", "Sample temperature", 850, 500, 1200, "K", 5),
+      );
+      group("Solar environment", distance);
+    } else if (k === "sail") {
+      group("Sunlight", distance, c("tilt", "Sail tilt", 20, 0, 85, "°"));
+      group(
+        "Reflector",
+        c("area", "Sail area", 80, 10, 200, "m²", 5),
+        c("reflect", "Reflectance", 90, 0, 100, "%"),
+      );
+    } else {
+      group(
+        "Solar array",
+        distance,
+        c("array", "Lit area", 4, 1, 10, "m²", 0.5),
+        c("conversion", "Cell efficiency", 28, 15, 35, "%"),
+      );
+      group("Xenon beam", c("fraction", "Power to thruster", 75, 0, 100, "%"));
+    }
+    group(
+      "Materials",
+      c("material", "Panel metal", 0, 0, 2, "", 1, [
+        "Aluminium",
+        "Stainless 304",
+        "Copper",
+      ]),
+      c("ambient", "Initial panel temperature", 20, -60, 80, "°C"),
+      c("absorb", "Solar absorptance", 32, 10, 85, "%"),
+      c("emissivity", "Infrared emissivity", 82, 40, 95, "%"),
+    );
+    return sections;
+  }
   const load = c("load", "Brake load", 40, 0, 100, "%");
   const throttle = c(
     "throttle",

@@ -43,6 +43,7 @@ export type Field = {
   slip: number;
 };
 export type Result = {
+  space?: import("./space").SpaceState;
   stream?: Stream;
   field?: Field;
   exhaust?: Exhaust;

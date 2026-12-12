@@ -1,3 +1,4 @@
+import { spaceColumns } from "./space";
 import { portTemperature } from "./thermal";
 import type { Frame } from "./bench";
 import type { Params } from "./catalog";
@@ -6,6 +7,7 @@ export function sample(f: Frame, p: Params) {
   const { stream: s, field: b } = r;
   return {
     time_s: f.time,
+    ...(r.space ? spaceColumns(r.space) : {}),
     rpm: r.rpm,
     torque_Nm: r.torque,
     power_kW: r.power / 1000,

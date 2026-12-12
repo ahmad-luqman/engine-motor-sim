@@ -3,6 +3,7 @@ import type { Frame } from "./bench";
 import {
   candidates,
   warm,
+  radiation,
   body,
   type Boundary,
   type Material,
@@ -72,11 +73,16 @@ export function compareAtPoint(
     let temp = f.body.temp;
     const fixed = body(m, q, f.r, temp, 0, temp);
     const panel = fixed.wall && slab(fixed.wall, metal, 16, dt, temp);
+    let patch = f.r.space ? fixed : undefined;
     let electrical = electric(m) ? motor(m, q, f.r.rpm, temp) : undefined;
     const rows = Array.from({ length: samples + 1 }, (_, index) => {
       if (index)
         for (let j = 0; j < steps; j++) {
           if (panel) panel.step();
+          if (f.r.space) {
+            patch = radiation(q, f.r.space.flux, metal, temp, dt);
+            temp = patch.temp;
+          }
           if (electrical) {
             temp = warm(
               temp,
@@ -96,8 +102,9 @@ export function compareAtPoint(
         face: solution?.face ?? temp,
         back: solution?.back ?? temp,
         layers: solution?.layers ?? [],
-        heatIn: solution?.heatIn ?? electrical!.heat,
-        heatOut: solution?.heatOut ?? p.cool * (temp - p.ambient),
+        heatIn: solution?.heatIn ?? patch?.heatIn ?? electrical!.heat,
+        heatOut:
+          solution?.heatOut ?? patch?.heatOut ?? p.cool * (temp - p.ambient),
         resistance: electrical?.field?.resistance,
         torque: electrical?.torque,
         growth,
