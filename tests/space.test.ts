@@ -45,16 +45,16 @@ test("space presets keep atmospheric intake, rotors and airbreathing channels ou
     const history = spaceTable(s, [sample(f, p)], true)[0];
     near(history.solid_C!, p.ambient);
     if (gasLab(m)) {
-      near(rows[0].sample_K, 500);
-      near(rows[120].sample_K, 1200);
+      near(rows[0].sample_K!, 500);
+      near(rows[120].sample_K!, 1200);
       const changed = retune(m, { ...p, sampleTemp: 1000 }, f);
       const next = changed.r.space!;
       assert.ok(next.type === "gas" && next.T === 1000);
       assert.equal(changed.time, f.time);
       assert.equal(changed.body.temp, f.body.temp);
     } else {
-      near(rows[0].distance_AU, 0.5);
-      near(rows[120].distance_AU, 3.5);
+      near(rows[0].distance_AU!, 0.5);
+      near(rows[120].distance_AU!, 3.5);
     }
   }
 });

@@ -1,6 +1,6 @@
 import { species } from "./molecules";
 export type SpaceKind =
-  "solid" | "liquid" | "hybrid" | "steam" | "ion" | "hall" | "sail";
+  "solid" | "liquid" | "hybrid" | "resistojet" | "ion" | "hall" | "sail";
 export type Kind =
   | SpaceKind
   | "petrol"
@@ -86,7 +86,7 @@ add("ram", "Ramjet", "ramjet", "Aviation", 0);
 add("solid", "Solid rocket", "solid", "Space", 0);
 add("liquid", "Liquid rocket", "liquid", "Space", 0);
 add("hybrid", "Hybrid rocket", "hybrid", "Space", 0);
-add("steam", "Steam resistojet", "steam", "Space", 0);
+add("resistojet", "Steam resistojet", "resistojet", "Space", 0);
 add("ion", "Gridded ion thruster", "ion", "Space", 0);
 add("hall", "Hall thruster", "hall", "Space", 0);
 add("sail", "Solar sail", "sail", "Space", 0);
@@ -152,7 +152,7 @@ export const space = (m: Machine): m is Machine & { kind: SpaceKind } =>
   m.group === "Space";
 export const chemical = (m: Machine) =>
   ["solid", "liquid", "hybrid"].includes(m.kind);
-export const gasLab = (m: Machine) => chemical(m) || m.kind === "steam";
+export const gasLab = (m: Machine) => chemical(m) || m.kind === "resistojet";
 export const electric = (m: Machine) => m.group === "Electric";
 export const aviation = (m: Machine) => m.group === "Aviation";
 export const piston = (m: Machine) =>

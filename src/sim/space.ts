@@ -181,7 +181,12 @@ export function inSpace(m: Machine, p: Params, x: number) {
 }
 
 // Column names carry units for CLI and browser exports.
-export function spaceColumns(s: SpaceState) {
+type Keys<T> = T extends unknown ? keyof T : never;
+type SpaceRow = Partial<Record<Keys<ReturnType<typeof columns>>, number>>;
+export function spaceColumns(s: SpaceState): SpaceRow {
+  return columns(s);
+}
+function columns(s: SpaceState) {
   const common = { distance_AU: s.distance, irradiance_W_m2: s.flux };
   if (s.type === "gas")
     return {

@@ -7,7 +7,7 @@ export function sample(f: Frame, p: Params) {
   const { stream: s, field: b } = r;
   return {
     time_s: f.time,
-    ...(r.space ? spaceColumns(r.space) : {}),
+    ...(r.space ? spaceColumns(r.space) : undefined),
     rpm: r.rpm,
     torque_Nm: r.torque,
     power_kW: r.power / 1000,

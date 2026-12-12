@@ -57,7 +57,7 @@ export function sweep(m: Machine, p: Params) {
       fuel: fuel * 3600,
       thrust,
       rpm,
-      ...(state ? spaceColumns(state) : {}),
+      ...(state ? spaceColumns(state) : undefined),
     };
   });
 }

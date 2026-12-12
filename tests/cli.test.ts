@@ -66,6 +66,6 @@ test("space CSV exports only relevant channels and separates molecule speeds fro
     202,
   );
   assert.equal(run("flow", "sail").status, 1);
-  assert.equal(run("point", "steam", "rpm=0").status, 1);
+  assert.equal(run("point", "resistojet", "rpm=0").status, 1);
   assert.equal(run("molecules", "jet").status, 1);
 });
