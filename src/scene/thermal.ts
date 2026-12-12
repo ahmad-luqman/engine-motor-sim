@@ -57,10 +57,11 @@ function sensors(m: Machine): Record<string, Sensor> {
       Fan: station("Fan"),
       Compressor: m.kind === "ramjet" ? intake : station("Compressor"),
       Combustor: station("Burner"),
-      Turbine: station("Core turbine"),
+      Turbine:
+        m.kind === "ramjet" ? station("Burner") : station("Core turbine"),
       Nozzle: exhaust,
       "Turbine vane": surface,
-      "Burner liner": surface,
+      "Burner liner": m.kind === "ramjet" ? surface : station("Burner"),
     };
   if (m.kind === "stirling")
     return {
@@ -90,6 +91,7 @@ export function thermal(root: Parent, m: Machine) {
   const original = new Map<T.Mesh, T.Material>();
   const shades = new Map<Sensor | undefined, T.MeshStandardMaterial>();
   const lights: T.Light[] = [];
+  const flames: T.Material[] = [];
   const shaded = (sensor?: Sensor) => {
     if (!shades.has(sensor))
       shades.set(
@@ -109,6 +111,11 @@ export function thermal(root: Parent, m: Machine) {
       o.visible = false;
     }
     if (!(o instanceof T.Mesh)) return;
+    if (o.userData.flame) {
+      flames.push(o.material);
+      o.material.visible = false;
+      return;
+    }
     const idx = o.userData.gasIndex;
     if (
       idx === undefined &&
@@ -155,6 +162,7 @@ export function thermal(root: Parent, m: Machine) {
       }
     },
     dispose() {
+      flames.forEach((mat) => (mat.visible = true));
       lights.forEach((light) => (light.visible = true));
       original.forEach((v, o) => (o.material = v));
       shades.forEach((mat) => mat.dispose());

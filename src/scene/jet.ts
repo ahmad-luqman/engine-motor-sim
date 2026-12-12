@@ -1,39 +1,33 @@
 import * as T from "three";
 import type { Machine, Params } from "../sim/catalog";
 import { rad } from "../sim/common";
-import { kit, tau, vec, type Rig, type View } from "./parts";
+import { stock } from "../sim/materials";
+import { kit, vec, type Rig, type View } from "./parts";
 import { blade, propeller } from "./propeller";
+import { aero } from "./aero";
+import { workshop } from "./machining";
+
 export function jetRig(m: Machine, p: Params, view: View): Rig {
   const root = new T.Group(),
-    labels = new Map<string, T.Object3D>();
-  const {
-    group,
-    cyl,
-    ring,
-    mesh,
-    repeat,
-    gear,
-    iron,
-    al,
-    steel,
-    dark,
-    copper,
-    brass,
-    red,
-  } = kit();
+    labels = new Map<string, T.Object3D>(),
+    k = kit();
+  const { group, cyl, ring, repeat, gear, iron, steel, dark, brass, metal } = k;
   const gap = view === "Exploded" ? 0.63 : 0,
-    closed = view === "Assembled",
-    arc = closed ? tau : tau * 0.61;
+    closed = view === "Assembled";
+  const { titanium, oxide, circleBolts } = workshop(k);
+  const { nacelle, spinner, core, hotSection, exhaust, drive, skin, band } =
+    aero(k, closed);
+  const hotMetal = metal(stock(m, p).color, 0.278, 0.87);
   const fan = m.kind === "turbofan",
     ram = m.kind === "ramjet",
-    prop = m.kind === "turboprop";
+    prop = m.kind === "turboprop",
+    shaft = m.kind === "turboshaft";
   const front = group(root, "Inlet", 2.06 + gap * 2),
     compressor = group(root, "Compressor", 0.74 + gap),
     burner = group(root, "Combustor", -0.49),
     turbine = group(root, "Turbine", -1.47 - gap),
     nozzle = group(root, "Nozzle", -2.48 - gap * 2);
-  const wheels: T.Group[] = [],
-    rotor = group(front, fan ? "Fan" : "Spinner");
+  const wheels: { object: T.Group; ratio: number }[] = [];
   function stage(
     parent: T.Group,
     x: number,
@@ -41,182 +35,128 @@ export function jetRig(m: Machine, p: Params, view: View): Rig {
     h: number,
     n: number,
     reverse = false,
+    ratio = 1,
   ) {
-    const g = group(parent, "", x);
-    cyl(g, dark, h, 0.171, 0, 0, 0, "x");
-    ring(g, steel, h + 0.042, h - 0.036, 0.18, 0, 0, 0, "x");
+    const hot = parent === turbine;
+    const g = group(parent, hot && reverse ? "Turbine vane" : "", x);
+    cyl(g, oxide, h, 0.174, 0, 0, 0, "x");
+    ring(g, hot ? titanium : steel, h + 0.024, h - 0.045, 0.176, 0, 0, 0, "x");
+    ring(g, iron, h + 0.031, h - 0.011, 0.022, 0.062, 0, 0, "x");
+    ring(g, dark, h + 0.031, h - 0.011, 0.029, -0.065, 0, 0, "x");
     const foil = blade(h, r, r > 1 ? "fan" : reverse ? "vane" : "rotor");
-    const blades = new T.InstancedMesh(foil, reverse ? iron : al, n);
-    repeat(n, (t, i) =>
-      blades.setMatrixAt(i, new T.Matrix4().makeRotationX(t)),
-    );
-    g.add(blades);
-    if (!reverse) wheels.push(g);
+    const finish = hot
+      ? reverse
+        ? hotMetal
+        : titanium
+      : r > 1
+        ? metal(0x808c9b, 0.215, 0.91)
+        : reverse
+          ? iron
+          : steel;
+    const row = new T.InstancedMesh(foil, finish, n);
+    repeat(n, (a, i) => row.setMatrixAt(i, new T.Matrix4().makeRotationX(a)));
+    g.add(row);
+    if (!reverse) wheels.push({ object: g, ratio });
+    if (hot && reverse) labels.set("Turbine vane", row);
+    return g;
   }
   const radius = fan ? 1.73 : 0.94;
   const casing = group(front, "Nacelle");
-  ring(casing, steel, radius + 0.152, radius, 0.21, 0.63, 0, 0, "x");
-  ring(
-    casing,
-    al,
-    radius + 0.159,
-    radius,
-    fan ? 1.76 : 0.96,
-    fan ? -0.342 : 0.06,
-    0,
-    0,
-    "x",
-    arc,
-    0.4,
-  );
-  ring(casing, dark, radius + 0.13, radius, 0.065, 0.487, 0, 0, "x");
-  ring(casing, red, radius + 0.163, radius, 0.047, 0.37, 0, 0, "x", arc, 0.4);
+  nacelle(casing, radius, fan);
+  core(compressor, turbine, ram);
   if (!ram) {
-    cyl(root, steel, 0.14, 5.42 + 4 * gap, 0, 0, 0, "x");
-    stage(rotor, 0.04, radius - 0.022, 0.357, fan ? 26 : 19);
-    mesh(rotor, new T.ConeGeometry(0.364, 0.867, 48), dark, 0.55).rotation.z =
-      -Math.PI / 2;
-    if (m.kind === "turboshaft") {
+    const spool = group(root, "Core shaft");
+    cyl(spool, steel, 0.151, 5.32 + 4 * gap, 0, 0, 0, "x");
+    cyl(spool, dark, 0.217, 3.64 + 2 * gap, -0.264, 0, 0, "x");
+    for (const x of [-1.987 - gap, 1.49 + gap])
+      ring(spool, titanium, 0.258, 0.145, 0.262, x, 0, 0, "x");
+    const rotor = group(front, fan ? "Fan" : "Inlet rotor");
+    const disk = stage(
+      rotor,
+      0.04,
+      radius - 0.026,
+      0.349,
+      fan ? 23 : 19,
+      false,
+      fan ? 0.5 : 1,
+    );
+    spinner(disk);
+    if (shaft || prop) labels.set("Reduction gearbox", drive(front));
+    if (shaft) {
       const output = group(front, "Output shaft", 1.06);
-      cyl(output, al, 0.172, 1.58, 0, 0, 0, "x");
-      gear(output, 0.45, 0.19, 0.5, 0, 0, 31, brass);
+      cyl(output, steel, 0.172, 1.58, 0, 0, 0, "x");
+      gear(output, 0.427, 0.19, 0.5, 0, 0, 31, brass);
       ring(output, steel, 0.271, 0.11, 0.14, 0.784, 0, 0, "x");
-      repeat(8, (t) =>
-        cyl(
-          output,
-          iron,
-          0.031,
-          0.159,
-          0.794,
-          0.218 * Math.cos(t),
-          0.218 * Math.sin(t),
-          "x",
-          6,
-        ),
-      );
-      wheels.push(output);
+      circleBolts(output, 8, 0.854, 0.224, 0.028);
+      wheels.push({ object: output, ratio: 1 });
       labels.set("Output shaft", output);
     }
     if (prop) {
-      const blades = propeller(front, 1.31, p.diameter * 0.75, 5);
-      wheels.push(blades);
-      cyl(front, steel, 0.18, 1.1, 0.63, 0, 0, "x");
+      const blades = propeller(front, 1.47, p.diameter * 0.75, 5);
+      wheels.push({ object: blades, ratio: 0.1 });
+      cyl(front, steel, 0.18, 1.2, 0.797, 0, 0, "x");
+      labels.set("Propeller", blades);
     }
     for (let i = 0; i < 7; i++)
       stage(
         compressor,
         0.622 - i * 0.198,
-        0.89 - i * 0.027,
-        0.326 + i * 0.039,
-        24,
+        0.881 - i * 0.026,
+        0.319 + i * 0.039,
+        23 + (i % 2) * 8,
         i % 2 === 1,
       );
     for (let i = 0; i < 4; i++)
       stage(
         turbine,
         0.282 - i * 0.209,
-        0.731 + i * 0.041,
-        0.46 - i * 0.029,
-        23,
+        0.732 + i * 0.041,
+        0.453 - i * 0.029,
+        i === 1 ? 29 : 22,
         i === 1,
+        fan && i >= 2 ? 0.5 : 1,
       );
-    ring(compressor, iron, 0.946, 0.906, 1.47, 0, 0, 0, "x", arc, 0.4);
-    ring(turbine, iron, 0.948, 0.89, 0.879, 0, 0, 0, "x", arc, 0.4);
     labels.set(fan ? "Fan" : "Inlet", front);
     labels.set("Compressor", compressor);
     labels.set("Turbine", turbine);
   } else {
-    mesh(front, new T.ConeGeometry(0.609, 1.64, 48), iron, 0.469).rotation.z =
-      -Math.PI / 2;
-    mesh(front, new T.ConeGeometry(0.609, 1.31, 48), dark, -1).rotation.z =
-      Math.PI / 2;
-    ring(compressor, steel, 1.035, 0.941, 1.78, 0, 0, 0, "x", arc, 0.4);
-    ring(turbine, iron, 1.05, 0.95, 1.12, 0, 0, 0, "x", arc, 0.4);
+    const diffuser = group(front, "Diffuser");
+    skin(
+      diffuser,
+      iron,
+      [
+        [-1.858, 0],
+        [-1.201, 0.386],
+        [-0.651, 0.554],
+        [-0.297, 0.611],
+        [0.096, 0.603],
+        [0.55, 0.454],
+        [1.374, 0],
+      ],
+      false,
+    );
+    for (const x of [-0.484, -0.297, -0.124, 0.075])
+      band(diffuser, titanium, x, 0.618, 0.079, 0.055, false);
+    repeat(6, (t) => {
+      const strut = group(diffuser, "");
+      strut.rotation.x = t;
+      k.box(strut, dark, 0.283, 0.427, 0.049, -0.216, 0.766, 0, 0.02);
+    });
     labels.set("Diffuser", front);
   }
-  ring(burner, iron, 0.976, 0.91, 1.03, 0, 0, 0, "x", arc, 0.4);
-  for (const d of [-1, 1])
-    ring(burner, steel, 1.023, 0.904, 0.072, 0.462 * d, 0, 0, "x", arc, 0.4);
-  const glow = new T.MeshStandardMaterial({
-    color: 0xff701b,
-    emissive: 0xff4100,
-    emissiveIntensity: 2,
-    roughness: 0.5,
-  });
-  repeat(14, (t) => {
-    const y = 0.594 * Math.cos(t),
-      z = 0.594 * Math.sin(t);
-    cyl(burner, copper, 0.128, 0.184, 0.352, y, z, "x");
-    cyl(burner, brass, 0.111, 0.199, 0.178, y, z, "x");
-    cyl(burner, glow, 0.123, 0.565, -0.164, y, z, "x");
-  });
-  for (let i = 0; i < 7; i++)
-    ring(
-      nozzle,
-      i % 2 ? iron : dark,
-      0.956 - 0.035 * i,
-      0.86 - 0.035 * i,
-      0.17,
-      0.51 - 0.155 * i,
-      0,
-      0,
-      "x",
-      arc,
-      0.4,
-    );
-  mesh(nozzle, new T.ConeGeometry(0.381, 1.46, 48), iron, -0.091).rotation.z =
-    Math.PI / 2;
+  const burn = hotSection(burner, hotMetal, ram);
+  exhaust(nozzle, ram);
   labels.set("Combustor", burner);
   labels.set("Nozzle", nozzle);
-  const flow = new T.BufferGeometry(),
-    points = new Float32Array(240 * 3);
-  flow.setAttribute("position", new T.BufferAttribute(points, 3));
-  const stream = new T.Points(
-    flow,
-    new T.PointsMaterial({
-      color: 0xff964d,
-      size: 0.03,
-      transparent: true,
-      opacity: 0.6,
-    }),
-  );
-  nozzle.add(stream);
   return {
     root,
     labels,
-    focus: vec(prop ? 0.44 : 0),
-    size: (prop ? Math.max(5.6, p.diameter * 1.62) : 4.57) + gap * 2.66,
+    focus: vec(prop ? 0.52 : 0.045),
+    size: (prop ? Math.max(5.76, p.diameter * 1.72) : 4.85) + gap * 2.77,
     update: (f) => {
-      for (const wheel of wheels)
-        wheel.rotation.x =
-          rad *
-          f.angle *
-          (wheel.parent === rotor && fan
-            ? 0.5
-            : wheel.name === "Propeller"
-              ? 0.1
-              : 1);
-      glow.emissiveIntensity = f.r.fuel
-        ? Math.min(2.5, Math.sqrt(f.r.fuel) * 2.3)
-        : 0;
-      glow.color.set(f.r.fuel ? 0xff7319 : 0x42434a);
-      stream.visible = f.r.fuel > 0;
-      for (let i = 0; i < 240; i++) {
-        const t = (i * 0.618 + f.flow * 108) % 1;
-        points.set(
-          [
-            -0.54 - t * 1.93,
-            (0.28 + 0.34 * Math.sin(i * 61)) *
-              (1 + t * 0.36) *
-              Math.sin(i * 12),
-            (0.28 + 0.34 * Math.sin(i * 61)) *
-              (1 + t * 0.36) *
-              Math.cos(i * 12),
-          ],
-          i * 3,
-        );
-      }
-      flow.attributes.position.needsUpdate = true;
+      for (const { object, ratio } of wheels)
+        object.rotation.x = f.angle * rad * ratio;
+      burn(f);
     },
   };
 }
