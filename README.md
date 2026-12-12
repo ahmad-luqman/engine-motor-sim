@@ -1,6 +1,8 @@
 # TorqueLab
 
-Explore 24 engines and electric motors in a live 3D test bench. Follow a charge from intake to exhaust, cut fuel to a cylinder, compare thermal expansion in three pistons, or measure magnetic flux across a motor’s air gap. The browser and command line share the same numerical models.
+Explore 36 machines and propulsion exhibits on a live 3D test bench. Follow steam through three expansion stages, cut fuel to one cylinder, probe a motor’s magnetic field, inspect a turbofan’s bypass stream or measure the force of sunlight on a sail. The browser and command line share the same numerical models.
+
+[Steam engines](docs/STEAM.md) · [Spacecraft and chemistry](docs/SPACE.md) · [Heat and materials](docs/MATERIALS.md) · [Physics and assumptions](docs/PHYSICS.md)
 
 ![Inline-4 cutaway with cycle traces and adjustable operating point](docs/bench.jpg)
 
@@ -17,13 +19,15 @@ Open the URL printed by Vite, usually [localhost:5173](http://localhost:5173). W
 
 ## Choose a machine
 
-Click the machine name in the upper left. A preset can also be opened directly with its ID, for example [#fan](http://localhost:5173/#fan) or [#r2](http://localhost:5173/#r2).
+Click the machine name in the upper left and filter by family, or search by name, ID or a term like “train” or “airliner”. Press Enter to open a single matching result. You can also open a preset directly with its ID, for example [#fan](http://localhost:5173/#fan) or [#r2](http://localhost:5173/#r2).
 
 | Family | Preset IDs | Representative controls |
 | --- | --- | --- |
 | Spark ignition | `single`, `twin`, `i3`, `i4`, `i6`, `flat`, `v6`, `v8`, `v12` | Fuel, λ, spark, boost, burn duration, compression, stroke and rod geometry |
 | Compression ignition | `d4`, `d6` | Injection timing, fuel command, boost and cylinder cutout |
 | Wankel | `r1`, `r2` | Generating radius, eccentricity, rotor width, combustion |
+| Steam | `newcomen`, `beam`, `steam`, `marine`, `steam-turbine` | Atmospheric mine pump, Watt beam engine, locomotive, triple expansion and condensing turbine |
+| Space | `solid`, `liquid`, `hybrid`, `resistojet`, `ion`, `hall`, `sail` | Chemical storage and reaction lessons, steam resistojet, gridded ion and Hall thrusters, solar sail |
 | Alpha Stirling | `alpha` | Hot and cold temperatures, regenerator, helium charge, dead volume |
 | Electric | `dc`, `bldc`, `pmsm`, `induction` | Supply, current limit, resistance, inductance, pole pairs, cooling, frequency where applicable |
 | Aviation | `fan`, `jet`, `prop`, `tp`, `ts`, `ram` | High-bypass turbofan, turbojet, piston propeller, turboprop, turboshaft and ramjet |
@@ -38,7 +42,31 @@ Use **Cutaway**, **Assembled** and **Exploded** to change the assembly. Drag to 
 
 The sun button opens **Lighting and quality**. Try Studio, Daylight and Rim light, then change exposure and light direction. High and Ultra use multisampling and depth-based occlusion. Fast reduces resolution, shadow cost and post-processing. Models use local geometry, metal finishes and procedural gas shaders.
 
-The speed selector slows visual motion. The power model, material state, history and audio use operating speed. Pause to scrub the angular position. Restart resets the running state, heat history and traces at the current settings.
+The speed selector scales visual motion. The power model, material state and history use operating time. Pause to scrub the shaft or pump phase. Space exhibits have particle controls and silent playback. Restart resets the running state, heat history and traces at the current settings.
+
+### From atmospheric pumps to steam turbines
+
+![Locomotive cutaway with a working cylinder, steam supply and exhaust](docs/locomotive.jpg)
+
+Select **Steam** in the picker and open **Steam cycle**. Try these experiments.
+
+- On the [Newcomen pump](http://localhost:5173/#newcomen), select **Water injection → View phase in 3D**. The top of the piston is open to air. Condensing the steam below it allows atmospheric pressure to drive the pump. Compare lift height, cycle rate and water delivery.
+- On the [Watt beam engine](http://localhost:5173/#beam), choose **Flywheel** and double the trial inertia. Compare speed variation over a revolution while mean speed stays fixed.
+- On the [locomotive](http://localhost:5173/#steam), use **Boiling** to follow 1 kg of water through heating, vaporization and superheating. Compare vapor by mass and by volume.
+- On the [marine engine](http://localhost:5173/#marine), open **Cylinder ends → Indicator** and switch between the three stages. The same mass of steam occupies progressively larger cylinders.
+- On the [steam turbine](http://localhost:5173/#steam-turbine), compare the turbine outlet at different condenser pressures. **Energy** separates gross output, feed pump work, mechanical losses and rejected heat.
+
+See the [illustrated steam guide](docs/STEAM.md) for real-water properties, mechanism equations and numerical checks.
+
+### Spacecraft and chemistry
+
+![Hall thruster and moving charged particles with solar-electric readings](docs/hall.jpg)
+
+Select **Space** and open the [liquid rocket](http://localhost:5173/#liquid). **Compare rockets** follows the storage, reaction and exhaust of solid, liquid and hybrid systems. The three chemical exhibits are conceptual. **Gas lab** is an independent experiment with pure water vapor, nitrogen and carbon dioxide. It measures heat capacity and molecular speeds. It does not predict chemical engine performance.
+
+In the [steam resistojet](http://localhost:5173/#resistojet), explore electrically heated water vapor. With the [ion](http://localhost:5173/#ion) and [Hall](http://localhost:5173/#hall) models, double the solar distance and compare beam current and force. On the [solar sail](http://localhost:5173/#sail), change tilt and reflectance to vary the momentum transferred by light.
+
+The [space guide](docs/SPACE.md) explains the idealized models, the NIST gas data and the independent material sample.
 
 ### Flow and temperature
 
@@ -71,7 +99,7 @@ In **Explore field**, drag the white probe around the [air gap map](docs/field.j
 
 1. **See the work per cycle.** Open Inline-4 and pause. Scrub the shaft to 360°, then step through expansion. Open **Details** and switch between pressure, temperature, torque and the pressure–volume loop. The enclosed area measures indicated work per chamber.
 2. **Simulate a misfire.** Resume, enable sound, expand **Firing order** and disable one cylinder. Its compression and pumping work remain. Use **History** to inspect the resulting speed and fuel flow. Restart clears the 60-second history.
-3. **Compare builds.** Save a baseline. Change compression or bore and open **Dyno**. Select the baseline, probe the two curves and export CSV. Each sweep uses 121 imposed speeds or Mach numbers. The brake sets the live equilibrium and is removed during a speed sweep.
+3. **Compare builds.** Save a baseline. Change compression or bore and open **Dyno**. Select the baseline, probe the two curves and export CSV. Each shaft or flight sweep uses 121 imposed speeds or Mach numbers. The brake sets the live equilibrium and is removed during a speed sweep.
 4. **Find synchronous speed.** Select AC induction. Set 50 Hz and two pole pairs. On the dyno the electromagnetic torque changes sign at 1,500 rpm. Mechanical drag shifts the zero of net torque slightly.
 5. **Inspect the gas path.** Choose the turbofan. Open **Details** to compare station pressures and temperatures. Increase the bypass ratio, then observe the remaining core expansion. Try the ramjet at Mach zero and Mach two.
 6. **Compare fuel chemistry.** Switch the Inline-4 between gasoline, ethanol and hydrogen. Move λ across one. The ideal exhaust table reports wet mass fractions, including excess oxygen or residual fuel.
@@ -81,7 +109,7 @@ In **Explore field**, drag the white probe around the [air gap map](docs/field.j
 | Key | Action |
 | --- | --- |
 | Space | Pause or resume while the bench has focus |
-| `.` | Pause and step 5°, or advance ramjet flow |
+| `.` | Pause and step 5°, or advance ramjet flow or space particles |
 | R | Restart at the current settings |
 | L | Toggle part labels |
 | Esc | Close dialog or leave focus mode |
@@ -103,16 +131,25 @@ npm run --silent bench -- flow i4 rpm=3600 chamber=2 cut=2 > ports.csv
 npm run --silent bench -- flow fan mach=0.78 alt=10500 > stations.csv
 npm run --silent bench -- soak i4 rpm=1872 seconds=180 > crowns.csv
 npm run --silent bench -- field pmsm phase=78 depth=50 > air-gap.csv
+npm run --silent bench -- cycle newcomen rate=10 > pump.csv
+npm run --silent bench -- boiling steam > boiling.csv
+npm run --silent bench -- flow marine rpm=90 > water-path.csv
+npm run --silent bench -- cycle marine stage=3 rpm=90 > indicator.csv
+npm run --silent bench -- molecules liquid sampleTemp=850 > molecules.csv
+npm run --silent bench -- point ion distance=2
+npm run --silent bench -- sweep sail tilt=20 > sail.csv
 ```
 
-Replace an ID with an exported setup file path ending in `.json`. The optional `rpm` override applies to shaft `point`, `cycle`, `flow` and `soak` commands. For aviation, use `mach` and the available governor settings. The `run` command records five seconds starting with a spinning shaft. A piston `cut` mask uses bit zero for cylinder 1. For example, `cut=5` disables cylinders 1 and 3.
+Replace an ID with an exported setup file path ending in `.json`. The optional `rpm` override applies to shaft `point`, `cycle`, `flow` and `soak` commands. For aviation, use `mach` and the available governor settings. The `run` command records five seconds starting at the initial operating point. A piston `cut` mask uses bit zero for cylinder 1. For example, `cut=5` disables cylinders 1 and 3.
 
 - Point JSON uses watts, N·m, newtons, kg/s, rpm and fractional efficiency. Gas stations use K and Pa. Component temperatures use °C, growth and clearance use µm, and field strength uses T. Individual detail rows carry their units.
-- Sweep CSV uses rpm or Mach for x, N·m, kW, percent, kg/h, newtons and rpm. Setup 0 in browser comparison exports is the current configuration.
-- Cycle CSV uses shaft degrees for x, rpm, N·m, kW, bar, K and cm³. The closing duplicate of the first angle is omitted.
-- Flow CSV gives one row per shaft degree including the repeated endpoint for chamber engines, or a station table for jets. Chamber numbers start at 1. A Wankel numbers faces A, B and C on the first rotor as 1–3. The second rotor uses 4–6.
+- Shaft and aviation sweep CSV uses rpm or Mach for x, N·m, kW, percent, kg/h, newtons and rpm. Setup 0 in browser comparison exports is the current configuration.
+- Rotating cycle CSV uses shaft degrees for x, rpm, N·m, kW, bar, K and cm³. The closing duplicate of the first angle is omitted.
+- Flow CSV gives one row per shaft degree including the repeated endpoint for combustion and Stirling engines, or a station table for jets and steam. Chamber numbers start at 1. A Wankel numbers faces A, B and C on the first rotor as 1–3. The second rotor uses 4–6.
 - Soak CSV compares all available materials from ambient at fixed speed for 1–600 seconds. Each material contributes 181 samples including time zero. In the browser, the starting temperature is the live bulk reading.
 - Field CSV uses a depth of 0% at the rotor and 100% at the stator. Phase is mechanical field angle in degrees. Defaults are 50% depth and 0°. The brushed DC field is fixed.
+- The Newcomen pump uses `rate` in cycles/min, a timed cycle and a pump-specific sweep. Rotating steam engines use `rpm`. The marine indicator accepts `stage=1`, `2` or `3`. The `boiling` command gives 201 states at fixed pressure.
+- Space sweeps use sample temperature or solar distance. The `molecules` CSV gives density per m/s and cumulative percentages for all three gases. A panel soak follows power absorbed and radiated.
 - History CSV headers include units. A snapshot contains up to one minute sampled at up to 20 Hz of simulated time.
 
 ## Verify and build
@@ -125,7 +162,7 @@ npm run preview
 npm run test:browser
 ```
 
-The browser suite starts its own Vite server. It uses installed Google Chrome by default. To use Playwright Chromium, run `npx playwright install chromium` followed by `CHROME_CHANNEL=chromium npm run test:browser`. Run `npm run check` for types, numerical tests, a production build and browser workflows against the packaged app. Use `npm run test:browser -- --dist` to repeat the packaged checks without rebuilding. Run `npm run test:framing` for an additional 288 pixel-boundary checks in Chrome across all presets, assembly views and four viewport sizes. Use `npm run gallery` to regenerate the guide screenshots. Serve `dist/` over HTTP for a static installation.
+The browser suite starts its own Vite server. It uses installed Google Chrome by default. To use Playwright Chromium, run `npx playwright install chromium` followed by `CHROME_CHANNEL=chromium npm run test:browser`. Run `npm run check` for types, numerical tests, a production build and browser workflows against the packaged app. Use `npm run test:browser -- --dist` to repeat the packaged checks without rebuilding. Run `npm run test:framing` for 624 pixel-boundary checks in Chrome across all presets, assembly views and four viewport sizes, including additional positions of the steam linkages. Use `npm run gallery` to regenerate the guide screenshots. Serve `dist/` over HTTP for a static installation.
 
 See [the physics notes](docs/PHYSICS.md) for equations, units, reference values and limits. See [the materials guide](docs/MATERIALS.md) for property tables and heat-transfer checks. These are educational reduced-order simulations. Parameters and illustrations are generic and have not been calibrated against a particular production machine.
 
@@ -134,8 +171,8 @@ See [the physics notes](docs/PHYSICS.md) for equations, units, reference values 
 - `src/sim/` contains the model catalog, equations, bench, traces, recorder and setup validation.
 - `src/scene/` contains generated Three.js parts, mechanisms, lighting and interaction.
 - `src/main.tsx`, `widgets.tsx`, `builder.tsx`, `instruments.tsx` and `pages.tsx` implement the interface.
-- `src/science.tsx`, `flowLab.tsx`, `fieldLab.tsx` and `materialLab.tsx` implement the inspectors, comparisons and probes.
-- `src/audio.ts` synthesizes exhaust harmonics, airflow noise and motor tones.
+- `src/science.tsx`, `flowLab.tsx`, `fieldLab.tsx`, `steamLab.tsx`, `pumpLab.tsx`, `spaceLab.tsx` and `materialLab.tsx` implement the inspectors, comparisons and probes.
+- `src/audio.ts` synthesizes exhaust harmonics, steam pulses, airflow noise and motor tones.
 - `scripts/bench.ts` and `tests/` exercise the models independently of the renderer.
 
 The starting references were [Calculus into combustion](https://github.com/ahmad-luqman/combustion-engine-sim) and [GRAVITY](https://github.com/ahmad-luqman/3d-phyx-engine). TorqueLab carries forward the live equation displays, angle-based mechanisms, separate numerical tests and switchable 3D experiments.
