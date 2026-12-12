@@ -1,7 +1,7 @@
 import * as T from "three";
 // A moving emissive density field, with a spatial burn front and several
 // octaves of advected noise. Gas temperature and conversion drive radiance.
-export function gasShader() {
+export function gasShader(rotary = false) {
   return new T.ShaderMaterial({
     uniforms: {
       phase: { value: 0 },
@@ -11,7 +11,8 @@ export function gasShader() {
     },
     transparent: true,
     depthWrite: false,
-    blending: T.AdditiveBlending,
+    side: rotary ? T.DoubleSide : T.FrontSide,
+    blending: rotary ? T.NormalBlending : T.AdditiveBlending,
     vertexShader: `varying vec3 local;void main(){local=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader: `
  varying vec3 local;uniform vec3 mixColor;uniform float fraction,heat,phase;
@@ -24,9 +25,9 @@ export function gasShader() {
  void main(){
  vec3 p=local*vec3(3.3,2.4,3.3)+vec3(phase*.21,phase,0.);
  float plume=.57*noise(p)+.28*noise(p*2.41)+.15*noise(p*5.8);
- float height=local.y+.5;
+ float height=${rotary ? ".75" : "local.y+.5"};
  float intensity=smoothstep(.15,1.18,plume+.32*height);
- float flame=smoothstep(.16,.6,1.25*pow(fraction,.42)+.51*height+.55*plume-.65);
+ float flame=smoothstep(0.,.04,fraction)*smoothstep(.16,.6,1.25*pow(fraction,.42)+.51*height+.55*plume-.65);
  vec3 fire=mix(vec3(1.,.065,.003),vec3(1.42,.62,.055),intensity);
  fire+=vec3(.71,.72,.42)*smoothstep(.55,.86,plume)*height;
  vec3 charge=mixColor*(.45+plume)*(.5+.6*height);

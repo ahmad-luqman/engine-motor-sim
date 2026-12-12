@@ -138,7 +138,9 @@ export function thermal(root: Parent, m: Machine) {
             m.kind === "rotary"
               ? f.angle + Math.floor(idx / 3) * 180 + (idx % 3) * 360
               : f.angle - offset(m, idx);
-          return samples[Math.floor(mod(phase, samples.length))].temp - 273.15;
+          return (
+            samples[Math.floor(mod(phase, samples.length - 1))].temp - 273.15
+          );
         });
       sensor = gas.get(idx);
     }

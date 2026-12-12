@@ -1,3 +1,6 @@
+import { rotaryParts } from "./rotaryParts";
+import { gasShader } from "./gases";
+import { stock } from "../sim/materials";
 import * as T from "three";
 import type { Machine, Params } from "../sim/catalog";
 import { mod, rad, type Result } from "../sim/common";
@@ -20,6 +23,8 @@ function outline(R: number, e: number, margin: number) {
 export function rotaryRig(m: Machine, p: Params, view: View): Rig {
   const root = new T.Group(),
     labels = new Map<string, T.Object3D>();
+  const k = kit(),
+    tools = rotaryParts(k);
   const {
     group,
     mesh,
@@ -34,7 +39,7 @@ export function rotaryRig(m: Machine, p: Params, view: View): Rig {
     iron,
     dark,
     black,
-  } = kit();
+  } = k;
   const R = p.radius / 60,
     e = p.ecc / 60,
     w = p.width / 60,
@@ -45,6 +50,10 @@ export function rotaryRig(m: Machine, p: Params, view: View): Rig {
   const shaft = group(root, "Eccentric shaft");
   cyl(shaft, steel, 0.23, depth + 1.4, 0, 0, 0, "z");
   cyl(shaft, black, 0.09, 0.02, 0, 0, depth / 2 + 0.704, "z");
+  for (const z of [0.39, 0.427, 0.463])
+    ring(shaft, iron, 0.236, 0.218, 0.019, 0, 0, depth / 2 + z, "z");
+  ring(shaft, al, 0.201, 0.122, 0.018, 0, 0, depth / 2 + 0.7, "z");
+  box(shaft, iron, 0.079, 0.036, 0.302, 0, 0.238, depth / 2 + 0.513, 0.014);
   const fly = group(shaft, "Flywheel", 0, 0, -depth / 2 - 0.35);
   fly.rotation.y = -Math.PI / 2;
   gear(fly, 1.29, 0.24, 0, 0, 0, 68, iron);
@@ -93,6 +102,8 @@ export function rotaryRig(m: Machine, p: Params, view: View): Rig {
       cyl(plug, brass, 0.127, 0.138, 0, -0.399, 0, "y", 6);
       cyl(plug, black, 0.11, 0.172, 0, -0.61);
     }
+    tools.airway(housing, R, e, w, j);
+    tools.plate(housing, R, e, w, closed);
     const body = group(root, "Triangular rotor");
     const apex = (i: number) =>
       new T.Vector2(R, 0).rotateAround(new T.Vector2(), (tau * i) / 3);
@@ -118,7 +129,7 @@ export function rotaryRig(m: Machine, p: Params, view: View): Rig {
         bevelThickness: 0.018,
         bevelSegments: 3,
       }),
-      iron,
+      k.metal(stock(m, p).color, 0.335, 0.846),
       0,
       0,
       -w / 2 + 0.044,
@@ -153,6 +164,7 @@ export function rotaryRig(m: Machine, p: Params, view: View): Rig {
       ring(body, steel, 0.216, 0.18, 0.043, at.x, at.y, w / 2 - 0.028, "z");
       cyl(body, dark, 0.127, 0.042, at.x, at.y, w / 2 - 0.024, "z", 6);
       const contour = flank(i).getPoints(60);
+      tools.seals(body, w, R, i, contour);
       const region = new T.BufferGeometry(),
         coords = new T.BufferAttribute(new Float32Array(contour.length * 6), 3);
       const triangles: number[] = [];
@@ -162,13 +174,7 @@ export function rotaryRig(m: Machine, p: Params, view: View): Rig {
       }
       region.setIndex(triangles);
       region.setAttribute("position", coords);
-      const gas = new T.MeshBasicMaterial({
-        color: 0xff6123,
-        side: T.DoubleSide,
-        transparent: true,
-        opacity: 0.72,
-        depthWrite: false,
-      });
+      const gas = gasShader(true);
       const patch = mesh(housing, region, gas, 0, 0, w / 2 - 0.067);
       patch.userData.gasIndex = j * 3 + i;
       patch.frustumCulled = false;
@@ -179,8 +185,14 @@ export function rotaryRig(m: Machine, p: Params, view: View): Rig {
         const t = ((phase + 90) * rad) / 3;
         const flame =
           phase < 810 && r.cycle[Math.floor(phase)].burn > 0 && r.fuel > 0;
-        gas.color.set(flame ? 0xff7220 : phase < 540 ? 0x3198ff : 0x716354);
-        gas.opacity = flame ? 0.94 : phase < 540 ? 0.58 : 0.35;
+        const u = gas.uniforms,
+          sample = r.cycle[Math.floor(phase)];
+        u.mixColor.value.set(phase < 540 ? 0x137bc9 : 0x714537);
+        u.phase.value = phase * 0.028;
+        u.fraction.value = flame ? sample.burn : 0;
+        u.heat.value = flame
+          ? Math.max(0.43, Math.min(1.85, (sample.temp - 547) / 943))
+          : 0;
         const rot = ((a + j * 180 + 90) * rad) / 3;
         contour.forEach((pt, k) => {
           const outer = trochoid(t + (k * tau) / 180, R, e);
@@ -208,8 +220,8 @@ export function rotaryRig(m: Machine, p: Params, view: View): Rig {
   return {
     root,
     labels,
-    size: Math.max(4.43, R * 2 + 1.1) + (exploded ? 1.63 : 0),
-    focus: vec(0, -0.16, exploded ? 0.46 : 0),
+    size: Math.max(5.27, R * 2 + 1.789) + (exploded ? 1.58 : 0),
+    focus: vec(0, 0.054, exploded ? 0.46 : 0),
     update: (f) => {
       shaft.rotation.z = (f.angle + 90) * rad;
       animate.forEach((fn) => fn(f.angle, f.r));
