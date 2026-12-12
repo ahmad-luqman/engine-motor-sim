@@ -166,7 +166,7 @@ dialog .cycle {
     grid-template-columns: 1fr;
   }
   .plot text {
-    font-size: 16px;
+    font-size: 13px;
   }
   .page {
     height: auto;

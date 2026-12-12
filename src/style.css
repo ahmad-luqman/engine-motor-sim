@@ -764,6 +764,10 @@ form {
   padding: 22px;
 }
 .modalHeader {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface);
   padding: 13px 18px 13px 23px;
   display: flex;
   justify-content: space-between;

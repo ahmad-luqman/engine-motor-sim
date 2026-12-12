@@ -7,6 +7,7 @@ import { clamp, mod } from "./sim/common";
 import { colors, csv, fmt } from "./widgets";
 import { Plot } from "./pages";
 import "./flowLab.css";
+import { usePlotLayout } from "./plotLayout";
 
 type Props = {
   m: Machine;
@@ -49,7 +50,10 @@ function Jets({ m, p, f }: Props) {
   const last = rows.length - 1;
   const i = Math.min(index, last);
   const point = rows[i];
-  const x = (i: number) => 44 + (i * 595) / last;
+  const { ref, compact } = usePlotLayout();
+  const width = compact ? 400 : 684,
+    span = width - 118;
+  const x = (i: number) => 59 + (i * span) / last;
   const vKey = ["temp_C", "pressure_kPa"] as const;
   const low = [Math.min(0, ...rows.map((q) => q.temp_C)), 0];
   const high = vKey.map((k) => Math.max(1, ...rows.map((q) => q[k])));
@@ -98,31 +102,32 @@ function Jets({ m, p, f }: Props) {
       </div>
       <svg
         className="stationPlot"
-        viewBox="0 0 684 246"
+        ref={ref}
+        viewBox={"0 0 " + width + " 246"}
         role="img"
         aria-label="Temperature and pressure along the gas path"
         onPointerMove={(e) => {
           const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(
             e.currentTarget.getScreenCTM()!.inverse(),
           );
-          seek(Math.round(clamp((pt.x - 44) / 595) * last));
+          seek(Math.round(clamp((pt.x - 59) / span) * last));
         }}
       >
         {[0, 0.25, 0.5, 0.75, 1].map((t) => (
           <g key={t}>
-            <path d={"M44 " + (202 - 166 * t) + "h595"} stroke="#333a45" />
-            <text x="38" y={206 - 166 * t} textAnchor="end" fill={colors[0]}>
+            <path d={"M59 " + (202 - 166 * t) + "h" + span} stroke="#333a45" />
+            <text x="49" y={206 - 166 * t} textAnchor="end" fill={colors[0]}>
               {fmt(low[0] + t * (high[0] - low[0]), 0)}
             </text>
-            <text x="644" y={206 - 166 * t} fill={colors[1]}>
+            <text x={width - 49} y={206 - 166 * t} fill={colors[1]}>
               {fmt(t * high[1], 0)}
             </text>
           </g>
         ))}
-        <text x="38" y="16" textAnchor="end" fill={colors[0]}>
+        <text x="49" y="16" textAnchor="end" fill={colors[0]}>
           °C
         </text>
-        <text x="644" y="16" fill={colors[1]}>
+        <text x={width - 49} y="16" fill={colors[1]}>
           kPa
         </text>
         {rows.map((row, j) => (
@@ -138,9 +143,11 @@ function Jets({ m, p, f }: Props) {
               textAnchor="middle"
               fill={i === j ? "white" : "#a4afbf"}
             >
-              {row.station
-                .replace(" turbine", " turb.")
-                .replace("Compressor", "Compr.")}
+              {compact
+                ? j + 1
+                : row.station
+                    .replace(" turbine", " turb.")
+                    .replace("Compressor", "Compr.")}
             </text>
           </g>
         ))}
@@ -170,7 +177,7 @@ function Jets({ m, p, f }: Props) {
       <div className="stationSelect">
         {rows.map(({ station }, j) => (
           <button key={station} aria-pressed={j === i} onClick={() => seek(j)}>
-            {station}
+            {compact ? j + 1 + " " + station : station}
           </button>
         ))}
       </div>

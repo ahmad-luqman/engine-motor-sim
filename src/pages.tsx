@@ -18,6 +18,7 @@ import { cycleTrace } from "./sim/traces";
 import { colors, fmt, csv } from "./widgets";
 import type { Setup } from "./sim/setup";
 import "./pages.css";
+import { usePlotLayout } from "./plotLayout";
 import { Composition, Instrument } from "./instruments";
 type Props = { m: Machine; p: Params; f: Frame; curve: Point[] };
 type Field = "power" | "torque" | "efficiency" | "thrust" | "fuel" | "rpm";
@@ -55,40 +56,58 @@ export function Plot({
     x = Math.max(...points.map((a) => a.x), 0.001),
     y = Math.max(...points.map((a) => a.y), 0.001),
     lo = Math.min(0, ...points.map((a) => a.y));
-  const X = (n: number) => 66 + (664 * n) / x,
-    Y = (n: number) => 269 - (240 * (n - lo)) / (y - lo);
+  const { ref, compact } = usePlotLayout();
+  const w = compact ? 304 : 664,
+    h = compact ? 159 : 226,
+    bottom = 29 + h;
+  const X = (n: number) => 66 + (w * n) / x,
+    Y = (n: number) => bottom - (h * (n - lo)) / (y - lo);
   const selected = series[0][index];
   return (
     <svg
       className="plot"
-      viewBox="0 0 760 326"
+      ref={ref}
+      aria-label={yLabel + " by " + xLabel}
+      role="img"
+      viewBox={"0 0 " + (w + 96) + " " + (h + 86)}
       onPointerMove={(event) => {
         if (!select) return;
         const pt = new DOMPoint(event.clientX, event.clientY).matrixTransform(
           event.currentTarget.getScreenCTM()!.inverse(),
         );
-        select(Math.round(clamp((pt.x - 66) / 664) * (series[0].length - 1)));
+        select(Math.round(clamp((pt.x - 66) / w) * (series[0].length - 1)));
       }}
     >
-      {[0, 0.2, 0.4, 0.6, 0.8, 1].map((t) => (
-        <g key={t}>
-          <path
-            d={"M66 " + (269 - 240 * t) + "h664 M" + X(x * t) + " 29v240"}
-            stroke="#30343e"
-            strokeWidth="1"
-          />
-          <text x={56} y={273 - 240 * t} textAnchor="end">
-            {fmt(lo + (y - lo) * t, y - lo < 10 ? 2 : y - lo < 100 ? 1 : 0)}
-          </text>
-          <text x={X(x * t)} y={290} textAnchor="middle">
-            {fmt(x * t, x < 5 ? 2 : 0)}
-          </text>
-        </g>
-      ))}
+      {(compact ? [0, 0.25, 0.5, 0.75, 1] : [0, 0.2, 0.4, 0.6, 0.8, 1]).map(
+        (t) => (
+          <g key={t}>
+            <path
+              d={
+                "M66 " +
+                (bottom - h * t) +
+                "h" +
+                w +
+                " M" +
+                X(x * t) +
+                " 29v" +
+                h
+              }
+              stroke="#30343e"
+              strokeWidth="1"
+            />
+            <text x={56} y={bottom + 4 - h * t} textAnchor="end">
+              {fmt(lo + (y - lo) * t, y - lo < 10 ? 2 : y - lo < 100 ? 1 : 0)}
+            </text>
+            <text x={X(x * t)} y={bottom + 21} textAnchor="middle">
+              {fmt(x * t, x < 5 ? 2 : 0)}
+            </text>
+          </g>
+        ),
+      )}
       <text x="66" y="17">
         {yLabel}
       </text>
-      <text x="398" y="317" textAnchor="middle">
+      <text x={66 + w / 2} y={bottom + 48} textAnchor="middle">
         {xLabel}
       </text>
       {series.map((s, i) => (
@@ -106,7 +125,7 @@ export function Plot({
       {selected && (
         <>
           <path
-            d={"M" + X(selected.x) + " 29v240"}
+            d={"M" + X(selected.x) + " 29v" + h}
             stroke="#949aa8"
             strokeDasharray="4 5"
             strokeWidth="1"
