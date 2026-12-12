@@ -10,6 +10,21 @@ const scenes: [string, string, string?, ...string[]][] = [
   ["field", "pmsm", "Field", "Physics", "Explore field"],
   ["airflow", "fan", "Airflow", "Physics"],
   ["gas-path", "fan", "", "Physics", "Explore flow", "Burner"],
+  ["locomotive", "steam", "Steam flow", "Physics"],
+  ["newcomen", "newcomen", "", "Physics"],
+  ["beam", "beam"],
+  ["marine", "marine", "Steam flow", "Physics"],
+  ["steam-turbine", "steam-turbine"],
+  ["water", "marine", "", "Steam cycle"],
+  ["boiling", "steam", "", "Steam cycle", "Boiling"],
+  ["indicator", "marine", "", "Steam cycle", "Cylinder ends", "Indicator"],
+  ["flywheel", "beam", "", "Steam cycle", "Flywheel"],
+  ["pump-stroke", "newcomen", "", "Steam cycle", "Water injection"],
+  ["space", "liquid", "Particles"],
+  ["hall", "hall", "Particles", "Physics"],
+  ["sail", "sail", "Particles"],
+  ["rockets", "liquid", "", "Compare rockets"],
+  ["gas-lab", "liquid", "", "Gas lab"],
 ];
 await withChrome(async (browser, base) => {
   const page = await browser.newPage({
@@ -21,9 +36,14 @@ await withChrome(async (browser, base) => {
     if (msg.type() === "error") errors.push(msg.text());
   });
   const title = (s: string) => page.locator('[title="' + s + '"]').click();
+  const selected = process.argv.slice(2).filter((arg) => arg !== "--dist");
+  for (const name of selected)
+    assert.ok(
+      scenes.some((scene) => scene[0] === name),
+      "Unknown screenshot " + name,
+    );
   for (const [name, id, overlay, ...steps] of scenes) {
-    if (process.argv.length > 2 && !process.argv.slice(2).includes(name))
-      continue;
+    if (selected.length && !selected.includes(name)) continue;
     await page.goto(base + "?preview=" + name + "#" + id);
     await title("Pause");
     await title("Restart");
