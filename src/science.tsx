@@ -17,6 +17,8 @@ import {
   type Machine,
   type Params,
 } from "./sim/catalog";
+import { SteamPanel } from "./steamLab";
+import { steamPhase } from "./steamData";
 import { concept } from "./spaceData";
 import { species } from "./sim/molecules";
 import { stock, materialInertia } from "./sim/materials";
@@ -500,7 +502,9 @@ export function Science({
   };
   return (
     <div className="scroll science" key={m.id}>
-      {f.r.space ? (
+      {f.r.steam ? (
+        <SteamPanel m={m} p={p} f={f} open={flow} />
+      ) : f.r.space ? (
         <section>
           <h3>
             <Atom />
@@ -609,39 +613,52 @@ export function Maps({
   const orbit = f.r.space;
   const names: Overlay[] = [
     "Studio",
-    orbit ? "Particles" : field ? "Field" : gas ? "Airflow" : "Gas flow",
+    f.r.steam
+      ? "Steam flow"
+      : orbit
+        ? "Particles"
+        : field
+          ? "Field"
+          : gas
+            ? "Airflow"
+            : "Gas flow",
     "Thermal",
   ];
   const range = thermalRange(m);
-  const values = orbit
+  const values = f.r.steam
     ? [
-        orbit.type === "gas"
-          ? ["Sample", species[orbit.gas].formula, cool]
-          : ["Sunlight", fmt(orbit.flux, 0) + " W/m²", cool],
-        orbit.type === "gas"
-          ? ["Gas", fmt(orbit.T, 0) + " K", hot]
-          : orbit.type === "beam"
-            ? ["Beam", fmt(orbit.output) + " W", hot]
-            : ["Force", fmt(orbit.force * 1e6, 2) + " µN", hot],
+        ["Supply", fmt(deg(f.r.steam.inlet.T)) + "°C", hot],
+        ["Exhaust", fmt(deg(f.r.steam.outlet.T)) + "°C", cool],
       ]
-    : field
+    : orbit
       ? [
-          ["Gap flux", fmt(field.flux, 3) + " T", cool],
-          ["Field speed", fmt(field.fieldRPM, 0) + " rpm", hot],
+          orbit.type === "gas"
+            ? ["Sample", species[orbit.gas].formula, cool]
+            : ["Sunlight", fmt(orbit.flux, 0) + " W/m²", cool],
+          orbit.type === "gas"
+            ? ["Gas", fmt(orbit.T, 0) + " K", hot]
+            : orbit.type === "beam"
+              ? ["Beam", fmt(orbit.output) + " W", hot]
+              : ["Force", fmt(orbit.force * 1e6, 2) + " µN", hot],
         ]
-      : gas
+      : field
         ? [
-            [jet ? "Diffuser" : "Intake", fmt(deg(gas.intakeT)) + "°C", cool],
-            [
-              jet ? "Core exit" : "Exhaust",
-              jet && !gas.out ? "—" : fmt(deg(gas.outletT)) + "°C",
-              hot,
-            ],
+            ["Gap flux", fmt(field.flux, 3) + " T", cool],
+            ["Field speed", fmt(field.fieldRPM, 0) + " rpm", hot],
           ]
-        : [
-            ["Cold side", fmt(deg(p.cold)) + "°C", cool],
-            ["Hot side", fmt(deg(p.hot)) + "°C", hot],
-          ];
+        : gas
+          ? [
+              [jet ? "Diffuser" : "Intake", fmt(deg(gas.intakeT)) + "°C", cool],
+              [
+                jet ? "Core exit" : "Exhaust",
+                jet && !gas.out ? "—" : fmt(deg(gas.outletT)) + "°C",
+                hot,
+              ],
+            ]
+          : [
+              ["Cold side", fmt(deg(p.cold)) + "°C", cool],
+              ["Hot side", fmt(deg(p.hot)) + "°C", hot],
+            ];
   return (
     <div className="maps">
       <div className="mapButtons">
@@ -744,6 +761,45 @@ export function Probe({
       <b>{value}</b>
     </span>
   );
+  if (r.steam) {
+    const water = r.steam;
+    const stage = ["HP cylinder", "IP cylinder", "LP cylinder"].indexOf(part);
+    if ((stage !== -1 || part === "Power cylinder") && water.stages.length) {
+      const phase = steamPhase(m, p, water, f.angle, Math.max(0, stage));
+      return tag(
+        phase.phase,
+        fmt(phase.head.pressure / 1e5, 2) +
+          " / " +
+          fmt(phase.rear.pressure / 1e5, 2) +
+          " bar",
+      );
+    }
+    if (part === "Boiler")
+      return tag("Boiling point", fmt(deg(water.boiling)) + "°C");
+    if (part === "Pressure gauge")
+      return tag("Boiler", fmt(water.inlet.P / 1e5, 2) + " bar abs");
+    if (part === "Casing") return tag("Metal", fmt(b.temp) + "°C");
+    const state =
+      part === "Steam supply"
+        ? water.inlet
+        : part === "Steam exhaust"
+          ? water.outlet
+          : part === "Condenser"
+            ? water.feed
+            : part === "Feedwater"
+              ? water.pump
+              : part === "HP receiver"
+                ? water.stages[0]?.outlet
+                : part === "IP receiver"
+                  ? water.stages[1]?.outlet
+                  : undefined;
+    if (state)
+      return tag(
+        "Steam path",
+        fmt(deg(state.T)) + "°C · " + fmt(state.P / 1000) + " kPa",
+      );
+    return tag("Shaft", fmt(r.rpm, 0) + " rpm");
+  }
   if (r.space) {
     const a = r.space;
     if (part === "Sun panel") return tag("Panel", fmt(b.temp) + "°C");

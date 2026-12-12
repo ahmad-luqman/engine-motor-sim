@@ -1,0 +1,109 @@
+import type { Machine, SteamKind, Params } from "./sim/catalog";
+import { mod } from "./sim/common";
+import { steamTravel } from "./sim/steamMotion";
+import type { SteamState } from "./sim/steam";
+export const steamStories: Record<
+  SteamKind,
+  { title: string; short: string; history: string }
+> = {
+  locomotive: {
+    title: "Double-acting cylinder",
+    short:
+      "Steam pushes on alternate sides of a piston. A connecting rod turns the driving wheel. Exhaust escapes through the chimney.",
+    history:
+      "The model follows one side of a locomotive. Steam from the boiler enters one end of the cylinder while the other end exhausts. Closing admission early lets the steam expand through the rest of the stroke. The returning piston produces a second power stroke.",
+  },
+  beam: {
+    title: "Rotative beam engine",
+    short:
+      "A rocking beam transmits both strokes to a flywheel. A separate condenser cools the exhaust and lowers the opposing pressure.",
+    history:
+      "This Watt-style mill engine combines double action with a separate condenser. Condensing the exhaust outside the power cylinder keeps the cylinder warmer. A crank and a guided crosshead simplify the many historical arrangements of gears and parallel motion.",
+  },
+  marine: {
+    title: "Three expansion stages",
+    short:
+      "Steam passes from the small high-pressure cylinder to the intermediate and low-pressure cylinders before condensing.",
+    history:
+      "Three double-acting cylinders turn a common crankshaft. Each receives the previous stage’s exhaust. Specific volume grows as pressure falls, so the next cylinder needs more space for the same mass. The model assumes equal pressure ratios and negligible storage changes in the receivers.",
+  },
+  steamTurbine: {
+    title: "Condensing turbine",
+    short:
+      "Steam expands through fixed guide vanes and rotating blade rows. The condenser turns exhaust back into liquid water.",
+    history:
+      "A continuous stream replaces individual piston strokes. The guide vanes direct steam onto moving blades, transferring angular momentum to the shaft. Progressively larger passages accommodate the rising specific volume. This is a single thermodynamic expansion with illustrative blade rows.",
+  },
+};
+export const steamStory = (m: Machine) => steamStories[m.kind as SteamKind];
+export function steamPhase(
+  m: Machine,
+  p: Params,
+  s: SteamState,
+  angle: number,
+  stage: number,
+) {
+  const local = mod(angle + stage * 120, 360);
+  const { opening, travel } = steamTravel(m, local);
+  const fraction = opening ? travel : 1 - travel;
+  const cylinder = s.stages[stage];
+  const head = cylinder.head[Math.floor(local)],
+    rear = cylinder.rear[Math.floor(local)];
+  const active = opening ? head : rear;
+  const phase =
+    fraction < p.cutoff / 100
+      ? "Admission"
+      : active.pressure <= cylinder.outlet.P
+        ? "Release"
+        : "Expansion";
+  return { opening, fraction, phase, head, rear, local };
+}
+export const steamParts: Record<string, string> = {
+  Boiler:
+    "Heat brings the pressurized water to saturation. Further heat changes liquid to vapor and can superheat the vapor.",
+  "Pressure gauge":
+    "The dial tracks the selected absolute boiler pressure. Numerical values are shown in the panel.",
+  "Steam supply":
+    "High-pressure steam brings enthalpy from the boiler to the first expansion stage.",
+  "Steam exhaust": "Steam carries away energy that did not become shaft work.",
+  Feedwater:
+    "The pump raises the liquid pressure before water returns to the boiler.",
+  Condenser:
+    "The cooling surface removes energy from the exhaust until it is liquid. Low exhaust pressure increases the available expansion work.",
+  "Valve chest":
+    "Admission alternates between the two ends of the cylinder. The cut-off setting controls how far the piston travels before admission closes.",
+  "Valve gear":
+    "An eccentric and link illustrate how the shaft times admission and release.",
+  Crosshead:
+    "The guide takes the side load from the connecting rod so the piston rod can travel in a straight line.",
+  "Power cylinder":
+    "The two sides of a double-acting piston take turns admitting steam. The other side pushes exhaust out.",
+  "HP cylinder":
+    "The smallest cylinder receives steam directly from the boiler.",
+  "IP cylinder":
+    "The intermediate cylinder receives the high-pressure exhaust.",
+  "LP cylinder":
+    "This large cylinder takes in the expanded steam and sends it to the condenser.",
+  "HP receiver":
+    "This intermediate space carries the high-pressure cylinder’s exhaust to the next cylinder.",
+  "IP receiver": "The second receiver feeds the low-pressure cylinder.",
+  "Steam piston":
+    "The pressure difference across the piston produces force in both directions.",
+  "Driving wheel":
+    "The connecting rod applies a turning moment to an offset crank pin.",
+  "Rocking beam":
+    "The central pivot reverses the direction of motion. An articulated link accommodates the arc of the beam tip.",
+  "Beam link":
+    "This short link joins the beam tip to a guided vertical crosshead.",
+  Firebox:
+    "The external heat source transfers energy to water through the boiler tubes. The simulator accounts for the heat delivered to the water.",
+  Smokebox:
+    "The front chamber gathers flow leaving the fire tubes. The modeled steam path ends at atmospheric pressure.",
+  "Rotating blades":
+    "Rotor blades transfer angular momentum from flowing steam to the shaft.",
+  "Guide vanes": "Stationary vanes redirect steam between moving blade rows.",
+  Casing:
+    "The shell around the blade rows exchanges heat with the steam and the room.",
+  "Turbine shaft":
+    "The rotor turns continuously. Its output depends on mass flow, enthalpy drop and shaft speed.",
+};

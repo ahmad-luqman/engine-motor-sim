@@ -24,6 +24,8 @@ import {
   Thermometer,
   Plane,
   Rocket,
+  TrainFront,
+  Waves,
   Sun,
   ArrowUpRight,
 } from "lucide-react";
@@ -34,6 +36,7 @@ import {
   aviation,
   jet,
   machines,
+  steamEngine,
   space,
   piston,
   type Machine,
@@ -109,6 +112,8 @@ export function Modal({
   );
 }
 export function MachineIcon({ m }: { m: Machine }) {
+  if (steamEngine(m))
+    return m.kind === "locomotive" ? <TrainFront /> : <Waves />;
   if (space(m)) return m.kind === "sail" ? <Sun /> : <Rocket />;
   if (electric(m)) return <Zap />;
   if (aviation(m)) return <Plane />;
@@ -488,11 +493,15 @@ export function Telemetry({
           cyclic
             ? ([
                 Activity,
-                piston(m)
-                  ? "Cylinder 1"
-                  : m.kind === "rotary"
-                    ? "Face 1"
-                    : "Pressure",
+                steamEngine(m)
+                  ? m.kind === "marine"
+                    ? "HP head"
+                    : "Head end"
+                  : piston(m)
+                    ? "Cylinder 1"
+                    : m.kind === "rotary"
+                      ? "Face 1"
+                      : "Pressure",
                 cycle[index].pressure,
                 "bar",
                 cycle.map((v) => v.pressure),

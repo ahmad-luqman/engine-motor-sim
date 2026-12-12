@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { withChrome } from "../scripts/chrome";
 import { strict as assert } from "node:assert";
-import { machines, space } from "../src/sim/catalog";
+import { machines, space, steamEngine } from "../src/sim/catalog";
 await withChrome(async (browser, base) => {
   const page = await browser.newPage({
     viewport: { width: 1366, height: 820 },
@@ -222,15 +222,50 @@ await withChrome(async (browser, base) => {
     for (const v of ["Exploded", "Assembled", "Cutaway"]) await title(v);
     await title("Thermal");
     await title(
-      space(m)
-        ? "Particles"
-        : m.group === "Electric"
-          ? "Field"
-          : m.kind === "stirling"
-            ? "Gas flow"
-            : "Airflow",
+      steamEngine(m)
+        ? "Steam flow"
+        : space(m)
+          ? "Particles"
+          : m.group === "Electric"
+            ? "Field"
+            : m.kind === "stirling"
+              ? "Gas flow"
+              : "Airflow",
     );
     await exact("Physics");
+    if (steamEngine(m)) {
+      await check();
+      await exact("Explore steam");
+      await check();
+      assert.equal(
+        await page.locator(".steamStates button").count(),
+        m.kind === "marine" ? 6 : 4,
+      );
+      await page.locator(".steamStates button").last().click();
+      const [file] = await Promise.all([
+        page.waitForEvent("download"),
+        exact("Stations CSV"),
+      ]);
+      assert.match(await readFile(await file.path(), "utf8"), /Exhaust/);
+      await exact("Energy");
+      await check();
+      if (m.kind !== "steamTurbine") {
+        await exact("Cylinder ends");
+        if (m.kind === "marine")
+          await page.getByLabel("Expansion stage").selectOption("2");
+        await exact("Indicator");
+        await page.getByLabel("Inspect steam angle").press("End");
+        await exact("View angle in 3D");
+        assert.equal(await page.getByLabel("Shaft angle").inputValue(), "359");
+        await title("Step 5°");
+        assert.equal(await page.getByLabel("Shaft angle").inputValue(), "4");
+      } else await title("Close");
+      await nav("Learn");
+      await check();
+      await nav("Dyno");
+      await check();
+      await nav("Simulator");
+    }
     if (space(m)) {
       await check();
       if (m.id === "liquid") {

@@ -46,6 +46,7 @@ import {
   defaults,
   aviation,
   space,
+  steamEngine,
   piston,
   combustionEngine,
   electric,
@@ -57,6 +58,7 @@ import { initial, advance, sweep, retune, scrub } from "./sim/bench";
 import { Library, MachineIcon, Modal, Parameters, Telemetry } from "./widgets";
 import { concept } from "./spaceData";
 import { SpaceIntro, SpaceLab, SpaceLearn } from "./spaceLab";
+import { SteamIntro, SteamLab } from "./steamLab";
 import { Builder } from "./builder";
 import { Sound } from "./audio";
 import { Recorder, type RecordPoint } from "./sim/recorder";
@@ -71,6 +73,14 @@ function readSaved(): Setup[] {
     return [];
   }
 }
+const defaultRate = (m: Machine) =>
+  m.kind === "beam"
+    ? 1
+    : m.kind === "marine"
+      ? 0.5
+      : m.kind === "locomotive"
+        ? 0.25
+        : 1 / 64;
 const pages = ["Simulator", "Dyno", "Learn"];
 const views: View[] = ["Cutaway", "Assembled", "Exploded"];
 function App() {
@@ -79,7 +89,7 @@ function App() {
   const [page, setPage] = useState(0),
     [modal, show] = useState(""),
     [play, setPlay] = useState(true),
-    [rate, setRate] = useState(1 / 64),
+    [rate, setRate] = useState(() => defaultRate(m)),
     [audio, toggle] = useState(false);
   const [full, expand] = useState(false),
     [light, setLight] = useState(baseLight),
@@ -120,6 +130,7 @@ function App() {
   function choose(item: Machine, q = defaults(item)) {
     frame.current = initial(item, q);
     recorder.current.reset(frame.current, q);
+    if (defaultRate(item) !== defaultRate(m)) setRate(defaultRate(item));
     setMachine(item);
     assignParams(q);
     update(frame.current);
@@ -222,6 +233,11 @@ function App() {
     m,
     view,
     p.bore,
+    p.boiler,
+    p.superheat,
+    p.backP,
+    p.cutoff,
+    p.expansion,
     p.stroke,
     p.rod,
     p.cr,
@@ -241,6 +257,11 @@ function App() {
     m,
     view,
     p.bore,
+    p.boiler,
+    p.superheat,
+    p.backP,
+    p.cutoff,
+    p.expansion,
     p.stroke,
     p.rod,
     p.cr,
@@ -325,22 +346,27 @@ function App() {
       a.click();
     }
   }
-  const desc = space(m)
-    ? concept(m).source + "  ·  Vacuum"
-    : combustionEngine(m)
-      ? displacement(m, p).toFixed(1) +
-        " L  ·  " +
-        (m.kind === "diesel"
-          ? "Diesel"
-          : ["Gasoline", "Ethanol", "Methane", "Hydrogen"][p.fuel]) +
-        (m.kind === "rotary" ? "  ·  Rotary" : "  ·  4-stroke")
-      : electric(m)
-        ? p.voltage +
-          " V  ·  " +
-          (m.kind === "dc" ? "Brushed" : p.pairs * 2 + " poles")
-        : aviation(m)
-          ? "Mach " + p.mach.toFixed(2) + "  ·  " + p.alt + " m"
-          : "Helium  ·  " + p.charge + " bar";
+  const desc = steamEngine(m)
+    ? p.boiler +
+      " bar abs  ·  " +
+      (f.r.steam!.inlet.T - 273.15).toFixed(0) +
+      "°C"
+    : space(m)
+      ? concept(m).source + "  ·  Vacuum"
+      : combustionEngine(m)
+        ? displacement(m, p).toFixed(1) +
+          " L  ·  " +
+          (m.kind === "diesel"
+            ? "Diesel"
+            : ["Gasoline", "Ethanol", "Methane", "Hydrogen"][p.fuel]) +
+          (m.kind === "rotary" ? "  ·  Rotary" : "  ·  4-stroke")
+        : electric(m)
+          ? p.voltage +
+            " V  ·  " +
+            (m.kind === "dc" ? "Brushed" : p.pairs * 2 + " poles")
+          : aviation(m)
+            ? "Mach " + p.mach.toFixed(2) + "  ·  " + p.alt + " m"
+            : "Helium  ·  " + p.charge + " bar";
   const shared = { m, p, f, curve };
   const sciencePage = () => {
     expand(false);
@@ -588,6 +614,14 @@ function App() {
                 <b>{part}</b>
                 <p>{partInfo(part, m)}</p>
                 <Probe {...shared} part={part} unit={unit} />
+                {steamEngine(m) && (
+                  <button
+                    className="text inspectUnit"
+                    onClick={() => show("Steam cycle")}
+                  >
+                    Explore steam <ScanLine />
+                  </button>
+                )}
                 {unit !== undefined && combustionEngine(m) && (
                   <button
                     className="text inspectUnit"
@@ -651,7 +685,15 @@ function App() {
         </div>
         <Parameters
           intro={
-            space(m) && <SpaceIntro m={m} learn={lesson} lab={sciencePage} />
+            steamEngine(m) ? (
+              <SteamIntro
+                m={m}
+                learn={lesson}
+                open={() => show("Steam cycle")}
+              />
+            ) : (
+              space(m) && <SpaceIntro m={m} learn={lesson} lab={sciencePage} />
+            )
           }
           physics={
             physics && (
@@ -662,7 +704,9 @@ function App() {
                 lab={sciencePage}
                 compare={() => show("Compare materials")}
                 probe={() => show("Air gap field")}
-                flow={() => show("Gas flow analysis")}
+                flow={() =>
+                  show(steamEngine(m) ? "Steam cycle" : "Gas flow analysis")
+                }
                 set={setParams}
               />
             )
@@ -683,6 +727,7 @@ function App() {
             modal === "Run history" ||
             modal === "Select machine" ||
             modal === "Air gap field" ||
+            modal === "Steam cycle" ||
             modal === "Gas flow analysis" ||
             modal === "Compare materials" ||
             modal === "Measurements"
@@ -785,6 +830,22 @@ function App() {
               inspect={(angle) => {
                 setPage(0);
                 setMode(m.kind === "stirling" ? "Gas flow" : "Airflow");
+                step(angle);
+                pick("");
+                close();
+                canvas.current?.scrollIntoView({ block: "nearest" });
+              }}
+            />
+          )}
+          {modal === "Steam cycle" && (
+            <SteamLab
+              {...shared}
+              start={
+                part === "IP cylinder" ? 1 : part === "LP cylinder" ? 2 : 0
+              }
+              inspect={(angle) => {
+                setPage(0);
+                setMode("Steam flow");
                 step(angle);
                 pick("");
                 close();

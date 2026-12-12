@@ -1,0 +1,136 @@
+.steamIntro {
+  background: linear-gradient(120deg, #1e393879, #19252544);
+}
+.steamIntro .text {
+  color: #87dbc4;
+}
+.steamPair,
+.strokeRead > div,
+.steamStates {
+  display: flex;
+  gap: 8px;
+}
+.steamPair > div,
+.strokeRead {
+  background: #1b2028;
+  border: 1px solid #30343e;
+  border-radius: 9px;
+  padding: 11px;
+  margin-bottom: 9px;
+}
+.steamPair > div {
+  flex: 1;
+  font-size: 11px;
+  color: var(--muted);
+}
+.steamPair strong,
+.steamPair span {
+  display: block;
+  font: 600 19px var(--mono);
+  margin: 3px 0;
+}
+.steamPair span {
+  font-size: 11px;
+  color: #d0d8e2;
+}
+.strokeRead > div {
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+}
+.strokeRead b {
+  font: 500 11px var(--mono);
+}
+.strokeRead span {
+  color: #bac3cf;
+  font-size: 11px;
+}
+.strokeRead .strokeLine {
+  gap: 4px;
+  height: 6px;
+  overflow: hidden;
+  background: #e2ddc9;
+  margin: 8px 0;
+  border-radius: 3px;
+}
+.strokeLine i {
+  height: 100%;
+}
+.strokeLine i:last-child {
+  flex: 1;
+}
+.waterPlot {
+  background: #12171f;
+  border: 1px solid #343a46;
+  border-radius: 9px;
+  padding: 15px 13px;
+  margin-top: 17px;
+}
+.waterPlot svg {
+  width: 100%;
+  height: auto;
+}
+.waterPlot svg text {
+  font: 12px var(--mono);
+  fill: #afbed2;
+}
+.steamStates {
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 13px;
+}
+.steamStates button {
+  font-size: 11px;
+  gap: 5px;
+  border-radius: 5px;
+  color: #bbc5d4;
+  padding: 6px 7px;
+}
+.steamStates button.chosen {
+  background: #303137;
+  color: white;
+}
+.steamStates span {
+  font: 12px var(--mono);
+  color: var(--hot);
+}
+.steamLab .chartControls {
+  margin: 18px 0 14px;
+}
+.steamLab .labHeader {
+  margin-bottom: 13px;
+}
+.steamLab .labHeader:last-child {
+  margin: 13px 0 0;
+}
+.steamLab code {
+  white-space: normal;
+}
+@media (max-width: 550px) {
+  .steamLab .labHeader {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .steamLab .pills button {
+    font-size: 11px;
+    padding: 9px;
+  }
+  .waterPlot {
+    padding: 9px;
+  }
+  .waterPlot svg text {
+    font-size: 16px;
+  }
+}
+
+.steamLab .labHeader .primary {
+  width: auto;
+  margin: 0;
+  flex: 1;
+}
+.steamLab .labHeader .text {
+  white-space: nowrap;
+}
+.steamPanel .scienceRows {
+  margin-top: 14px;
+}

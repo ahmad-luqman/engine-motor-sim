@@ -9,9 +9,11 @@ import {
   jet,
   aviation,
   space,
+  steamEngine,
   defaults,
   electric,
 } from "./sim/catalog";
+import { steamStory, steamParts } from "./steamData";
 import { exhibitInfo, concept } from "./spaceData";
 import { spaceTable } from "./sim/space";
 import { type Point, type Frame, sweep, initial } from "./sim/bench";
@@ -364,6 +366,12 @@ function Table({ f }: { f: Frame }) {
     </div>
   );
 }
+const rSteamMessage = (m: Machine) =>
+  steamEngine(m)
+    ? m.kind === "marine"
+      ? "The pressure loop shows the high-pressure cylinder’s head end."
+      : "The pressure loop shows the head end of the double-acting piston."
+    : undefined;
 function Cycle({ m, p, f }: Props) {
   const [state, set] = useState("Pressure–volume");
   const pts = cycleTrace(m, p, f.r);
@@ -411,11 +419,12 @@ function Cycle({ m, p, f }: Props) {
         <span>{fmt(pts[index].temp, 0)} K</span>
       </div>
       <p>
-        {m.kind === "rotary"
-          ? "Pressure, temperature and volume refer to the first rotor face."
-          : piston(m)
-            ? "Pressure, temperature and volume refer to cylinder 1."
-            : "The helium charge shares a common pressure."}{" "}
+        {rSteamMessage(m) ??
+          (m.kind === "rotary"
+            ? "Pressure, temperature and volume refer to the first rotor face."
+            : piston(m)
+              ? "Pressure, temperature and volume refer to cylinder 1."
+              : "The helium charge shares a common pressure.")}{" "}
         Torque includes the entire assembly. The main display reports cycle
         means for the shaft and instantaneous values on the traces.
       </p>
@@ -498,6 +507,60 @@ function lessons({ m, p, f }: Props): Lesson[] {
       fmt(r.power / 1000, 2) +
       " kW. Torque alone transfers no energy at zero speed.",
   ];
+  if (r.steam) {
+    const s = r.steam,
+      story = steamStory(m);
+    return [
+      [
+        story.title,
+        k === "steamTurbine" ? "Pᵢ = ṁ (hᵢₙ − hₒᵤₜ)" : "W = ∮ p dV",
+        story.history,
+      ],
+      [
+        "Boiling and superheating",
+        "Tᵢₙ = Tₛₐₜ(p) + ΔT",
+        "At " +
+          fmt(p.boiler, 2) +
+          " bar absolute, water boils at " +
+          fmt(s.boiling - 273.15) +
+          "°C. Heat converts liquid into vapor at nearly constant temperature. Superheating raises the vapor temperature by another " +
+          p.superheat +
+          " K. The boiler supplies " +
+          fmt(s.boiler / 1000) +
+          " kW to the water.",
+      ],
+      k === "steamTurbine"
+        ? [
+            "Expansion and speed",
+            "w = η (hᵢₙ − hₛ) x (2 − x)",
+            "The reference exhaust state hₛ has inlet entropy and condenser pressure. A parabolic speed factor models blade work, where x is shaft speed divided by " +
+              fmt(m.limit * 0.6, 0) +
+              " rpm. A stopped turbine can still pass steam.",
+          ]
+        : [
+            "Cut-off and volume",
+            "ṁ = 2 (rpm / 60) Vₛ c / vᵢₙ",
+            "Admission ends after " +
+              p.cutoff +
+              "% of each stroke. A double-acting cylinder admits twice per turn. Swept volume Vₛ multiplied by the admitted fraction c gives the filled volume. Divide by specific volume vᵢₙ to obtain mass. Earlier cut-off trades mass per stroke for a longer expansion.",
+          ],
+      [
+        "Energy balance",
+        "Pₙₑₜ = Pₛₕₐ𝒻ₜ − Pₚᵤₘₚ",
+        "The shaft supplies " +
+          fmt(r.power / 1000) +
+          " kW and the feed pump uses " +
+          fmt(s.pumpPower / 1000, 2) +
+          " kW. " +
+          (s.closed
+            ? "The condenser removes heat from exhaust and returns liquid water to the pump."
+            : "Exhaust escapes at atmospheric pressure. Fresh water enters at room temperature.") +
+          " The model uses IAPWS-IF97 water properties and neglects boiler warm-up and leakage.",
+      ],
+      power,
+      ...wall,
+    ];
+  }
   if (combustionEngine(m)) {
     const mix = chemistry(m, p);
     const geometry: Lesson[] =
@@ -711,8 +774,9 @@ const propLesson: Lesson = [
 ];
 export function Learn(props: Props) {
   const { m, f } = props;
-  const link =
-    m.kind === "rotary"
+  const link = steamEngine(m)
+    ? "https://iapws.org/technical-guidance/release/IF97-Rev"
+    : m.kind === "rotary"
       ? "https://purehost.bath.ac.uk/ws/portalfiles/portal/312063864/300087732_Redacted.pdf#page=74"
       : piston(m)
         ? "https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/engine-thermodynamic-analysis/"
@@ -755,6 +819,7 @@ export function Learn(props: Props) {
   );
 }
 export function partInfo(part: string, m: Machine) {
+  if (steamEngine(m) && steamParts[part]) return steamParts[part];
   if (space(m)) return exhibitInfo[part] ?? concept(m).summary;
   const info: Record<string, string> = {
     Flywheel:
@@ -910,15 +975,27 @@ export function History({ rows, m }: { rows: RecordPoint[]; m: Machine }) {
         "input_kW",
         ...(electric(m)
           ? ["current_A" as const, "temperature_C" as const]
-          : m.kind === "stirling"
+          : m.kind === "stirling" || steamEngine(m)
             ? []
             : ["fuel_kg_h" as const]),
         ...(aviation(m)
           ? ["mach" as const, "altitude_m" as const]
           : ["brake_Nm" as const, "load_pct" as const]),
-        ...(m.kind === "stirling" ? [] : ["command_pct" as const]),
+        ...(m.kind === "stirling" || steamEngine(m)
+          ? []
+          : ["command_pct" as const]),
         ...(
           [
+            "steam_kg_s",
+            "boiler_kW",
+            "net_kW",
+            "pump_kW",
+            "rejected_kW",
+            "condensate_pct",
+            "supply_C",
+            "outlet_C",
+            "supply_kPa",
+            "outlet_kPa",
             "solid_C",
             "surface_C",
             "growth_um",

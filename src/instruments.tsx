@@ -50,14 +50,23 @@ export function Instrument({ f }: { f: Frame }) {
   const copper = r.heat,
     drag = r.details.find(([s]) => s === "Mechanical loss")?.[1] ?? 0;
   const generation = r.power < 0;
-  const items = [
-    {
-      name: generation ? "Electrical return" : "Shaft output",
-      value: Math.max(0, generation ? -r.input : r.power),
-    },
-    { name: "Winding loss", value: copper },
-    { name: "Mechanical loss", value: drag },
-  ];
+  const items = r.steam
+    ? [
+        { name: "Shaft output", value: r.power },
+        {
+          name: r.steam.closed ? "Condenser" : "Exhaust",
+          value: r.steam.rejected,
+        },
+        { name: "Mechanical loss", value: r.steam.loss },
+      ]
+    : [
+        {
+          name: generation ? "Electrical return" : "Shaft output",
+          value: Math.max(0, generation ? -r.input : r.power),
+        },
+        { name: "Winding loss", value: copper },
+        { name: "Mechanical loss", value: drag },
+      ];
   const total = items.reduce((a, b) => a + b.value, 0);
   return (
     <div className="instrument">
@@ -76,15 +85,19 @@ export function Instrument({ f }: { f: Frame }) {
       <div className="legend">
         {items.map(({ name, value }, i) => (
           <span key={name} style={{ color: colors[i] }}>
-            {name} · {fmt(value)} W
+            {name} ·{" "}
+            {r.steam ? fmt(value / 1000, 2) + " kW" : fmt(value) + " W"}
           </span>
         ))}
       </div>
       <p>
-        {generation
-          ? "The load drives the shaft. Electrical return requires net export at the terminals."
-          : "The electrical drive supplies shaft output, winding heat and mechanical losses."}{" "}
-        These readings exclude changes in stored magnetic energy.
+        {r.steam
+          ? "Total input includes heat delivered to the water and the external pump drive. This bar shows where that energy goes."
+          : generation
+            ? "The load drives the shaft. Electrical return requires net export at the terminals."
+            : "The electrical drive supplies shaft output, winding heat and mechanical losses."}{" "}
+        {!r.steam &&
+          "These readings exclude changes in stored magnetic energy."}
       </p>
     </div>
   );

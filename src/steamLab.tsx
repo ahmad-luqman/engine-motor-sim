@@ -1,0 +1,469 @@
+import { useMemo, useState } from "react";
+import {
+  ArrowUpRight,
+  ChevronRight,
+  Download,
+  Waves,
+  ScanLine,
+} from "lucide-react";
+import type { Machine, Params } from "./sim/catalog";
+import type { Frame } from "./sim/bench";
+import { mod } from "./sim/common";
+import { steamTable, steamTrace, type SteamState } from "./sim/steam";
+import { saturation } from "./sim/water";
+import { steamStory, steamPhase } from "./steamData";
+import { fmt, csv, colors } from "./widgets";
+import { Plot } from "./pages";
+import { Instrument } from "./instruments";
+import "./steam.css";
+type Props = { m: Machine; p: Params; f: Frame };
+export function SteamIntro({
+  m,
+  learn,
+  open,
+}: {
+  m: Machine;
+  learn: () => void;
+  open: () => void;
+}) {
+  const story = steamStory(m);
+  return (
+    <section className="orbitIntro steamIntro">
+      <h3>
+        <Waves />
+        {story.title}
+      </h3>
+      <p>{story.short}</p>
+      <div>
+        <button className="text" onClick={open}>
+          Steam cycle
+          <ArrowUpRight />
+        </button>
+        <button className="text" onClick={learn}>
+          How it works
+          <ArrowUpRight />
+        </button>
+      </div>
+    </section>
+  );
+}
+
+export const stageName = (i: number, count: number) =>
+  count === 1
+    ? "Cylinder"
+    : ["High pressure", "Intermediate", "Low pressure"][i];
+export function SteamPanel({ m, p, f, open }: Props & { open: () => void }) {
+  const s = f.r.steam!;
+  return (
+    <section className="steamPanel">
+      <h3>
+        <Waves />
+        Steam path<span>{s.closed ? "Condensing" : "Open exhaust"}</span>
+      </h3>
+      <button className="compareMaterials" onClick={open}>
+        Explore steam
+        <ChevronRight />
+      </button>
+      <div className="steamPair">
+        {[s.inlet, s.outlet].map((w, i) => (
+          <div key={i}>
+            {i ? "Exhaust" : "Admission"}
+            <strong style={{ color: colors[i] }}>{fmt(w.T - 273.15)}°C</strong>
+            <span>{fmt(w.P / 1000)} kPa</span>
+          </div>
+        ))}
+      </div>
+      {s.stages.map((stage, i) => {
+        const a = steamPhase(m, p, s, f.angle, i);
+        return (
+          <div className="strokeRead" key={i}>
+            <div>
+              <strong>{stageName(i, s.stages.length)}</strong>
+              <b>{fmt(stage.swept * 1000, 1)} L</b>
+            </div>
+            <div className="strokeLine">
+              <i
+                style={{
+                  width: (a.opening ? a.fraction : 1 - a.fraction) * 100 + "%",
+                  background: a.opening ? colors[0] : colors[1],
+                }}
+              />
+              <i style={{ background: a.opening ? colors[1] : colors[0] }} />
+            </div>
+            <div>
+              <span>
+                {a.opening ? "Head" : "Rod"} · {a.phase}
+              </span>
+              <span>{fmt(a.local, 0)}°</span>
+            </div>
+          </div>
+        );
+      })}
+      <p>
+        {s.stages.length
+          ? "Orange marks the working side of each piston. Blue marks the exhaust side."
+          : "A continuous flow of steam supplies the turbine. The casing temperature changes more slowly than the steam."}
+      </p>
+      <dl className="scienceRows">
+        {[
+          ["Boiling point", fmt(s.boiling - 273.15), "°C"],
+          ["Mass flow", fmt(s.mass, 3), "kg/s"],
+          ["Liquid at outlet", fmt(100 * (1 - (s.outlet.quality ?? 1))), "%"],
+          ["Heat delivered", fmt(s.boiler / 1000), "kW"],
+          [
+            s.closed ? "Condenser duty" : "Exhaust heat",
+            fmt(s.rejected / 1000),
+            "kW",
+          ],
+          ["Net of pump", fmt(s.net / 1000), "kW"],
+          ["Net efficiency", fmt(s.boiler ? (100 * s.net) / s.boiler : 0), "%"],
+        ].map(([label, value, unit]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>
+              {value} <small>{unit}</small>
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+function WaterPath({ s }: { s: SteamState }) {
+  const states = steamTable(s);
+  const [i, choose] = useState(2);
+  const selected = states[i];
+  const limits = useMemo(() => {
+    const sat = Array.from({ length: 91 }, (_, i) =>
+      saturation(1000 * 16000 ** (i / 90)),
+    );
+    return [sat.map((a) => a.liquid), sat.map((a) => a.vapor)];
+  }, []);
+  const high = saturation(s.inlet.P);
+  const x = (v: number) => 54 + 56 * v;
+  const y = (v: number) =>
+    245 - (205 * v) / Math.max(s.inlet.T - 273.15 + 25, 377);
+  const pairs = states.map((a) => [a.entropy_kJ_kgK, a.temperature_C]);
+  const knots = [
+    ...pairs.slice(0, 2),
+    [high.liquid.s / 1000, high.T - 273.15],
+    [high.vapor.s / 1000, high.T - 273.15],
+    ...pairs.slice(2),
+  ];
+  if (s.closed) knots.push(pairs[0]);
+  return (
+    <>
+      <div className="waterPlot">
+        <svg
+          viewBox="0 0 610 286"
+          role="img"
+          aria-label="Steam states on a temperature versus specific entropy plot"
+        >
+          {[0, 2, 4, 6, 8].map((n) => (
+            <g key={n}>
+              <path d={"M" + x(n) + ",30V245"} stroke="#303643" />
+              <text x={x(n)} y={264} textAnchor="middle">
+                {n}
+              </text>
+            </g>
+          ))}
+          {[0, 100, 200, 300, 400, 500, 600]
+            .filter((n) => y(n) > 20)
+            .map((n) => (
+              <g key={n}>
+                <path d={"M54," + y(n) + "H584"} stroke="#303643" />
+                <text x={43} y={y(n) + 4} textAnchor="end">
+                  {n}
+                </text>
+              </g>
+            ))}
+          <text x={54} y={17}>
+            Temperature (°C)
+          </text>
+          <text x={316} y={282} textAnchor="middle">
+            Specific entropy (kJ/kg·K)
+          </text>
+          {limits.map((line, j) => (
+            <polyline
+              key={j}
+              points={line
+                .map((w) => [x(w.s / 1000), y(w.T - 273.15)].join(","))
+                .join(" ")}
+              stroke="#68a6d2"
+              strokeWidth={1.55}
+              fill="none"
+              strokeDasharray="4 4"
+            />
+          ))}
+          <polyline
+            points={knots.map(([a, b]) => [x(a), y(b)].join(",")).join(" ")}
+            stroke="#fb8753"
+            strokeWidth={2.4}
+            strokeLinejoin="round"
+            fill="none"
+          />
+          {pairs.map(([a, b], j) => (
+            <circle
+              key={j}
+              cx={x(a)}
+              cy={y(b)}
+              r="4.5"
+              fill="#ff9763"
+              stroke="#191c24"
+            />
+          ))}
+          <circle
+            cx={x(pairs[i][0])}
+            cy={y(pairs[i][1])}
+            r="8"
+            stroke="white"
+            fill="none"
+            strokeWidth="1.6"
+          />
+        </svg>
+        <div className="steamStates">
+          {states.map((row, j) => (
+            <button
+              key={j}
+              className={i === j ? "chosen" : ""}
+              onClick={() => choose(j)}
+            >
+              <span>{j + 1}</span>
+              {row.state}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="readings">
+        <div>
+          Pressure<b>{fmt(selected.pressure_kPa, 2)} kPa</b>
+        </div>
+        <div>
+          Temperature<b>{fmt(selected.temperature_C, 2)}°C</b>
+        </div>
+        <div>
+          Specific volume<b>{fmt(selected.specific_m3_kg, 5)} m³/kg</b>
+        </div>
+        <div>
+          Enthalpy<b>{fmt(selected.enthalpy_kJ_kg, 2)} kJ/kg</b>
+        </div>
+        <div>
+          Entropy<b>{fmt(selected.entropy_kJ_kgK, 3)} kJ/kg·K</b>
+        </div>
+        <div>
+          Phase
+          <b>
+            {typeof selected.quality === "number"
+              ? fmt(100 * selected.quality, 1) + "% vapor"
+              : i < 2
+                ? "Liquid"
+                : "Superheated"}
+          </b>
+        </div>
+      </div>
+      <p>
+        Dashed curves mark saturated liquid and vapor up to 16 MPa. Orange
+        segments connect calculated states. Liquid and pump outlet points can
+        nearly coincide.{" "}
+        {s.closed
+          ? "The condenser returns exhaust to saturated liquid."
+          : "This locomotive vents to the atmosphere and draws fresh water."}
+      </p>
+    </>
+  );
+}
+
+function Indicator({
+  m,
+  p,
+  f,
+  start,
+  inspect,
+}: { start: number; inspect: (a: number) => void } & Props) {
+  const [stage, change] = useState(start),
+    [index, seek] = useState(Math.floor(mod(f.angle, 360)));
+  const [metric, set] = useState("Pressure");
+  const r = f.r,
+    s = r.steam!;
+  const row = s.stages[stage];
+  const data = steamTrace(m, p, r.rpm, r.torque, stage);
+  const phase = steamPhase(m, p, s, index, stage);
+  const pv = metric === "Indicator";
+  const series = [true, false].map((head) =>
+    data.map((d) => ({
+      x: pv ? (head ? d.volume : d.rear_cm3) / 1000 : d.x,
+      y:
+        metric === "Temperature"
+          ? (head ? d.temp : d.rear_K) - 273.15
+          : head
+            ? d.pressure
+            : d.rear_bar,
+    })),
+  );
+  return (
+    <>
+      <div className="chartControls">
+        <div className="pills">
+          {["Pressure", "Indicator", "Temperature"].map((x) => (
+            <button
+              key={x}
+              onClick={() => set(x)}
+              className={metric === x ? "selected" : ""}
+            >
+              {x}
+            </button>
+          ))}
+        </div>
+        {s.stages.length > 1 && (
+          <select
+            aria-label="Expansion stage"
+            value={stage}
+            onChange={(e) => change(+e.target.value)}
+          >
+            {s.stages.map((_, i) => (
+              <option key={i} value={i}>
+                {stageName(i, s.stages.length)}
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
+      <div className="legend">
+        <b>
+          {index}° · {phase.phase}
+        </b>
+        <span style={{ color: colors[0] }}>
+          Head · {fmt(phase.head.pressure / 1e5, 3)} bar
+        </span>
+        <span style={{ color: colors[1] }}>
+          Rod · {fmt(phase.rear.pressure / 1e5, 3)} bar
+        </span>
+      </div>
+      <Plot
+        series={series}
+        xLabel={pv ? "End volume (L)" : "Shaft angle (°)"}
+        yLabel={
+          metric === "Temperature" ? "Temperature (°C)" : "Pressure (bar abs)"
+        }
+        index={index}
+        select={pv ? undefined : seek}
+      />
+      <input
+        aria-label="Inspect steam angle"
+        type="range"
+        min={0}
+        max={359}
+        value={index}
+        onChange={(e) => seek(+e.target.value)}
+      />
+      <div className="readings">
+        <div>
+          Local angle<b>{fmt(phase.local, 0)}°</b>
+        </div>
+        <div>
+          Working side<b>{phase.opening ? "Head" : "Rod"}</b>
+        </div>
+        <div>
+          Stroke complete<b>{fmt(phase.fraction * 100)}%</b>
+        </div>
+        <div>
+          Admission cut-off<b>{p.cutoff}%</b>
+        </div>
+        <div>
+          Swept volume<b>{fmt(row.swept * 1000, 2)} L</b>
+        </div>
+        <div>
+          Work per kg<b>{fmt(row.work / 1000, 2)} kJ/kg</b>
+        </div>
+      </div>
+      <p>
+        Each side of the piston expands once per revolution. The indicator area
+        is ideal work before the expansion and mechanical loss factors. The two
+        end volumes exchange roles every stroke.
+      </p>
+      <div className="labHeader">
+        <button
+          className="text"
+          onClick={() => csv(data, m.id + "-stage-" + (stage + 1))}
+        >
+          <Download />
+          Indicator CSV
+        </button>
+        <button className="primary" onClick={() => inspect(index)}>
+          <ScanLine />
+          View angle in 3D
+        </button>
+      </div>
+    </>
+  );
+}
+
+export function SteamLab({
+  m,
+  p,
+  f,
+  start,
+  inspect,
+}: Props & { start: number; inspect: (a: number) => void }) {
+  const s = f.r.steam!;
+  const [page, set] = useState(start ? "Cylinder ends" : "Water path");
+  return (
+    <div className="steamLab">
+      <div className="labHeader">
+        <strong>
+          {m.name} · {fmt(f.r.rpm, 0)} rpm
+        </strong>
+        <button
+          className="text"
+          onClick={() => csv(steamTable(s), m.id + "-steam")}
+        >
+          <Download />
+          Stations CSV
+        </button>
+      </div>
+      <div className="pills">
+        {[
+          "Water path",
+          ...(s.stages.length ? ["Cylinder ends"] : []),
+          "Energy",
+        ].map((x) => (
+          <button
+            key={x}
+            onClick={() => set(x)}
+            className={page === x ? "selected" : ""}
+          >
+            {x}
+          </button>
+        ))}
+      </div>
+      {page === "Water path" ? (
+        <WaterPath s={s} />
+      ) : page === "Energy" ? (
+        <>
+          <Instrument f={f} />
+          <div className="readings">
+            {f.r.details
+              .filter(([, , u]) => u === "kW" || u === "%")
+              .map(([l, v, u]) => (
+                <div key={l}>
+                  {l}
+                  <b>
+                    {fmt(v, 2)} {u}
+                  </b>
+                </div>
+              ))}
+          </div>
+          <code>Q̇ boiler + Ẇ pump = Ẇ shaft + Q̇ rejected + losses</code>
+          <p>
+            The shaft dynamometer reads gross output. Subtract feed pump work to
+            obtain net output. Heat supplied to water excludes losses from the
+            external heat source.
+          </p>
+        </>
+      ) : (
+        <Indicator m={m} p={p} f={f} start={start} inspect={inspect} />
+      )}
+    </div>
+  );
+}
