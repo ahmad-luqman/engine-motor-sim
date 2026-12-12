@@ -1152,3 +1152,58 @@ kbd {
     display: block;
   }
 }
+.builder .option {
+  margin-bottom: 14px;
+}
+.builder .option input,
+.builder .option select {
+  width: 150px;
+  margin: 0;
+  padding: 7px;
+}
+.builder strong {
+  font: 12px var(--mono);
+  color: var(--hot);
+}
+.library .build {
+  margin-left: auto;
+  background: var(--hot);
+  color: #15171c;
+  font-weight: 650;
+}
+.library .build:hover {
+  background: #ff925f;
+}
+.savedList > div > button:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.import {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  color: #ced4df;
+  background: #23272f;
+  border: 1px solid var(--stroke);
+  border-radius: 7px;
+  height: 40px;
+  cursor: pointer;
+  margin-top: 14px;
+  font-size: 13px;
+}
+.import input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+}
+.import:focus-within {
+  outline: 1px solid var(--hot);
+}
+dialog > div > p {
+  padding: 0 22px 15px;
+  color: #ff9670;
+}

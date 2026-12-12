@@ -124,9 +124,11 @@ export function MachineIcon({ m }: { m: Machine }) {
 export function Library({
   m,
   choose,
+  build,
 }: {
   m: Machine;
   choose: (m: Machine) => void;
+  build: () => void;
 }) {
   const [filter, setFilter] = useState("All");
   return (
@@ -143,6 +145,9 @@ export function Library({
             </button>
           ),
         )}
+        <button className="build" onClick={build}>
+          Build engine
+        </button>
       </div>
       <div className="choices">
         {machines

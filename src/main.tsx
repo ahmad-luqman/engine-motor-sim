@@ -5,6 +5,8 @@ import {
   Box,
   ChartSpline,
   FolderOpen,
+  Download,
+  Upload,
   Volume2,
   VolumeX,
   ChevronDown,
@@ -37,33 +39,20 @@ import {
   piston,
   electric,
   displacement,
-  controls,
   type Machine,
-  type Params,
 } from "./sim/catalog";
 import { initial, advance, sweep, evaluate } from "./sim/bench";
 import { Library, MachineIcon, Modal, Parameters, Telemetry } from "./widgets";
+import { Builder } from "./builder";
 import { Sound } from "./audio";
 import { Recorder, type RecordPoint } from "./sim/recorder";
 import { History, Dyno, Learn, Readings, partInfo } from "./pages";
-export type Setup = { name: string; id: string; p: Params };
+import { parseSetup, type Setup } from "./sim/setup";
 const storage = "torquelab.setups.1";
 function readSaved(): Setup[] {
   try {
     const items: Setup[] = JSON.parse(localStorage.getItem(storage) || "[]");
-    return items.filter(
-      (v) =>
-        typeof v.name === "string" &&
-        v.id === getMachine(v.id).id &&
-        controls(getMachine(v.id)).every((s) =>
-          s.items.every(
-            (c) =>
-              Number.isFinite(v.p[c.key]) &&
-              v.p[c.key] >= c.min &&
-              v.p[c.key] <= c.max,
-          ),
-        ),
-    );
+    return items.map(parseSetup).filter((v): v is Setup => !!v);
   } catch {
     return [];
   }
@@ -122,6 +111,28 @@ function App() {
       return false;
     }
   };
+  function exportSetup(s: Setup) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(
+      new Blob([JSON.stringify(s, null, 2)], { type: "application/json" }),
+    );
+    a.download = s.id + ".json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }
+  async function importSetup(file: File) {
+    warn("");
+    try {
+      if (file.size > 32768) throw Error();
+      const setup = parseSetup(JSON.parse(await file.text()));
+      if (!setup) throw Error();
+      store([...saved, setup]);
+    } catch {
+      warn(
+        "This file is not a valid TorqueLab setup. Check the machine, parameter ranges and firing order.",
+      );
+    }
+  }
   function reset() {
     frame.current = initial(m, p);
     recorder.current.reset(frame.current, p);
@@ -442,7 +453,12 @@ function App() {
             modal === "Measurements"
           }
         >
-          {modal === "Select machine" && <Library m={m} choose={choose} />}
+          {modal === "Select machine" && (
+            <Library m={m} choose={choose} build={() => show("Build engine")} />
+          )}
+          {modal === "Build engine" && (
+            <Builder base={m} params={p} choose={choose} />
+          )}
           {modal === "Save setup" && (
             <form
               onSubmit={(e) => {
@@ -488,6 +504,12 @@ function App() {
                     </span>
                   </button>
                   <button
+                    title="Export setup JSON"
+                    onClick={() => exportSetup(s)}
+                  >
+                    <Download />
+                  </button>
+                  <button
                     title="Delete setup"
                     onClick={() => store(saved.filter((_, j) => j !== i))}
                   >
@@ -495,6 +517,19 @@ function App() {
                   </button>
                 </div>
               ))}
+              <label className="import">
+                <Upload />
+                Import setup JSON
+                <input
+                  type="file"
+                  accept=".json"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) void importSetup(file);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
               <button className="primary" onClick={save}>
                 Save current setup
               </button>

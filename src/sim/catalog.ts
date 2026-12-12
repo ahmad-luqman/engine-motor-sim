@@ -18,6 +18,7 @@ export type Machine = {
   name: string;
   kind: Kind;
   group: string;
+  angle?: number;
   layout: Layout;
   n: number;
   order: number[];
@@ -76,8 +77,63 @@ add("tp", "Turboprop", "turboprop", "Aviation", 27000);
 add("ts", "Turboshaft", "turboshaft", "Aviation", 32000);
 add("ram", "Ramjet", "ramjet", "Aviation", 0);
 export const machines = models;
-export const getMachine = (id: string) =>
-  models.find((m) => m.id === id) ?? models[0];
+export const counts = {
+  inline: [1, 2, 3, 4, 5, 6, 8],
+  V: [2, 4, 6, 8, 10, 12],
+  boxer: [2, 4, 6, 8],
+};
+export function customMachine(
+  layout: Layout,
+  kind: "diesel" | "petrol",
+  order: number[],
+  angle: number,
+): Machine | undefined {
+  const n = order.length;
+  if (
+    !counts[layout].includes(n) ||
+    new Set(order).size !== n ||
+    order.some((i) => !Number.isInteger(i) || i < 1 || i > n)
+  )
+    return;
+  if (layout === "V" && (!Number.isInteger(angle) || angle < 45 || angle > 120))
+    return;
+  const degrees = layout === "V" ? angle : layout === "inline" ? 0 : 180;
+  const id = ["custom", layout, kind, degrees, order.join(".")].join("-");
+  const name =
+    (layout === "inline" ? "Inline-" : layout === "V" ? "V" : "Boxer-") +
+    n +
+    (kind === "diesel" ? " diesel" : " custom");
+  return {
+    id,
+    name,
+    kind,
+    group: "Combustion",
+    layout,
+    n,
+    order,
+    angle: degrees,
+    limit: kind === "diesel" ? 4800 : 7200,
+  };
+}
+export function getMachine(id: string) {
+  if (id.startsWith("custom-") && id.length < 72) {
+    const [, layout, kind, angle, order] = id.split("-");
+    if (
+      (layout === "V" || layout === "boxer" || layout === "inline") &&
+      (kind === "diesel" || kind === "petrol") &&
+      order
+    ) {
+      const model = customMachine(
+        layout,
+        kind,
+        order.split(".").map(Number),
+        Number(angle),
+      );
+      if (model?.id === id) return model;
+    }
+  }
+  return models.find((m) => m.id === id) ?? models[0];
+}
 export const electric = (m: Machine) => m.group === "Electric";
 export const aviation = (m: Machine) => m.group === "Aviation";
 export const piston = (m: Machine) =>
@@ -89,7 +145,13 @@ export const bank = (m: Machine, i: number) =>
     ? 0
     : (i % 2 ? 1 : -1) *
       (m.id === "v8" ? -1 : 1) *
-      (m.layout === "boxer" ? 90 : m.n === 6 || m.n === 12 ? 30 : 45);
+      (m.angle
+        ? m.angle / 2
+        : m.layout === "boxer"
+          ? 90
+          : m.n === 6 || m.n === 12
+            ? 30
+            : 45);
 export const offset = (m: Machine, i: number) =>
   m.kind === "stirling" ? 90 * i : (720 * m.order.indexOf(i + 1)) / m.n;
 export type Params = Record<string, number>;

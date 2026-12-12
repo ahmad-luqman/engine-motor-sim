@@ -14,7 +14,7 @@ import { mod, clamp } from "./sim/common";
 import { chemistry } from "./sim/thermal";
 import { cycleTrace } from "./sim/traces";
 import { colors, fmt, csv } from "./widgets";
-import type { Setup } from "./main";
+import type { Setup } from "./sim/setup";
 import "./pages.css";
 import { Instrument } from "./instruments";
 type Props = { m: Machine; p: Params; f: Frame; curve: Point[] };

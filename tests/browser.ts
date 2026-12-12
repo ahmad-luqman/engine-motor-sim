@@ -85,12 +85,35 @@ try {
   assert.equal(history.suggestedFilename(), "i4-history.csv");
   await title("Close");
   await title("Play");
+  await click(".machine");
+  await page.getByText("Build engine", { exact: true }).click();
+  await page.locator(".builder select").first().selectOption("V");
+  await page.locator(".builder select").nth(2).selectOption("10");
+  await click(".builder .primary");
+  assert.match(await text(".machine"), /V10/);
+  await click(".save button");
+  await click("form .primary");
+  const [setup] = await Promise.all([
+    page.waitForEvent("download"),
+    page.locator('[title="Export setup JSON"]').last().click(),
+  ]);
+  assert.ok(setup.suggestedFilename().startsWith("custom-V-"));
+  await page.locator(".import input").setInputFiles(await setup.path());
+  await page.locator(".savedList>div").nth(2).waitFor();
+  await page.locator(".savedList>div").nth(2).locator("button").first().click();
+  assert.match(await text(".machine"), /V10/);
   for (const m of machines) {
     await click(".machine");
     await page.locator(".choices button").nth(machines.indexOf(m)).click();
     assert.match(await text(".machine"), new RegExp(m.name));
     for (const v of ["Exploded", "Assembled", "Cutaway"]) await title(v);
     await check();
+    await page.getByText("Details", { exact: true }).click();
+    if (m.group === "Electric")
+      assert.ok(await page.locator(".powerbar").count());
+    if (m.group === "Aviation" && m.id !== "prop")
+      assert.ok(await page.locator(".station").count());
+    await title("Close");
     console.log("OK", m.name);
   }
   for (const width of [390, 768, 1024, 1440]) {
