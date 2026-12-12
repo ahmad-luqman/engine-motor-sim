@@ -157,7 +157,7 @@ function GasPath({ m, p, f }: Data) {
     </section>
   );
 }
-function Phases({ m, p, f }: Data) {
+function Phases({ m, p, f, probe }: Data & { probe: () => void }) {
   const r = f.r,
     B = r.field!,
     dc = m.kind === "dc",
@@ -206,6 +206,10 @@ function Phases({ m, p, f }: Data) {
         <Magnet />
         Electromagnetism
       </h3>
+      <button className="compareMaterials" onClick={probe}>
+        Explore field
+        <ChevronRight />
+      </button>
       {!dc && (
         <div className="scope">
           <div>
@@ -382,7 +386,12 @@ export function Science({
   f,
   set,
   compare,
-}: { compare: () => void; set: (v: Params) => void } & Data) {
+  probe,
+}: {
+  probe: () => void;
+  compare: () => void;
+  set: (v: Params) => void;
+} & Data) {
   const metal = stock(m, p);
   const groups = controls(m);
   const items = (title: string) => {
@@ -403,7 +412,7 @@ export function Science({
   return (
     <div className="scroll science" key={m.id}>
       {electric(m) ? (
-        <Phases m={m} p={p} f={f} />
+        <Phases m={m} p={p} f={f} probe={probe} />
       ) : (
         <GasPath m={m} p={p} f={f} />
       )}

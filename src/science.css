@@ -505,3 +505,70 @@ aside > .panelTitle {
 .samples button svg {
   width: 12px;
 }
+.fieldLab .labHeader strong {
+  margin-right: auto;
+}
+.fieldLab p {
+  font-size: 12px;
+  color: #aeb7c5;
+  margin: 12px 0 0;
+}
+.mapBody {
+  display: grid;
+  grid-template-columns: 1.18fr 1fr;
+  gap: 19px;
+  align-items: center;
+  margin: 11px 0 22px;
+}
+.mapBody svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: none;
+  cursor: crosshair;
+  user-select: none;
+}
+.mapBody text {
+  font: 10px var(--mono);
+}
+.mapKey {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 5px;
+  font-size: 11px;
+}
+.probeControls {
+  padding: 16px;
+  background: #1b1f26;
+  border: 1px solid #30343e;
+  border-radius: 10px;
+}
+.probeControls label {
+  display: flex;
+  font-size: 12px;
+  justify-content: space-between;
+  margin-top: 20px;
+}
+.probeControls b {
+  font: 500 12px var(--mono);
+  color: var(--hot);
+}
+@media (max-width: 690px) {
+  .mapBody {
+    display: block;
+  }
+  .mapBody svg {
+    max-height: 335px;
+  }
+  .mapKey {
+    margin-bottom: 15px;
+  }
+  .fieldLab .labHeader {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .fieldLab .labHeader strong {
+    width: 100%;
+  }
+}
