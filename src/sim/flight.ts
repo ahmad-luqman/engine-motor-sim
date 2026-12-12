@@ -29,7 +29,6 @@ export function disk(
   return power / (speed + high);
 }
 const cp = 1004.5,
-  cpGas = 1150,
   lhv = 43e6;
 export function flight(m: Machine, p: Params) {
   const { T, P, rho, speed } = atmosphere(p.alt, p.mach);
@@ -83,8 +82,10 @@ export function flight(m: Machine, p: Params) {
   const p3 = p2 * pr,
     t4 = t3 + drive * Math.max(0, p.tit - t3),
     p4 = 0.95 * p3;
-  // Sensible heat above compressor exit, neglect fuel inlet enthalpy.
-  const ratio = (cpGas * (t4 - t3)) / (0.99 * lhv - cpGas * t4);
+  // Blend the hot-gas heat capacity continuously from cold flow.
+  // Refer both sensible enthalpies to the same zero when balancing the burner.
+  const cpGas = cp + (1150 - cp) * clamp((t4 - t3) / 900);
+  const ratio = (cpGas * t4 - cp * t3) / (0.99 * lhv - cpGas * t4);
   const compressor = cp * (t3 - t2 + b * (tf - t2));
   const t5 = t4 - compressor / (0.99 * (1 + ratio) * cpGas);
   const eta = ram ? 1 : p.etaT / 100;
@@ -116,6 +117,7 @@ export function flight(m: Machine, p: Params) {
     ["Inlet total temperature", t2, "K"],
     ["Compressor exit", t3, "K"],
     ["Burner exit", t4, "K"],
+    ["Gas heat capacity", cpGas, "J/kg·K"],
     ["Nozzle supply pressure", p6 / 1000, "kPa"],
     ["Core jet speed", valid ? ve : 0, "m/s"],
     ["Fuel / air", valid ? ratio : 0, "kg/kg"],
@@ -170,7 +172,9 @@ export function flight(m: Machine, p: Params) {
       fuel,
       thrust,
       power: shaft || prop ? power : thrust * speed,
-      efficiency: input ? clamp((shaft ? power : thrust * speed) / input) : 0,
+      efficiency: input
+        ? Math.max(0, (shaft ? power : thrust * speed) / input)
+        : 0,
       warning: valid
         ? thrust < 0
           ? "Net drag"

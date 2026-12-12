@@ -505,8 +505,8 @@ function lessons({ m, p, f }: Props): Lesson[] {
         ],
     [
       "Fuel and heat",
-      "f = cₚ,g (T₄ − T₃) / (ηburn LHV − cₚ,g T₄)",
-      "Jet fuel supplies 43 MJ/kg in this model. An idealized burner loses 5% of total pressure. Constant heat capacities and an ideal fully expanded nozzle simplify the gas path.",
+      "f = (cₚ,g T₄ − cₚ,a T₃) / (ηburn LHV − cₚ,g T₄)",
+      "Jet fuel supplies 43 MJ/kg in this model. An idealized burner loses 5% of total pressure. Separate cold and hot heat capacities and a fully expanded nozzle simplify the gas path.",
     ],
     [
       "Momentum",

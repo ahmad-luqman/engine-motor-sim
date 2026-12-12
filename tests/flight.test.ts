@@ -65,7 +65,31 @@ test("free turbine and nozzle conserve stagnation enthalpy", () => {
   assert.ok(free.pressure > exit.pressure);
   assert.ok(
     Math.abs(
-      1150 * (free.temp - exit.temp) - 0.5 * value("Core jet speed") ** 2,
+      value("Gas heat capacity") * (free.temp - exit.temp) -
+        0.5 * value("Core jet speed") ** 2,
     ) < 1e-8,
   );
+});
+
+test("high ram recovery at low heat release cannot create energy", () => {
+  const m = getMachine("ram");
+  for (const throttle of [1, 2, 10, 50, 100])
+    for (const mach of [1, 2, 3, 3.5]) {
+      const r = flight(m, {
+        ...defaults(m),
+        throttle,
+        mach,
+        recovery: 100,
+        tit: 1200,
+        alt: 0,
+      });
+      assert.ok(r.power <= r.input);
+      const value = (n: string) => r.details.find(([s]) => s === n)![1];
+      const h4 = value("Gas heat capacity") * value("Burner exit");
+      const h3 = 1004.5 * value("Compressor exit");
+      const mass = value("Core air flow");
+      assert.ok(
+        Math.abs((mass + r.fuel) * h4 - mass * h3 - r.input * 0.99) < 1e-5,
+      );
+    }
 });
