@@ -1,14 +1,16 @@
 import type { Machine, Params } from "./catalog";
 import { clamp, result, rpmRad, type Reading } from "./common";
 import { combustion } from "./thermal";
+const airR = 287.05;
+export const airCp = 3.5 * airR; // γ = 1.4 for dry air throughout this cycle
 export function atmosphere(h: number, mach: number) {
   const T = 288.15 - 0.0065 * Math.min(11000, h);
   const P =
     101325 *
     (T / 288.15) ** 5.25588 *
-    Math.exp((-Math.max(0, h - 11000) * 9.80665) / (287.05 * T));
-  const rho = P / (287.05 * T),
-    speed = mach * Math.sqrt(1.4 * 287.05 * T);
+    Math.exp((-Math.max(0, h - 11000) * 9.80665) / (airR * T));
+  const rho = P / (airR * T),
+    speed = mach * Math.sqrt(1.4 * airR * T);
   return { T, P, rho, speed };
 }
 export function disk(
@@ -28,7 +30,8 @@ export function disk(
   }
   return power / (speed + high);
 }
-const cp = 1004.5,
+
+const cp = airCp,
   lhv = 43e6;
 export function flight(m: Machine, p: Params) {
   const { T, P, rho, speed } = atmosphere(p.alt, p.mach);
@@ -89,15 +92,15 @@ export function flight(m: Machine, p: Params) {
   const compressor = cp * (t3 - t2 + b * (tf - t2));
   const t5 = t4 - compressor / (0.99 * (1 + ratio) * cpGas);
   const eta = ram ? 1 : p.etaT / 100;
-  const p5 = p4 * Math.max(0, 1 - (t4 - t5) / (eta * t4)) ** (cpGas / 287);
-  const available = p5 > P ? cpGas * t5 * (1 - (P / p5) ** (287 / cpGas)) : 0;
+  const p5 = p4 * Math.max(0, 1 - (t4 - t5) / (eta * t4)) ** (cpGas / airR);
+  const available = p5 > P ? cpGas * t5 * (1 - (P / p5) ** (airR / cpGas)) : 0;
   const extracted = prop || shaft ? ((available * p.extract) / 100) * eta : 0;
   const shaftPower = core * (1 + ratio) * extracted * 0.98;
   // Free turbine expansion precedes the remaining nozzle expansion.
   const t6 = t5 - extracted / cpGas;
   const p6 =
-    p5 * Math.max(0, 1 - extracted / (eta * cpGas * t5)) ** (cpGas / 287);
-  const remaining = p6 > P ? cpGas * t6 * (1 - (P / p6) ** (287 / cpGas)) : 0;
+    p5 * Math.max(0, 1 - extracted / (eta * cpGas * t5)) ** (cpGas / airR);
+  const remaining = p6 > P ? cpGas * t6 * (1 - (P / p6) ** (airR / cpGas)) : 0;
   const ve = Math.sqrt(2 * 0.96 * remaining),
     vf = Math.sqrt(
       2 * 0.97 * cp * tf * Math.max(0, 1 - (P / (p2 * fpr)) ** (2 / 7)),
@@ -180,6 +183,7 @@ export function flight(m: Machine, p: Params) {
         bypassT: fan ? (valid ? tf - vf ** 2 / (2 * cp) : T) : undefined,
         bypassVelocity: fan ? (valid ? vf : 0) : undefined,
         velocity: valid ? ve : 0,
+        gasCp: cpGas,
       },
       stations,
       fuel,

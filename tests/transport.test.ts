@@ -62,3 +62,55 @@ test("helium transfer follows the mass derivative at both ends and sums to zero 
   near(sum, 0, 1e-11);
   near(helium(m, p, evaluate(m, p, 0), 22).transfer, 0);
 });
+
+import { chamberFlow, flowTable, stationFlow } from "../src/sim/flowLab";
+import { turbine } from "../src/sim/catalog";
+test("per-port diagnostics retain motored exhaust and phase across a rotor cycle", () => {
+  const m = getMachine("i4"),
+    p = { ...defaults(m), cut: 1 },
+    r = evaluate(m, p, 3600);
+  const one = chamberFlow(m, p, r, 0),
+    two = chamberFlow(m, p, r, 1);
+  assert.ok(
+    one[0].exhaust_C < one[0].collector_C &&
+      two[0].exhaust_C > two[0].collector_C,
+  );
+  near(one[0].pressure_bar, one[720].pressure_bar);
+  const rotary = getMachine("r2"),
+    q = defaults(rotary),
+    r2 = evaluate(rotary, q, 3100);
+  const face1 = chamberFlow(rotary, q, r2, 0),
+    face3 = chamberFlow(rotary, q, r2, 2);
+  near(face1[720].chamber_C, face3[0].chamber_C);
+  near(face1[90].intake_g_s, face3[90].intake_g_s);
+});
+test("station energy accounts for burner heat, spool work, bypass and both static nozzles", () => {
+  for (const m of machines.filter(turbine)) {
+    const p = defaults(m),
+      r = initial(m, p).r;
+    const core = stationFlow(p, r);
+    const at = (label: string) => core.find((x) => x.station === label)!;
+    near(at("Burner").change_kW, (0.99 * r.input) / 1000);
+    near(at("Core exit").change_kW, 0, 1e-6);
+    near(at("Diffuser").change_kW, 0, 1e-8);
+    if (m.kind !== "ramjet") {
+      const fan = m.kind === "turbofan";
+      const increment = fan
+        ? at("Fan").change_kW + stationFlow(p, r, true)[2].change_kW
+        : 0;
+      near(
+        at("Compressor").change_kW + increment,
+        -0.99 * at("Core turbine").change_kW,
+      );
+      if (fan) near(stationFlow(p, r, true).at(-1)!.change_kW, 0);
+      if (m.kind === "turboprop" || m.kind === "turboshaft")
+        near(-at("Free turbine").change_kW * 0.98, r.power / 1000);
+    }
+    const stopped = evaluate(m, { ...p, throttle: 0 }, 0);
+    assert.ok(
+      flowTable(m, p, stopped).every(
+        (x) => "energyRate_kW" in x && x.energyRate_kW === 0,
+      ),
+    );
+  }
+});

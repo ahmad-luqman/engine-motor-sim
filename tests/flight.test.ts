@@ -86,7 +86,7 @@ test("high ram recovery at low heat release cannot create energy", () => {
       assert.ok(r.power <= r.input);
       const value = (n: string) => r.details.find(([s]) => s === n)![1];
       const h4 = value("Gas heat capacity") * value("Burner exit");
-      const h3 = 1004.5 * value("Compressor exit");
+      const h3 = 3.5 * 287.05 * value("Compressor exit");
       const mass = value("Core air flow");
       assert.ok(
         Math.abs((mass + r.fuel) * h4 - mass * h3 - r.input * 0.99) < 1e-5,

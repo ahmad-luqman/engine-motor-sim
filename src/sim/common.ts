@@ -30,6 +30,7 @@ export type Stream = {
   bypassT?: number;
   bypassVelocity?: number;
   velocity?: number;
+  gasCp?: number;
 };
 export type Field = {
   flux: number;

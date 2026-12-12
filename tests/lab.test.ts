@@ -158,7 +158,10 @@ test("fan bypass conserves stagnation enthalpy through the cold nozzle", () => {
   const res = evaluate(m, p, 0.78);
   const fan = res.stations!.find((s) => s.label === "Fan")!;
   const gas = res.stream!;
-  near(fan.temp, gas.bypassT! + gas.bypassVelocity! ** 2 / (2 * 1004.5));
+  near(
+    fan.temp,
+    gas.bypassT! + gas.bypassVelocity! ** 2 / (2 * (3.5 * 287.05)),
+  );
   near(gas.air * p.bypass, gas.bypass!);
 });
 import { compareAtPoint, slab } from "../src/sim/soak";

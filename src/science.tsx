@@ -127,7 +127,7 @@ function GasPath({ m, p, f }: Data) {
             : [
                 [
                   "Manifold density",
-                  s.intakeP / (287.05 * s.intakeT),
+                  s.intakeP / (287 * s.intakeT),
                   "kg/m³",
                   3,
                 ] as const,
