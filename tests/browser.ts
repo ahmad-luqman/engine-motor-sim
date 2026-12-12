@@ -306,7 +306,10 @@ await withChrome(async (browser, base) => {
         await page
           .getByRole("button", { name: "Water injection", exact: true })
           .click();
+        await exact("Saturation");
+        assert.match(await text(".pumpStroke .legend"), /°C.*kPa/s);
         await exact("View phase in 3D");
+        await page.locator('[title="Thermal"][aria-pressed="true"]').waitFor();
         assert.equal(await page.getByLabel("Cycle phase").inputValue(), "162");
         assert.match(await text(".steamPanel"), /Water injection/);
         await title("Step 5°");
@@ -338,7 +341,20 @@ await withChrome(async (browser, base) => {
           await page.getByLabel("Expansion stage").selectOption("2");
         await exact("Indicator");
         await page.getByLabel("Inspect steam angle").press("End");
+        assert.match(await text(".steamLab .legend"), /Head · .* bar/);
+        await page
+          .getByRole("dialog")
+          .getByRole("button", {
+            name: "Temperature",
+            exact: true,
+          })
+          .click();
+        assert.match(
+          await text(".steamLab .legend"),
+          /Head · .*°C.*Rod · .*°C/s,
+        );
         await exact("View angle in 3D");
+        await page.locator('[title="Thermal"][aria-pressed="true"]').waitFor();
         assert.equal(await page.getByLabel("Shaft angle").inputValue(), "359");
         await title("Step 5°");
         assert.equal(await page.getByLabel("Shaft angle").inputValue(), "4");
@@ -528,6 +544,10 @@ await withChrome(async (browser, base) => {
     } else {
       await exact("Steam cycle");
       await overflow();
+      if (id === "newcomen") {
+        await exact("Saturation");
+        await overflow();
+      }
       await exact("Boiling");
       await overflow();
       if (id === "beam" || id === "marine") {

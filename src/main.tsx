@@ -852,9 +852,9 @@ function App() {
               {...shared}
               tune={setParams}
               start={stageForPart(part)}
-              inspect={(angle) => {
+              inspect={(angle, overlay = "Steam flow") => {
                 setPage(0);
-                setMode("Steam flow");
+                setMode(overlay);
                 step(angle);
                 pick("");
                 close();

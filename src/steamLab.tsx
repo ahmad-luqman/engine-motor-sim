@@ -19,7 +19,7 @@ import {
 } from "./sim/steam";
 import { flywheel } from "./sim/flywheel";
 import { saturation } from "./sim/water";
-import { steamStory, steamPhase } from "./steamData";
+import { steamStory, steamPhase, type SteamInspect } from "./steamData";
 import { fmt, csv, colors, precision } from "./widgets";
 import { Plot } from "./pages";
 import { Instrument } from "./instruments";
@@ -298,7 +298,7 @@ function Indicator({
   f,
   start,
   inspect,
-}: { start: number; inspect: (a: number) => void } & Props) {
+}: { start: number; inspect: SteamInspect } & Props) {
   const [stage, change] = useState(start),
     [index, seek] = useState(Math.floor(mod(f.angle, 360)));
   const [metric, set] = useState("Pressure");
@@ -320,6 +320,10 @@ function Indicator({
     })),
   );
   if (pv) for (const line of series) line.push(line[0]);
+  const reading = (i: number) =>
+    metric === "Temperature"
+      ? fmt(series[i][index].y) + "°C"
+      : fmt(series[i][index].y, 3) + " bar";
   return (
     <>
       <div className="chartControls">
@@ -352,12 +356,8 @@ function Indicator({
         <b>
           {index}° · {phase.phase}
         </b>
-        <span style={{ color: colors[0] }}>
-          Head · {fmt(phase.head.pressure / 1e5, 3)} bar
-        </span>
-        <span style={{ color: colors[1] }}>
-          Rod · {fmt(phase.rear.pressure / 1e5, 3)} bar
-        </span>
+        <span style={{ color: colors[0] }}>Head · {reading(0)}</span>
+        <span style={{ color: colors[1] }}>Rod · {reading(1)}</span>
       </div>
       <Plot
         series={series}
@@ -396,9 +396,9 @@ function Indicator({
         </div>
       </div>
       <p>
-        Each side of the piston expands once per revolution. The indicator area
-        is ideal work before the expansion and mechanical loss factors. The two
-        end volumes exchange roles every stroke.
+        {metric === "Temperature"
+          ? "Each line follows the steam on one side of the piston. Expansion cools the trapped steam after admission closes. View this angle in 3D to compare the two temperatures with the wall."
+          : "Each side of the piston expands once per revolution. The indicator area is ideal work before the expansion and mechanical loss factors. The two end volumes exchange roles every stroke."}
       </p>
       <div className="labHeader">
         <button
@@ -408,7 +408,12 @@ function Indicator({
           <Download />
           Indicator CSV
         </button>
-        <button className="primary" onClick={() => inspect(index)}>
+        <button
+          className="primary"
+          onClick={() =>
+            inspect(index, metric === "Temperature" ? "Thermal" : "Steam flow")
+          }
+        >
           <ScanLine />
           View angle in 3D
         </button>
@@ -727,7 +732,7 @@ export function SteamLab({
 }: Props & {
   start?: number;
   tune: (q: Params) => void;
-  inspect: (a: number) => void;
+  inspect: SteamInspect;
 }) {
   const s = f.r.steam!;
   const [page, set] = useState(

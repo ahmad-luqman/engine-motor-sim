@@ -14,6 +14,7 @@ const scenes: [string, string, string?, ...string[]][] = [
   ["newcomen", "newcomen", "", "Physics"],
   ["beam", "beam"],
   ["marine", "marine", "Steam flow", "Physics"],
+  ["steam-thermal", "marine", "Thermal"],
   ["steam-turbine", "steam-turbine"],
   ["water", "marine", "", "Steam cycle"],
   ["boiling", "steam", "", "Steam cycle", "Boiling"],

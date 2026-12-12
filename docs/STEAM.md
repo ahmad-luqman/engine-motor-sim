@@ -25,6 +25,8 @@ The [ASME account of the Newcomen engine](https://www.asme.org/wwwasmeorg/media/
 
 ![Injection at full volume with pressure falling](pump-stroke.jpg)
 
+Select **Saturation** to trace how the change in pressure shifts the boiling point. **View phase in 3D** then opens the thermal view at the selected instant. You can do the same on any rotating piston machine with **Cylinder ends → Temperature → View angle in 3D**.
+
 Piston travel follows half-cosines, with dwell during the pressure changes. The local saturation temperature in the CSV is an equilibrium reference. With piston area A, fixed travel L = 1.5 m, rate n in cycles/min, lift H and combined linkage and pump efficiency η, the model gives
 
     V = A L
@@ -96,6 +98,10 @@ The indicator area ∮p dV is the ideal work per end. Both sides can trace the s
 | Low pressure | 58.64 | 85.34 | 375.16 | 147.79 |
 
 The three dial scales end at 22, 6 and 1.6 bar absolute. The smallest illustrated cylinder has a minimum display radius for legibility. The values in the panel retain the calculated volumes.
+
+![Marine thermal cutaway with individual temperatures for the two ends of each cylinder](steam-thermal.jpg)
+
+Pause the marine engine, select **Thermal** and drag the shaft-angle slider. Each side of each piston uses its own fluid temperature from the indicator calculation. Click a cylinder to read both pressures and temperatures in head-end / rod-end order. The high-pressure wall has a separate metal temperature. The other two walls stay neutral because the model has one wall sensor. In **Studio** the cylinder fills show relative pressure. For the Newcomen pump, the thermal view shows the saturation temperature at the instantaneous cylinder pressure.
 
 ## The flywheel experiment
 

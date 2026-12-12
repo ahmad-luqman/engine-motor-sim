@@ -6,6 +6,7 @@ import { colors, fmt, csv } from "./widgets";
 import { Plot } from "./pages";
 import { Range } from "./range";
 import { mod } from "./sim/common";
+import type { SteamInspect } from "./steamData";
 
 export function PumpPanel({ f, open }: { f: Frame; open: () => void }) {
   const s = f.r.steam!;
@@ -104,7 +105,7 @@ export function PumpStroke({
 }: {
   a: MinePump;
   angle: number;
-  inspect: (angle: number) => void;
+  inspect: SteamInspect;
 }) {
   const [index, seek] = useState(Math.floor(mod(angle, 360)));
   const [metric, set] = useState("Pressure");
@@ -112,6 +113,7 @@ export function PumpStroke({
   const row = rows[index];
   const event = events.find(([x]) => rows[x].event === row.event)!;
   const pv = metric === "Indicator",
+    thermal = metric === "Saturation",
     motion = metric === "Travel",
     flow = metric === "Delivery";
   const series = motion
@@ -122,7 +124,7 @@ export function PumpStroke({
     : [
         rows.map((v, i) => ({
           x: pv ? v.volume_L : i,
-          y: flow ? v.delivery_L_s : v.pressure_kPa,
+          y: flow ? v.delivery_L_s : thermal ? v.saturation_C : v.pressure_kPa,
         })),
       ];
   if (pv) series[0].push(series[0][0]);
@@ -143,15 +145,17 @@ export function PumpStroke({
       <p>{event[1]}</p>
       <div className="chartControls">
         <div className="pills">
-          {["Pressure", "Indicator", "Travel", "Delivery"].map((x) => (
-            <button
-              key={x}
-              className={metric === x ? "selected" : ""}
-              onClick={() => set(x)}
-            >
-              {x}
-            </button>
-          ))}
+          {["Pressure", "Indicator", "Saturation", "Travel", "Delivery"].map(
+            (x) => (
+              <button
+                key={x}
+                className={metric === x ? "selected" : ""}
+                onClick={() => set(x)}
+              >
+                {x}
+              </button>
+            ),
+          )}
         </div>
       </div>
       <div className="legend">
@@ -163,10 +167,14 @@ export function PumpStroke({
             ? "Piston · " + fmt(row.piston_m, 2) + " m"
             : flow
               ? fmt(row.delivery_L_s, 2) + " L/s"
-              : fmt(row.pressure_kPa, 2) + " kPa"}
+              : thermal
+                ? fmt(row.saturation_C, 2) + "°C"
+                : fmt(row.pressure_kPa, 2) + " kPa"}
         </span>
         {motion ? (
           <span style={{ color: colors[1] }}>Rod · {fmt(row.pump_m, 2)} m</span>
+        ) : thermal ? (
+          <span>{fmt(row.pressure_kPa, 2)} kPa</span>
         ) : (
           <span>{fmt(row.force_kN, 2)} kN</span>
         )}
@@ -179,7 +187,9 @@ export function PumpStroke({
             ? "Height above bottom (m)"
             : flow
               ? "Delivery (L/s)"
-              : "Absolute pressure (kPa)"
+              : thermal
+                ? "Saturation temperature (°C)"
+                : "Absolute pressure (kPa)"
         }
         index={index}
         select={pv ? undefined : seek}
@@ -206,16 +216,19 @@ export function PumpStroke({
         </div>
       </div>
       <p>
-        One cycle spans 360° of elapsed time. The indicator area is work on the
-        beam, before pump and linkage losses. Valve timing and travel are
-        prescribed.
+        {thermal
+          ? "This curve gives the temperature at which liquid water and steam can coexist at the current pressure. It is an equilibrium reference. Spray droplets and the cylinder wall can have different temperatures."
+          : "One cycle spans 360° of elapsed time. The indicator area is work on the beam, before pump and linkage losses. Valve timing and travel are prescribed."}
       </p>
       <div className="labHeader">
         <button className="text" onClick={() => csv(rows, "newcomen-cycle")}>
           <Download />
           Stroke CSV
         </button>
-        <button className="primary" onClick={() => inspect(index)}>
+        <button
+          className="primary"
+          onClick={() => inspect(index, thermal ? "Thermal" : "Steam flow")}
+        >
           <ScanLine />
           View phase in 3D
         </button>
