@@ -58,6 +58,7 @@ import { initial, advance, sweep, retune, scrub } from "./sim/bench";
 import { Library, MachineIcon, Modal, Parameters, Telemetry } from "./widgets";
 import { concept } from "./spaceData";
 import { SpaceIntro, SpaceLab, SpaceLearn } from "./spaceLab";
+import { stageForPart } from "./steamData";
 import { SteamIntro, SteamLab } from "./steamLab";
 import { Builder } from "./builder";
 import { Sound } from "./audio";
@@ -848,9 +849,7 @@ function App() {
           {modal === "Steam cycle" && (
             <SteamLab
               {...shared}
-              start={
-                part === "IP cylinder" ? 1 : part === "LP cylinder" ? 2 : 0
-              }
+              start={stageForPart(part)}
               inspect={(angle) => {
                 setPage(0);
                 setMode("Steam flow");

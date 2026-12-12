@@ -58,11 +58,32 @@ export function steamPhase(
         : "Expansion";
   return { opening, fraction, phase, head, rear, local };
 }
+export const marineDials = [
+  "HP inlet gauge",
+  "IP inlet gauge",
+  "LP inlet gauge",
+];
+export const marineRanges = [22, 6, 1.6]; // full scale, absolute bar
+export function stageForPart(part: string) {
+  if (part === "Power cylinder") return 0;
+  const index = Math.max(
+    ["HP cylinder", "IP cylinder", "LP cylinder"].indexOf(part),
+    marineDials.indexOf(part),
+  );
+  if (index >= 0) return index;
+  return undefined;
+}
 export const steamParts: Record<string, string> = {
   Boiler:
     "Heat brings the pressurized water to saturation. Further heat changes liquid to vapor and can superheat the vapor.",
   "Pressure gauge":
     "The dial tracks the selected absolute boiler pressure. Numerical values are shown in the panel.",
+  "HP inlet gauge":
+    "The high-pressure stage takes steam from the boiler. This dial spans 0 to 22 bar absolute.",
+  "IP inlet gauge":
+    "Steam from the first receiver enters the intermediate stage. This dial spans 0 to 6 bar absolute.",
+  "LP inlet gauge":
+    "The low-pressure stage takes steam from the second receiver. This dial spans 0 to 1.6 bar absolute.",
   "Steam supply":
     "High-pressure steam brings enthalpy from the boiler to the first expansion stage.",
   "Steam exhaust": "Steam carries away energy that did not become shaft work.",

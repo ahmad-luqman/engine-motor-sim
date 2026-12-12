@@ -152,3 +152,27 @@ test("fuel cut produces a separate thermal reading on the disabled exhaust runne
   layer.dispose();
   dispose(rig.root);
 });
+
+test("each marine gauge reads the matching cylinder inlet after batching", () => {
+  const m = getMachine("marine");
+  for (const [boiler, backP] of [
+    [6, 6],
+    [14, 12],
+    [22, 40],
+  ]) {
+    const p = { ...defaults(m), boiler, backP };
+    const rig = steamRig(m, p, "Cutaway");
+    batchRigid(rig);
+    const frame = initial(m, p);
+    rig.update(frame);
+    ["HP", "IP", "LP"].forEach((name, i) => {
+      const dial = rig.root.getObjectByName(name + " inlet gauge")!;
+      const hand = dial.children.find((x) => x instanceof T.Group)!;
+      const reading = (2.33 - hand.rotation.z) / 4.66;
+      assert.ok(reading >= 0 && reading <= 1);
+      const pascals = reading * [22, 6, 1.6][i] * 1e5;
+      assert.ok(Math.abs(frame.r.steam!.stages[i].inlet.P - pascals) < 1e-6);
+    });
+    dispose(rig.root);
+  }
+});

@@ -143,7 +143,7 @@ export function marine(w: Foundry, p: Params) {
     const hood = group(root, "Receiver", x, cy + 0.61 + gap);
     ring(hood, gold, 0.19, 0.11, 0.062);
     cyl(hood, oxide, 0.117, 0.283, 0, 0.063);
-    gauge(hood, 0, 0.158, 0.135, 0.112);
+    gauge(hood, 0, 0.158, 0.135, 0.112, i);
     if (i < 2) {
       const high = 2.031 + gap + i * 0.061;
       const feed = pipe(

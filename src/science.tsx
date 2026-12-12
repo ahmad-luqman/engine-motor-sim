@@ -18,7 +18,7 @@ import {
   type Params,
 } from "./sim/catalog";
 import { SteamPanel } from "./steamLab";
-import { steamPhase } from "./steamData";
+import { steamPhase, stageForPart, marineDials } from "./steamData";
 import { concept } from "./spaceData";
 import { species } from "./sim/molecules";
 import { stock, materialInertia } from "./sim/materials";
@@ -763,9 +763,14 @@ export function Probe({
   );
   if (r.steam) {
     const water = r.steam;
-    const stage = ["HP cylinder", "IP cylinder", "LP cylinder"].indexOf(part);
-    if ((stage !== -1 || part === "Power cylinder") && water.stages.length) {
-      const phase = steamPhase(m, p, water, f.angle, Math.max(0, stage));
+    const stage = stageForPart(part);
+    if (stage !== undefined && water.stages[stage]) {
+      if (marineDials.includes(part))
+        return tag(
+          "Inlet",
+          fmt(water.stages[stage].inlet.P / 1e5, 3) + " bar abs",
+        );
+      const phase = steamPhase(m, p, water, f.angle, stage);
       return tag(
         phase.phase,
         fmt(phase.head.pressure / 1e5, 2) +

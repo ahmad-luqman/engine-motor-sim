@@ -3,6 +3,7 @@ import { kit, vec, tau, type Mat, type Parent, type View } from "./parts";
 import { workshop } from "./machining";
 import type { Machine, Params } from "../sim/catalog";
 import type { Frame } from "../sim/bench";
+import { marineDials, marineRanges } from "../steamData";
 import { stock } from "../sim/materials";
 
 export function foundry(m: Machine, p: Params, v: View) {
@@ -163,8 +164,21 @@ export function foundry(m: Machine, p: Params, v: View) {
     });
     return g;
   }
-  function gauge(parent: Parent, x: number, y: number, z: number, r = 0.17) {
-    const g = group(parent, "Pressure gauge", x, y, z);
+  function gauge(
+    parent: Parent,
+    x: number,
+    y: number,
+    z: number,
+    r = 0.17,
+    stage?: number,
+  ) {
+    const g = group(
+      parent,
+      stage === undefined ? "Pressure gauge" : marineDials[stage],
+      x,
+      y,
+      z,
+    );
     cyl(g, oxide, r, 0.089, 0, 0, 0, "z");
     cyl(g, cream, r * 0.9, 0.047, 0, 0, 0.042, "z");
     ring(g, brass, r * 1.021, r * 0.869, 0.115, 0, 0, 0.025, "z");
@@ -187,11 +201,19 @@ export function foundry(m: Machine, p: Params, v: View) {
     moving.push(hand);
     box(hand, red, 0.061 * r, 0.896 * r, 0.008, 0, 0.283 * r, 0.078, 0.003);
     cyl(g, black, 0.107 * r, 0.019, 0, 0, 0.088, "z");
-    const max = m.kind === "beam" ? 4 : m.kind === "steamTurbine" ? 65 : 22;
-    animate.push(
-      (f) =>
-        (hand.rotation.z = 2.33 - (4.66 * f.r.steam!.inlet.P) / (max * 1e5)),
-    );
+    const max =
+      stage !== undefined
+        ? marineRanges[stage]
+        : m.kind === "beam"
+          ? 4
+          : m.kind === "steamTurbine"
+            ? 65
+            : 22;
+    animate.push((f) => {
+      const s = f.r.steam!;
+      const inlet = stage === undefined ? s.inlet : s.stages[stage].inlet;
+      hand.rotation.z = 2.33 - (4.66 * inlet.P) / (max * 1e5);
+    });
     return g;
   }
   function column(

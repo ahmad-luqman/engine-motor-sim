@@ -491,9 +491,11 @@ export function SteamLab({
   f,
   start,
   inspect,
-}: Props & { start: number; inspect: (a: number) => void }) {
+}: Props & { start?: number; inspect: (a: number) => void }) {
   const s = f.r.steam!;
-  const [page, set] = useState(start ? "Cylinder ends" : "Water path");
+  const [page, set] = useState(
+    start !== undefined && s.stages.length ? "Cylinder ends" : "Water path",
+  );
   return (
     <div className="steamLab">
       <div className="labHeader">
@@ -551,7 +553,7 @@ export function SteamLab({
           </p>
         </>
       ) : (
-        <Indicator m={m} p={p} f={f} start={start} inspect={inspect} />
+        <Indicator m={m} p={p} f={f} start={start ?? 0} inspect={inspect} />
       )}
     </div>
   );
