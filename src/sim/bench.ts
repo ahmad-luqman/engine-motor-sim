@@ -43,6 +43,7 @@ export type Point = ReturnType<typeof sweep>[number];
 export type Frame = {
   r: Result;
   time: number;
+  flow: number;
   angle: number;
   temp: number;
   load: number;
@@ -57,7 +58,14 @@ export const initial = (m: Machine, p: Params): Frame => {
         ? (p.freq * 50) / p.pairs
         : m.limit * 0.26,
   );
-  return { r, time: 0, angle: 438, temp: p.ambient ?? 25, load: 0 };
+  return {
+    r,
+    time: 0,
+    flow: 0,
+    angle: 438,
+    temp: p.ambient ?? 25,
+    load: aviation(m) ? 0 : brake(m, p, r.rpm),
+  };
 };
 export function brake(m: Machine, p: Params, rpm: number) {
   const nominal = piston(m)
@@ -130,5 +138,12 @@ export function advance(
     if (speed >= m.limit * 1.2) r.warning = "Bench speed limit";
     else if (speed === 0) r.warning = "Stopped";
   }
-  return { time: time + seconds, angle: mod(angle, 720), r, temp, load };
+  return {
+    time: time + seconds,
+    flow: frame.flow + seconds * slow,
+    angle: mod(angle, 720),
+    r,
+    temp,
+    load,
+  };
 }

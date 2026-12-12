@@ -139,10 +139,15 @@ function App() {
     update(frame.current);
     stage.current?.draw(frame.current, true);
   }
-  function step() {
+  const period =
+    piston(m) || m.kind === "turbofan" || m.kind === "turboprop" ? 720 : 360;
+  function step(degrees?: number) {
     setPlay(false);
     const current = frame.current;
-    frame.current = { ...current, angle: (current.angle + 5) % 720 };
+    frame.current =
+      m.kind === "ramjet"
+        ? advance(m, p, current, 0.02, rate)
+        : { ...current, angle: degrees ?? (current.angle + 5) % period };
     stage.current?.draw(frame.current, true);
     update(frame.current);
   }
@@ -153,8 +158,20 @@ function App() {
     } catch {
       fail(true);
     }
-    return () => stage.current?.destroy();
+    const visibility = () => {
+      if (document.hidden) sound.current?.mute();
+    };
+    document.addEventListener("visibilitychange", visibility);
+    return () => {
+      document.removeEventListener("visibilitychange", visibility);
+      stage.current?.destroy();
+      sound.current?.close();
+    };
   }, []);
+  useEffect(() => {
+    stage.current?.highlight(part);
+  }, [part]);
+  const previousSettings = useRef(p);
   const prev = useRef("");
   useEffect(() => {
     const key = m.id + view;
@@ -195,13 +212,15 @@ function App() {
   useEffect(() => {
     if (!play) {
       const old = frame.current;
-      frame.current = {
-        ...old,
-        r: evaluate(m, p, aviation(m) ? p.mach : old.r.rpm, old.temp),
-      };
+      if (previousSettings.current !== p)
+        frame.current = {
+          ...old,
+          r: evaluate(m, p, aviation(m) ? p.mach : old.r.rpm, old.temp),
+        };
       update(frame.current);
       stage.current?.draw(frame.current, true);
     }
+    previousSettings.current = p;
     let id = 0,
       last = performance.now(),
       report = 0;
@@ -292,6 +311,7 @@ function App() {
             <Keyboard />
           </button>
           <button
+            aria-label="My setups"
             className="saved"
             onClick={() => {
               warn("");
@@ -379,24 +399,41 @@ function App() {
                   <Play fill="currentColor" />
                 )}
               </button>
-              <button title="Step 5°" onClick={step}>
+              <button
+                title={m.kind === "ramjet" ? "Step flow" : "Step 5°"}
+                onClick={() => step()}
+              >
                 <StepForward />
               </button>
               <div className="divider" />
-              <label title="Visual shaft speed">
-                <select
-                  aria-label="Visual shaft speed"
-                  value={rate}
-                  onChange={(e) => setRate(+e.target.value)}
-                >
-                  {[256, 128, 64, 32, 16, 8, 4, 2, 1].map((n) => (
-                    <option key={n} value={1 / n}>
-                      {n === 1 ? "1" : "1/" + n}×
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown />
-              </label>
+              {!play && m.kind !== "ramjet" ? (
+                <label className="scrub">
+                  <input
+                    type="range"
+                    aria-label="Shaft angle"
+                    min={0}
+                    max={period - 1}
+                    value={Math.floor(f.angle % period)}
+                    onChange={(e) => step(+e.target.value)}
+                  />
+                  {Math.floor(f.angle % period)}°
+                </label>
+              ) : (
+                <label title="Visual shaft speed">
+                  <select
+                    aria-label="Visual shaft speed"
+                    value={rate}
+                    onChange={(e) => setRate(+e.target.value)}
+                  >
+                    {[256, 128, 64, 32, 16, 8, 4, 2, 1].map((n) => (
+                      <option key={n} value={1 / n}>
+                        {n === 1 ? "1" : "1/" + n}×
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown />
+                </label>
+              )}
             </div>
             <div className="orbitHint">
               <Mouse />

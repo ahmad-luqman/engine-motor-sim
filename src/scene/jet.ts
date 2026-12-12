@@ -202,7 +202,7 @@ export function jetRig(m: Machine, p: Params, view: View): Rig {
       glow.color.set(f.r.fuel ? 0xff7319 : 0x42434a);
       stream.visible = f.r.fuel > 0;
       for (let i = 0; i < 240; i++) {
-        const t = (i * 0.618 + f.time * 1.7) % 1;
+        const t = (i * 0.618 + f.flow * 108) % 1;
         points.set(
           [
             -0.54 - t * 1.93,

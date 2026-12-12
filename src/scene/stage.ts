@@ -19,6 +19,31 @@ export class Stage {
   labels = false;
   ray = new T.Raycaster();
   dirty = true;
+  selected = new Map<T.Mesh, T.Material>();
+  highlight(name: string) {
+    for (const [obj, base] of this.selected) {
+      if (obj.material instanceof T.Material) obj.material.dispose();
+      obj.material = base;
+    }
+    this.selected.clear();
+    this.dirty = true;
+    if (!name || !this.rig) return;
+    const target = name === "Windings" ? "Copper windings" : name;
+    this.rig.root.traverse((obj) => {
+      if (
+        !(obj instanceof T.Mesh) ||
+        !(obj.material instanceof T.MeshStandardMaterial)
+      )
+        return;
+      let owner: T.Object3D | null = obj;
+      while (owner && !owner.name) owner = owner.parent;
+      if (owner?.name !== target) return;
+      this.selected.set(obj, obj.material);
+      obj.material = obj.material.clone();
+      obj.material.emissive.set(0xd94c14);
+      obj.material.emissiveIntensity = 0.55;
+    });
+  }
   constructor(
     public canvas: HTMLCanvasElement,
     public layer: HTMLDivElement,
@@ -109,6 +134,7 @@ export class Stage {
     this.dirty = true;
   }
   build(m: Machine, p: Params, v: View, reset: boolean) {
+    this.highlight("");
     if (this.rig) {
       this.scene.remove(this.rig.root);
       dispose(this.rig.root);
@@ -190,6 +216,7 @@ export class Stage {
     }
   }
   destroy() {
+    this.highlight("");
     this.observer.disconnect();
     this.orbit.dispose();
     if (this.rig) dispose(this.rig.root);

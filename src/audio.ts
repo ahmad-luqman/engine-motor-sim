@@ -107,6 +107,9 @@ export class Sound {
       0.035,
     );
   }
+  mute() {
+    this.output.gain.setTargetAtTime(0, this.ctx.currentTime, 0.01);
+  }
   close() {
     void this.ctx.close();
   }

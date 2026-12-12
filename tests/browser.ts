@@ -35,7 +35,11 @@ try {
   await page.locator("canvas").waitFor();
   await title("Pause");
   await check();
+  const slider = page.locator('[aria-label="Shaft angle"]');
+  await slider.focus();
+  await slider.press("Home");
   await title("Step 5°");
+  assert.equal(await slider.inputValue(), "5");
   await title("Part labels (L)");
   await click(".labels button");
   assert.ok((await text(".part p")).length > 10);

@@ -1207,3 +1207,33 @@ dialog > div > p {
   padding: 0 22px 15px;
   color: #ff9670;
 }
+.scrub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font: 12px var(--mono);
+  width: 190px;
+}
+.scrub input[type="range"] {
+  --progress: 0%;
+  width: 135px;
+  margin: 0;
+}
+@media (max-width: 780px) {
+  .scrub {
+    width: 108px;
+    gap: 3px;
+  }
+  .scrub input[type="range"] {
+    width: 65px;
+  }
+}
+@media (max-width: 380px) {
+  .scrub {
+    width: 80px;
+  }
+  .scrub input[type="range"] {
+    width: 42px;
+  }
+}
