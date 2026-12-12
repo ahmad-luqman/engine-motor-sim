@@ -255,6 +255,24 @@ await withChrome(async (browser, base) => {
       await exact("Energy");
       await check();
       if (m.kind !== "steamTurbine") {
+        await page
+          .getByRole("dialog")
+          .getByRole("button", { name: "Flywheel", exact: true })
+          .click();
+        await page.getByLabel("Trial inertia").press("End");
+        assert.match(await text(".rotating"), /300%/);
+        await exact("Driving torque");
+        await exact("Net work");
+        await page.getByLabel("Flywheel angle").press("Home");
+        const [wheel] = await Promise.all([
+          page.waitForEvent("download"),
+          exact("Flywheel CSV"),
+        ]);
+        assert.match(
+          await readFile(await wheel.path(), "utf8"),
+          /trial_kg_m2,trial_rpm/,
+        );
+        await check();
         await exact("Cylinder ends");
         if (m.kind === "marine")
           await page.getByLabel("Expansion stage").selectOption("2");

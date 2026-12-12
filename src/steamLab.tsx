@@ -15,6 +15,7 @@ import {
   steamTrace,
   type SteamState,
 } from "./sim/steam";
+import { flywheel } from "./sim/flywheel";
 import { saturation } from "./sim/water";
 import { steamStory, steamPhase } from "./steamData";
 import { fmt, csv, colors } from "./widgets";
@@ -485,6 +486,174 @@ function Boiling({ s, m }: { s: SteamState; m: Machine }) {
   );
 }
 
+function Flywheel({
+  m,
+  p,
+  f,
+  inspect,
+}: Props & { inspect: (angle: number) => void }) {
+  const [index, seek] = useState(Math.floor(mod(f.angle, 360)));
+  const [ratio, compare] = useState(200);
+  const [metric, set] = useState("Speed ripple");
+  const { rpm, torque } = f.r;
+  const trace = useMemo(
+    () => steamTrace(m, p, rpm, torque),
+    [m, p, rpm, torque],
+  );
+  const inertia = (ratio * p.inertia) / 100;
+  const trial = useMemo(
+    () =>
+      flywheel(
+        trace.map((v) => v.torque),
+        rpm,
+        inertia,
+      ),
+    [trace, rpm, inertia],
+  );
+  const speeds = trace.map((v) => v.rpm);
+  const swing = (v: number[]) => Math.max(...v) - Math.min(...v);
+  const row = trace[index];
+  const speed = metric === "Speed ripple",
+    drive = metric === "Driving torque";
+  const ok = trial.continuous && !!row.continuous_turn;
+  const series = drive
+    ? [trial.torque, trace.map(() => torque)]
+    : speed && ok
+      ? [speeds.map((v) => v - rpm), trial.speed.map((v) => v - rpm)]
+      : [trial.work];
+  const exportRows = () =>
+    csv(
+      trace.map((r, i) => ({
+        shaft_deg: i,
+        torque_Nm: r.torque,
+        mean_Nm: torque,
+        net_work_J: r.net_work_J,
+        inertia_kg_m2: p.inertia,
+        rpm: r.continuous_turn ? r.rpm : "",
+        trial_kg_m2: inertia,
+        trial_rpm: trial.continuous ? trial.speed[i] : "",
+      })),
+      m.id + "-flywheel",
+    );
+  return (
+    <div className="rotating">
+      <div className="chartControls">
+        <div className="pills">
+          {["Speed ripple", "Driving torque", "Net work"].map((k) => (
+            <button
+              key={k}
+              className={metric === k ? "selected" : ""}
+              onClick={() => set(k)}
+            >
+              {k}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="legend">
+        <b>{index}°</b>
+        {drive ? (
+          <>
+            <span style={{ color: colors[0] }}>
+              Shaft · {fmt(row.torque)} N·m
+            </span>
+            <span style={{ color: colors[1] }}>
+              Mean load · {fmt(torque)} N·m
+            </span>
+          </>
+        ) : speed && ok ? (
+          <>
+            <span style={{ color: colors[0] }}>
+              Live · {fmt(row.rpm, 2)} rpm
+            </span>
+            <span style={{ color: colors[1] }}>
+              Trial · {fmt(trial.speed[index], 2)} rpm
+            </span>
+          </>
+        ) : (
+          <>
+            <span style={{ color: colors[0] }}>
+              Since 0° · {fmt(row.net_work_J)} J
+            </span>
+            <span>
+              {row.torque > torque ? "Storing energy" : "Returning energy"}
+            </span>
+          </>
+        )}
+      </div>
+      <Plot
+        series={series.map((values) => values.map((y, x) => ({ x, y })))}
+        xLabel="Shaft angle (°)"
+        yLabel={
+          drive
+            ? "Torque (N·m)"
+            : speed && ok
+              ? "Speed relative to mean (rpm)"
+              : "Net work (J)"
+        }
+        index={index}
+        select={seek}
+      />
+      <input
+        type="range"
+        aria-label="Flywheel angle"
+        min={0}
+        max={359}
+        value={index}
+        onChange={(e) => seek(+e.target.value)}
+      />
+      <div className="labHeader">
+        <strong>Trial inertia · {ratio}%</strong>
+        <span>{fmt(inertia, 1)} kg·m²</span>
+      </div>
+      <input
+        type="range"
+        aria-label="Trial inertia"
+        min={25}
+        max={300}
+        step={5}
+        value={ratio}
+        onChange={(e) => compare(+e.target.value)}
+      />
+      <div className="readings">
+        <div>
+          Live inertia<b>{fmt(p.inertia, 0)} kg·m²</b>
+        </div>
+        <div>
+          Energy swing<b>{fmt(trial.swing, 1)} J</b>
+        </div>
+        <div>
+          Live variation
+          <b>{row.continuous_turn ? fmt(swing(speeds), 3) + " rpm" : "—"}</b>
+        </div>
+        <div>
+          Trial variation
+          <b>{trial.continuous ? fmt(swing(trial.speed), 3) + " rpm" : "—"}</b>
+        </div>
+      </div>
+      <p>
+        {!ok
+          ? "A wheel cannot sustain this slow a turn against the mean load in the one-degree model. The work curve remains available. "
+          : ""}
+        Both wheels turn at the same average speed against a constant resisting
+        torque. The flywheel stores energy when the drive exceeds the load and
+        releases it between strokes. Greater inertia reduces the peak-to-peak
+        speed variation.
+      </p>
+      <div className="labHeader">
+        <button className="text" onClick={exportRows}>
+          <Download />
+          Flywheel CSV
+        </button>
+        <button className="primary" onClick={() => inspect(index)}>
+          <ScanLine />
+          View angle in 3D
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function SteamLab({
   m,
   p,
@@ -514,7 +683,7 @@ export function SteamLab({
         {[
           "Water path",
           "Boiling",
-          ...(s.stages.length ? ["Cylinder ends"] : []),
+          ...(s.stages.length ? ["Cylinder ends", "Flywheel"] : []),
           "Energy",
         ].map((x) => (
           <button
@@ -530,6 +699,8 @@ export function SteamLab({
         <WaterPath s={s} />
       ) : page === "Boiling" ? (
         <Boiling s={s} m={m} />
+      ) : page === "Flywheel" ? (
+        <Flywheel m={m} p={p} f={f} inspect={inspect} />
       ) : page === "Energy" ? (
         <>
           <Instrument f={f} />

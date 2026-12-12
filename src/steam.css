@@ -199,3 +199,14 @@
     gap: 7px;
   }
 }
+
+.rotating .labHeader {
+  margin: 12px 0 4px;
+}
+.rotating .labHeader span {
+  color: var(--muted);
+  font: 12px var(--mono);
+}
+.rotating .readings {
+  margin-top: 12px;
+}
