@@ -1,8 +1,20 @@
-import { electric, turbine, type Machine, type Params } from "./sim/catalog";
+import { enabled } from "./sim/thermal";
+import {
+  electric,
+  turbine,
+  piston,
+  type Machine,
+  type Params,
+} from "./sim/catalog";
 import type { Result } from "./sim/common";
 export class Sound {
+  pulseKey = "";
   ctx = new AudioContext();
+  pulse = this.ctx.createOscillator();
+  pulseGain = this.ctx.createGain();
+  exhaust = this.ctx.createBiquadFilter();
   output = this.ctx.createGain();
+  harmonics = this.ctx.createGain();
   tones: OscillatorNode[] = [];
   noise = this.ctx.createGain();
   filter = this.ctx.createBiquadFilter();
@@ -10,6 +22,15 @@ export class Sound {
     const c = this.ctx;
     this.output.gain.value = 0;
     this.output.connect(c.destination);
+    this.harmonics.connect(this.output);
+    this.exhaust.type = "lowpass";
+    this.exhaust.Q.value = 2.3;
+    this.pulseGain.gain.value = 0;
+    this.pulse
+      .connect(this.exhaust)
+      .connect(this.pulseGain)
+      .connect(this.output);
+    this.pulse.start();
     const buffer = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -22,7 +43,7 @@ export class Sound {
       const o = c.createOscillator(),
         gain = c.createGain();
       gain.gain.value = 0.38 / (1 + i * 0.62);
-      o.connect(gain).connect(this.output);
+      o.connect(gain).connect(this.harmonics);
       o.start();
       this.tones.push(o);
     }
@@ -35,9 +56,39 @@ export class Sound {
     const hz =
       (r.rpm / 60) *
       (jet ? 3 : e ? p.pairs || 1 : m.kind === "stirling" ? 1 : m.n / 2);
+    // Fourier coefficients of the enabled exhaust pulses in a 720° cycle.
+    const key = m.id + "-" + (p.cut || 0);
+    if (piston(m) && key !== this.pulseKey) {
+      const re = new Float32Array(129),
+        im = new Float32Array(129);
+      m.order.forEach((id, j) => {
+        if (!enabled(p, id - 1)) return;
+        for (let k = 1; k < re.length; k++) {
+          const phase = 2 * Math.PI * k * (j / m.n + 0.75);
+          const decay = Math.exp(-k / (4 * m.n));
+          re[k] += decay * Math.cos(phase);
+          im[k] += decay * Math.sin(phase);
+        }
+      });
+      if (re.some((x) => !!x))
+        this.pulse.setPeriodicWave(c.createPeriodicWave(re, im));
+      this.pulseKey = key;
+    }
+    this.pulse.frequency.setTargetAtTime(r.rpm / 120, t, 0.027);
+    this.pulseGain.gain.setTargetAtTime(
+      piston(m) && r.fuel ? 1.38 : 0,
+      t,
+      0.022,
+    );
+    this.exhaust.frequency.setTargetAtTime(
+      290 + (p.throttle || 0) * 4,
+      t,
+      0.05,
+    );
+    this.harmonics.gain.setTargetAtTime(piston(m) ? 0 : 1, t, 0.01);
     this.tones.forEach((o, i) =>
       o.frequency.setTargetAtTime(
-        Math.min(12000, hz * (i === 5 ? 0.5 : i + 1)),
+        piston(m) ? 0 : Math.min(12000, hz * (i === 5 ? 0.5 : i + 1)),
         t,
         0.035,
       ),

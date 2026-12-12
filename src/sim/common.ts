@@ -22,6 +22,7 @@ export type Result = {
   heat: number;
   current: number;
   cycle: Sample[];
+  cylinders?: Sample[][];
   details: Reading[];
   warning: string;
 };

@@ -63,3 +63,22 @@ test("induction torque reverses through synchronous speed", () => {
   close(motor(ac, q, 1500, 20).current, 0);
   assert.ok(motor(ac, q, 1550, 20).power < 0);
 });
+
+import { cycleTrace } from "../src/sim/traces";
+test("cutout keeps pumping and friction while removing the selected pulse", () => {
+  const full = combustion(m, p, 3200),
+    q = { ...p, cut: 1 };
+  const cut = combustion(m, q, 3200),
+    all = combustion(m, { ...q, cut: 15 }, 3200);
+  close(cut.input / full.input, 0.75);
+  close(cut.torque, 0.75 * full.torque + 0.25 * all.torque);
+  assert.equal(cut.cycle[410].burn, 0);
+  assert.ok(cut.cylinders![2][410].burn > 0.95);
+  assert.ok(all.torque < 0);
+  const trace = cycleTrace(m, q, cut);
+  close(
+    trace.reduce((sum, row) => sum + row.torque, 0) / trace.length,
+    cut.torque,
+  );
+  assert.ok(trace[405].torque < trace[585].torque);
+});

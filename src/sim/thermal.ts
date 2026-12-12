@@ -36,7 +36,55 @@ export function burn(angle: number, start: number, duration: number) {
   const x = clamp((angle - start) / duration);
   return -Math.expm1(-5 * x ** 3) / -Math.expm1(-5);
 }
+export const enabled = (p: Params, i: number) => !(p.cut & (1 << i));
 export function combustion(m: Machine, p: Params, rpm: number, step = 1) {
+  const lit = singleZone(m, p, rpm, step, true);
+  if (!p.cut) return lit;
+  const off = singleZone(m, p, rpm, step, false);
+  const cylinders = Array.from({ length: m.n }, (_, i) =>
+    enabled(p, i) ? lit.cycle : off.cycle,
+  );
+  const active = cylinders.filter((c) => c === lit.cycle).length;
+  const share = active / m.n;
+  const torque = lit.torque * share + off.torque * (1 - share);
+  const details = lit.details.map(
+    ([name, value, unit], index): [string, number, string] => {
+      const cold = off.details[index][1];
+      const total = ["Fuel flow", "Ideal CO₂", "Ideal H₂O"].includes(name);
+      const perCylinder = [
+        "Peak pressure",
+        "Peak gas temperature",
+        "Air / fuel",
+      ].includes(name);
+      return [
+        name,
+        total
+          ? value * share
+          : perCylinder
+            ? active
+              ? value
+              : cold
+            : share * value + (1 - share) * cold,
+        unit,
+      ];
+    },
+  );
+  details.push(["Fueled cylinders", active, "of " + m.n]);
+  return result(rpm, torque, lit.input * share, details, {
+    cylinders,
+    cycle: cylinders[0],
+    fuel: lit.fuel * share,
+    heat: lit.heat * share,
+    warning: active ? active + " / " + m.n + " enabled" : "Fuel cut",
+  });
+}
+function singleZone(
+  m: Machine,
+  p: Params,
+  rpm: number,
+  step: number,
+  firing: boolean,
+) {
   const d = m.kind === "diesel",
     mix = chemistry(m, p);
   const v = displacement(m, p) / 1000 / m.n,
@@ -54,6 +102,7 @@ export function combustion(m: Machine, p: Params, rpm: number, step = 1) {
   );
   const air = (inlet * v * ve) / (287 * t0);
   const fuel =
+    Number(firing) *
     (air / mix.afr) *
     (d ? command : clamp(command * 14)) *
     clamp((1.04 - speed) * 25);
@@ -78,7 +127,7 @@ export function combustion(m: Machine, p: Params, rpm: number, step = 1) {
     const next = clearance + (v * position(angle, p.stroke, p.rod)) / p.stroke;
     let temp = t0;
     if (angle > 180 && angle <= 540) {
-      const fraction = burn(angle, start, duration);
+      const fraction = fuel ? burn(angle, start, duration) : 0;
       // Split the adiabatic step around an isochoric heat pulse at mid-volume.
       const mid = (volume + next) / 2;
       const dq = heat * (fraction - xb);

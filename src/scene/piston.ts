@@ -407,7 +407,10 @@ export function pistonRig(m: Machine, p: Params, view: View): Rig {
       gas.position.y = top - height / 2;
       const u = gasMaterial.uniforms;
       const firing =
-        !stir && res.cycle[Math.floor(a)].burn > 0 && a < 540 && res.fuel > 0;
+        !stir &&
+        (res.cylinders?.[i] ?? res.cycle)[Math.floor(a)].burn > 0 &&
+        a < 540 &&
+        res.fuel > 0;
       u.color.value.set(
         stir
           ? i

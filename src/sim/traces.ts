@@ -10,10 +10,11 @@ export function cycleTrace(m: Machine, p: Params, r: Result) {
     let t = 0;
     for (let j = 0; j < count; j++) {
       const idx = mod(a - Math.round(offset(m, j)), n);
-      const prev = r.cycle[mod(idx - 1, n)],
-        next = r.cycle[(idx + 1) % n];
+      const cycle = r.cylinders?.[j] ?? r.cycle;
+      const prev = cycle[mod(idx - 1, n)],
+        next = cycle[(idx + 1) % n];
       t +=
-        ((r.cycle[idx].pressure - (p.pressure ?? 1.01325) * 1e5) *
+        ((cycle[idx].pressure - (p.pressure ?? 1.01325) * 1e5) *
           (next.volume - prev.volume)) /
         (2 * rad);
     }

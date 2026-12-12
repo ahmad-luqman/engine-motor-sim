@@ -37,6 +37,7 @@ import {
   type Params,
   type Control,
 } from "./sim/catalog";
+import { enabled } from "./sim/thermal";
 import { cycleTrace } from "./sim/traces";
 import type { Frame, Point } from "./sim/bench";
 import { mod, clamp } from "./sim/common";
@@ -252,11 +253,13 @@ export function Parameters({
   p,
   set,
   save,
+  angle,
 }: {
   m: Machine;
   p: Params;
   set: (p: Params) => void;
   save: () => void;
+  angle: number;
 }) {
   return (
     <aside>
@@ -289,6 +292,43 @@ export function Parameters({
             </div>
           </details>
         ))}
+        {piston(m) && (
+          <details>
+            <summary>
+              Firing order
+              <ChevronDown />
+            </summary>
+            <div className="firing">
+              {m.order.map((n, j) => {
+                const phase = mod(angle - (720 * j) / m.n, 720);
+                const active = enabled(p, n - 1);
+                return (
+                  <button
+                    key={n}
+                    aria-pressed={active}
+                    title={
+                      (active ? "Cut fuel to" : "Enable") + " cylinder " + n
+                    }
+                    className={
+                      active
+                        ? phase >= 360 && phase < 540
+                          ? "firingNow"
+                          : ""
+                        : "off"
+                    }
+                    onClick={() => set({ ...p, cut: p.cut ^ (1 << (n - 1)) })}
+                  >
+                    {n}
+                  </button>
+                );
+              })}
+            </div>
+            <p>
+              Toggle fuel to each cylinder. Disabled cylinders still compress
+              and pump air.
+            </p>
+          </details>
+        )}
       </div>
       <div className="save">
         <button onClick={save}>

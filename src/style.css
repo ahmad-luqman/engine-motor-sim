@@ -1107,3 +1107,31 @@ kbd {
     font-size: 9px;
   }
 }
+.firing {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.firing button {
+  font: 13px var(--mono);
+  border-radius: 5px;
+  width: 35px;
+  height: 35px;
+  background: #2b3038;
+  border: 1px solid #454851;
+}
+.firing button.off {
+  opacity: 0.55;
+  text-decoration: line-through;
+  background: #101317;
+}
+.firing button.firingNow {
+  background: #ff713e22;
+  border-color: var(--hot);
+  color: var(--hot);
+}
+@media (max-width: 780px) {
+  .viewport {
+    height: clamp(350px, 54svh, 540px);
+  }
+}

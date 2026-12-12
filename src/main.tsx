@@ -418,7 +418,7 @@ function App() {
             <Learn {...shared} />
           )}
         </div>
-        <Parameters m={m} p={p} set={setParams} save={save} />
+        <Parameters angle={f.angle} m={m} p={p} set={setParams} save={save} />
       </main>
       {modal && (
         <Modal
