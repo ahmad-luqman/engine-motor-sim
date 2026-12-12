@@ -32,6 +32,7 @@ import "@fontsource-variable/inter";
 import "@fontsource-variable/jetbrains-mono";
 import "./style.css";
 import type { Overlay } from "./scene/paths";
+import { Materials } from "./materialLab";
 import { Science, Maps } from "./science";
 import { Stage } from "./scene/stage";
 import type { View } from "./scene/parts";
@@ -536,7 +537,17 @@ function App() {
           )}
         </div>
         <Parameters
-          physics={physics && <Science m={m} p={p} f={f} set={setParams} />}
+          physics={
+            physics && (
+              <Science
+                m={m}
+                p={p}
+                f={f}
+                compare={() => show("Compare materials")}
+                set={setParams}
+              />
+            )
+          }
           togglePanel={togglePanel}
           angle={f.angle}
           m={m}
@@ -552,6 +563,7 @@ function App() {
           wide={
             modal === "Run history" ||
             modal === "Select machine" ||
+            modal === "Compare materials" ||
             modal === "Measurements"
           }
         >
@@ -638,6 +650,15 @@ function App() {
             </div>
           )}
           {modal === "Run history" && <History rows={snapshot} m={m} />}
+          {modal === "Compare materials" && (
+            <Materials
+              {...shared}
+              apply={(material) => {
+                setParams({ ...p, material });
+                close();
+              }}
+            />
+          )}
           {modal === "Measurements" && <Readings {...shared} />}
           {modal === "Keyboard shortcuts" && (
             <div className="keys">

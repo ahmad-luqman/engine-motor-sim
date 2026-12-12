@@ -37,7 +37,7 @@ const titles = {
   rpm: "Speed",
 };
 type XY = { x: number; y: number };
-function Plot({
+export function Plot({
   series,
   xLabel,
   yLabel,
@@ -110,13 +110,19 @@ function Plot({
             strokeDasharray="4 5"
             strokeWidth="1"
           />
-          <circle
-            cx={X(selected.x)}
-            cy={Y(selected.y)}
-            r="5"
-            fill={colors[0]}
-            stroke="#16171a"
-          />
+          {series.map(
+            (s, j) =>
+              s[index] && (
+                <circle
+                  key={j}
+                  cx={X(s[index].x)}
+                  cy={Y(s[index].y)}
+                  r="5"
+                  fill={colors[j]}
+                  stroke="#16171a"
+                />
+              ),
+          )}
         </>
       )}
     </svg>

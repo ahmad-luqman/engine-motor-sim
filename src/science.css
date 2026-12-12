@@ -376,3 +376,132 @@ aside > .panelTitle {
     display: none;
   }
 }
+.compareMaterials,
+.samples button {
+  border: 1px solid #3a434e;
+  background: #21262e;
+  padding: 9px;
+  font-size: 12px;
+  width: 100%;
+  border-radius: 6px;
+}
+.compareMaterials {
+  margin-bottom: 14px;
+  justify-content: space-between;
+  padding: 7px 11px;
+}
+.compareMaterials svg {
+  width: 14px;
+}
+.testLab .pills button {
+  padding: 6px 10px;
+  font-size: 12px;
+}
+.testLab p {
+  margin: 7px 0 15px;
+  font-size: 12px;
+}
+.testLab p:last-child {
+  margin: 15px 0 0;
+}
+.testLab .plot {
+  max-height: 240px;
+}
+.labHeader,
+.labSeek,
+.samples > div > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.labSeek {
+  margin: 0 0 13px;
+}
+.labSeek label {
+  font: 12px var(--mono);
+  color: var(--hot);
+  white-space: nowrap;
+  min-width: 60px;
+}
+.labSeek input[type="range"] {
+  margin: 0;
+}
+.labSeek select {
+  background: #222832;
+  border: 1px solid #363d48;
+  font-size: 12px;
+  border-radius: 5px;
+  padding: 5px;
+}
+.samples {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.samples > div {
+  flex: 1;
+  min-width: 143px;
+  padding: 12px;
+  border: 1px solid var(--stroke);
+  border-radius: 8px;
+  background: #1b2027;
+}
+.samples .chosen {
+  border-color: #575f6f;
+}
+.samples h4 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 9px;
+  font-size: 13px;
+  font-weight: 550;
+}
+.samples h4 i {
+  width: 7px;
+  height: 7px;
+  background: currentColor;
+  border-radius: 50%;
+}
+.samples strong {
+  font: 600 18px var(--mono);
+}
+.samples small {
+  font: 11px var(--mono);
+  color: #a8b1bf;
+}
+.samples > div > div {
+  font-size: 11px;
+  color: #b7bdca;
+  margin-top: 7px;
+}
+.samples b {
+  color: #ecf0f8;
+  font: 11px var(--mono);
+}
+.samples > div > .gradient {
+  gap: 1px;
+  border-radius: 2px;
+  overflow: hidden;
+  margin-top: 12px;
+}
+.gradient span {
+  flex: 1;
+  height: 15px;
+}
+.samples button {
+  margin-top: 10px;
+  padding: 5px 8px;
+  font-size: 11px;
+  height: 28px;
+}
+.samples button:disabled {
+  opacity: 0.87;
+  color: var(--muted);
+  background: none;
+  border-style: dashed;
+}
+.samples button svg {
+  width: 12px;
+}

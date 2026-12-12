@@ -161,3 +161,45 @@ test("fan bypass conserves stagnation enthalpy through the cold nozzle", () => {
   near(fan.temp, gas.bypassT! + gas.bypassVelocity! ** 2 / (2 * 1004.5));
   near(gas.air * p.bypass, gas.bypass!);
 });
+import { compareAtPoint, slab } from "../src/sim/soak";
+test("implicit wall conserves energy per time step and converges to the series resistance solution", () => {
+  const metal = stock(i4, base),
+    fixed = initial(i4, base).body;
+  const dt = 0.05,
+    wall = fixed.wall!;
+  const grid = slab(wall, metal, 16, dt, 35);
+  let previous = 35;
+  for (let i = 0; i < 12000; i++) {
+    grid.step();
+    const state = grid.state();
+    near(
+      (fixed.capacity * (state.temp - previous)) / dt,
+      state.heatIn - state.heatOut,
+      1e-5,
+    );
+    previous = state.temp;
+  }
+  near(previous, fixed.equilibrium, 0.0001);
+  near(
+    grid.state().heatIn,
+    ((wall.hot - wall.cold) * wall.area) /
+      (1 / wall.h + wall.thickness / metal.k + 1 / wall.g),
+    0.0001,
+  );
+});
+test("all heat soak comparisons start with the same bulk temperature and stay finite", () => {
+  for (const m of machines) {
+    const p = defaults(m),
+      f = initial(m, p),
+      curves = compareAtPoint(m, p, f, 180);
+    for (const { rows } of curves) {
+      near(rows[0].temp, f.body.temp);
+      near(rows.at(-1)!.time, 180);
+      assert.ok(
+        rows.every((v) =>
+          Number.isFinite(v.growth + v.heatIn + v.heatOut + v.temp),
+        ),
+      );
+    }
+  }
+});

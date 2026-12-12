@@ -376,7 +376,13 @@ function Solid({ m, p, f }: Data) {
     </section>
   );
 }
-export function Science({ m, p, f, set }: { set: (v: Params) => void } & Data) {
+export function Science({
+  m,
+  p,
+  f,
+  set,
+  compare,
+}: { compare: () => void; set: (v: Params) => void } & Data) {
   const metal = stock(m, p);
   const groups = controls(m);
   const items = (title: string) => {
@@ -406,6 +412,10 @@ export function Science({ m, p, f, set }: { set: (v: Params) => void } & Data) {
           <Atom />
           Material properties
         </h3>
+        <button className="compareMaterials" onClick={compare}>
+          Compare materials
+          <ChevronRight />
+        </button>
         {items("Materials")}
         <Rows
           data={[

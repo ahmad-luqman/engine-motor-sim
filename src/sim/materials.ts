@@ -62,6 +62,15 @@ export const alloys = {
     color: 0xd9e3ed,
   },
 };
+export type Material = (typeof alloys)[keyof typeof alloys];
+export type Boundary = {
+  thickness: number;
+  area: number;
+  hot: number;
+  cold: number;
+  h: number;
+  g: number;
+};
 export const candidates = (m: Machine) =>
   electric(m)
     ? [alloys.cu, alloys.al]
@@ -90,6 +99,7 @@ export type BodyState = {
   growth: number;
   length: number;
   gradient: number;
+  wall?: Boundary;
   heatIn: number;
   heatOut: number;
   biot?: number;
@@ -189,6 +199,7 @@ export function body(
     growth,
     length,
     gradient,
+    wall: coil ? undefined : { thickness, area, hot, cold, h, g },
     heatIn: coil ? r.heat : ua(h) * (hot - temp),
     heatOut: coil ? G * (temp - air) : ua(g) * (temp - cold),
     biot: coil ? undefined : (Math.max(h, g) * thickness) / (2 * metal.k),
