@@ -18,6 +18,7 @@ import {
   type Params,
 } from "./sim/catalog";
 import { pumpMotion } from "./sim/newcomen";
+import { boiling } from "./sim/water";
 import { SteamPanel } from "./steamLab";
 import { steamPhase, stageForPart, marineDials } from "./steamData";
 import { concept } from "./spaceData";
@@ -778,7 +779,12 @@ export function Probe({
       if (part === "Cold spray" || part === "Injection tank")
         return tag("Spray", fmt(a.injection, 2) + " kg/cycle");
       if (part === "Open cylinder")
-        return tag(stroke.phase, fmt(stroke.pressure / 1000) + " kPa");
+        return (
+          <>
+            {tag(stroke.phase, fmt(stroke.pressure / 1000) + " kPa")}
+            {tag("Saturation", fmt(deg(boiling(stroke.pressure))) + "°C")}
+          </>
+        );
       if (part === "Atmospheric piston")
         return tag(stroke.phase, fmt(stroke.force / 1000) + " kN");
       if (
@@ -797,12 +803,23 @@ export function Probe({
           fmt(water.stages[stage].inlet.P / 1e5, 3) + " bar abs",
         );
       const phase = steamPhase(m, p, water, f.angle, stage);
-      return tag(
-        phase.phase,
-        fmt(phase.head.pressure / 1e5, 2) +
-          " / " +
-          fmt(phase.rear.pressure / 1e5, 2) +
-          " bar",
+      return (
+        <>
+          {tag(
+            phase.phase,
+            fmt(phase.head.pressure / 1e5, 2) +
+              " / " +
+              fmt(phase.rear.pressure / 1e5, 2) +
+              " bar",
+          )}
+          {tag(
+            "Head / rod",
+            fmt(deg(phase.head.temp)) +
+              " / " +
+              fmt(deg(phase.rear.temp)) +
+              "°C",
+          )}
+        </>
       );
     }
     if (part === "Boiler")

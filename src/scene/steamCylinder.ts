@@ -2,7 +2,8 @@ import * as T from "three";
 import type { Foundry } from "./foundry";
 import { tau } from "./parts";
 import { steamTravel } from "../sim/steamMotion";
-import { mod, clamp } from "../sim/common";
+import { clamp } from "../sim/common";
+import { cylinderEnds } from "../steamData";
 
 export const cylinderNames = ["HP cylinder", "IP cylinder", "LP cylinder"];
 // Each cylinder local +Y runs from the head cover toward the crosshead.
@@ -105,8 +106,8 @@ export function barrel(
   }
   cyl(slide, steel, 0.068, 0.392, 0, 0, 0, "z");
   if (!index) anchor(piston, 0, 0, r);
-  // The colored fill only marks which side of the piston contains the
-  // higher-pressure fluid. The rest of the shell is visible through it.
+  // Studio uses relative pressure. The thermal overlay supplies a separate
+  // material for each end while the geometry keeps following the piston.
   const chambers = [0, 1].map((i) => {
     const mat = new T.MeshStandardMaterial({
       color: 0x5bbcff,
@@ -117,7 +118,7 @@ export function barrel(
       depthWrite: false,
     });
     const gas = cyl(g, mat, r - 0.021, 1, 0, 0, 0, "y", 36, 0);
-    gas.userData.flame = true;
+    gas.userData.steamVolume = { stage: index, end: i ? "rear" : "head" };
     gas.raycast = () => {};
     gas.name = "Steam space";
     const head = group(
@@ -129,7 +130,7 @@ export function barrel(
     box(head, green, 0.204, 0.244, 0.346, 0, 0, 0, 0.032);
     cyl(head, brass, 0.091, 0.244, 0, 0, 0, "x", 12);
     bolt(head, 0, 0, 0.187, 0.047);
-    return gas;
+    return { gas, mat };
   });
   const valve = group(g, "Valve chest", -r - 0.155, 0, 0);
   box(valve, oxide, 0.151, h * 0.77, 0.185, 0, 0, -0.075, 0.019);
@@ -141,21 +142,18 @@ export function barrel(
   if (!index) anchor(valve, 0, 0, 0.165);
   animate.push((f) => {
     const stage = f.r.steam!.stages[index];
-    const a = Math.floor(mod(f.angle + 120 * index, 360));
-    const sample = stage.head[a],
-      u = clamp(steamTravel(w.m, f.angle + 120 * index).travel);
+    const { local, head, rear } = cylinderEnds(f.r.steam!, f.angle, index);
+    const u = clamp(steamTravel(w.m, local).travel);
     piston.position.y = stroke * (u - 0.5);
-    shuttle.position.y =
-      Math.sin(((f.angle + 120 * index) * Math.PI) / 180) * h * 0.158;
-    chambers.forEach((gas, i) => {
+    shuttle.position.y = Math.sin((local * Math.PI) / 180) * h * 0.158;
+    chambers.forEach(({ gas, mat }, i) => {
       const length = (i ? 1 - u : u) * stroke + 0.007;
       gas.scale.y = length;
       gas.position.y = (i ? 1 : -1) * (stroke / 2 + 0.085 - length / 2);
-      const q = i ? stage.rear[a] : sample;
+      const q = i ? rear : head;
       const z = clamp(
         (q.pressure - stage.outlet.P) / (stage.inlet.P - stage.outlet.P),
       );
-      const mat = gas.material as T.MeshStandardMaterial;
       mat.emissive.setRGB(0.039 + 1.18 * z, 0.286, 0.59 * (1 - z) + 0.055);
       mat.color.setRGB(0.22 + 0.71 * z, 0.485, 1 - 0.92 * z);
       mat.opacity = 0.198 + 0.334 * z;

@@ -11,6 +11,9 @@ import {
 } from "../sim/catalog";
 import type { Frame } from "../sim/bench";
 import { portTemperature } from "../sim/thermal";
+import { boiling } from "../sim/water";
+import { pumpMotion } from "../sim/newcomen";
+import { cylinderEnds } from "../steamData";
 import { clamp, mod } from "../sim/common";
 import { unitIndex, type Parent } from "./parts";
 
@@ -66,6 +69,14 @@ const exhaust: Sensor = (f) => f.r.stream!.outletT - 273.15;
 const metal: Sensor = (f) => f.body.temp;
 const surface: Sensor = (f) => f.body.temp + f.body.gradient;
 const coolant: Sensor = (f) => f.body.reference;
+type SteamVolume = "atmospheric" | { stage: number; end: "head" | "rear" };
+function steamSensor(volume: SteamVolume): Sensor {
+  if (volume === "atmospheric")
+    return (f) =>
+      boiling(pumpMotion(f.r.steam!.mine!, f.angle).pressure) - 273.15;
+  return (f) =>
+    cylinderEnds(f.r.steam!, f.angle, volume.stage)[volume.end].temp - 273.15;
+}
 function sensors(m: Machine): Record<string, Sensor> {
   if (steamEngine(m)) {
     const inlet: Sensor = (f) => f.r.steam!.inlet.T - 273.15;
@@ -79,7 +90,7 @@ function sensors(m: Machine): Record<string, Sensor> {
       Boiler: (f) => f.r.steam!.boiling - 273.15,
       "Steam supply": inlet,
       "Steam exhaust": out,
-      Feedwater: feed,
+      Feedwater: (f) => f.r.steam!.pump.T - 273.15,
       Condenser: feed,
       "Open cylinder": surface,
       "Injection tank": feed,
@@ -176,14 +187,17 @@ export function thermal(root: Parent, m: Machine) {
       return;
     }
     const idx = o.userData.gasIndex;
+    const volume: SteamVolume | undefined = o.userData.steamVolume;
     if (
       idx === undefined &&
+      volume === undefined &&
       (o.material.transparent ||
         !(o.material instanceof T.MeshStandardMaterial))
     )
       return;
     let owner: Parent | null = o;
-    let sensor: Sensor | undefined;
+    let sensor: Sensor | undefined =
+      volume === undefined ? undefined : steamSensor(volume);
     while (owner && !sensor) {
       sensor = zones[owner.name];
       owner = owner.parent;
@@ -220,7 +234,7 @@ export function thermal(root: Parent, m: Machine) {
     }
     original.set(o, o.material);
     const paint = shaded(sensor);
-    if (idx !== undefined) {
+    if (idx !== undefined || volume !== undefined) {
       paint.transparent = true;
       paint.opacity = 0.62;
       paint.depthWrite = false;

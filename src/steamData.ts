@@ -2,6 +2,10 @@ import type { Machine, SteamKind, Params } from "./sim/catalog";
 import { mod } from "./sim/common";
 import { steamTravel } from "./sim/steamMotion";
 import type { SteamState } from "./sim/steam";
+export type SteamInspect = (
+  angle: number,
+  mode?: "Thermal" | "Steam flow",
+) => void;
 export const steamStories: Record<
   SteamKind,
   { title: string; short: string; history: string }
@@ -43,6 +47,13 @@ export const steamStories: Record<
   },
 };
 export const steamStory = (m: Machine) => steamStories[m.kind as SteamKind];
+// Use the same crank sample for the pressure fill, heat map and part probe.
+export function cylinderEnds(s: SteamState, angle: number, stage: number) {
+  const local = mod(angle + stage * 120, 360);
+  const i = Math.floor(local);
+  const cylinder = s.stages[stage];
+  return { local, head: cylinder.head[i], rear: cylinder.rear[i] };
+}
 export function steamPhase(
   m: Machine,
   p: Params,
@@ -50,12 +61,10 @@ export function steamPhase(
   angle: number,
   stage: number,
 ) {
-  const local = mod(angle + stage * 120, 360);
+  const { local, head, rear } = cylinderEnds(s, angle, stage);
   const { opening, travel } = steamTravel(m, local);
   const fraction = opening ? travel : 1 - travel;
   const cylinder = s.stages[stage];
-  const head = cylinder.head[Math.floor(local)],
-    rear = cylinder.rear[Math.floor(local)];
   const active = opening ? head : rear;
   const phase =
     fraction < p.cutoff / 100

@@ -396,6 +396,7 @@ export function newcomen(w: Foundry, p: Params) {
     depthWrite: false,
   });
   const gas = cyl(chamber, gasMat, r - 0.01, 1);
+  gas.userData.steamVolume = "atmospheric";
   gas.raycast = () => {};
   moving.push(gas);
   // Gravity tank and injection pipe. Cool water condenses the steam.

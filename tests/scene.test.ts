@@ -17,6 +17,8 @@ import { steamRig } from "../src/scene/steam";
 import { spaceRig } from "../src/scene/space";
 import { jetRig } from "../src/scene/jet";
 import { overlay } from "../src/scene/paths";
+import { temperatureColor, thermalRange } from "../src/scene/thermal";
+import { pumpTrace } from "../src/sim/newcomen";
 import { batchRigid } from "../src/scene/batch";
 import { dispose } from "../src/scene/parts";
 
@@ -152,6 +154,61 @@ test("fuel cut produces a separate thermal reading on the disabled exhaust runne
   assert.equal(colors.get(1), colors.get(3));
   layer.dispose();
   dispose(rig.root);
+});
+
+test("steam heat maps follow both piston faces, pump saturation and pressurized return water", () => {
+  for (const id of ["newcomen", "steam", "beam", "marine", "steam-turbine"]) {
+    const m = getMachine(id),
+      p = defaults(m);
+    const rig = steamRig(m, p, "Cutaway");
+    batchRigid(rig);
+    const layer = overlay("Thermal", rig.root, m, p, "Cutaway")!;
+    const initialFrame = initial(m, p);
+    const s = initialFrame.r.steam!;
+    const pump = s.mine && pumpTrace(s.mine);
+    const [lo, hi] = thermalRange(m);
+    const color = (deg: number) => temperatureColor((deg - lo) / (hi - lo));
+    for (const angle of [0, 63, 153, 174, 225, 317, 350]) {
+      const frame = scrub(m, initialFrame, angle);
+      rig.update(frame);
+      layer.update(frame, p);
+      const cells: T.MeshStandardMaterial[] = [];
+      rig.root.traverseVisible((o) => {
+        if (o instanceof T.Mesh && o.userData.steamVolume !== undefined) {
+          assert.ok(o.material.visible && o.material.transparent);
+          cells.push(o.material);
+        }
+      });
+      const expected = pump
+        ? [pump[angle].saturation_C]
+        : s.stages.flatMap((stage, i) => {
+            const j = (angle + i * 120) % 360;
+            return [stage.head[j].temp - 273.15, stage.rear[j].temp - 273.15];
+          });
+      assert.equal(new Set(cells).size, expected.length);
+      assert.deepEqual(
+        cells.map((v) => v.emissive),
+        expected.map(color),
+        id + " at " + angle,
+      );
+      if (s.closed) {
+        const pipe = rig.root.getObjectByName("Feedwater")!;
+        let checked = false;
+        pipe.traverseVisible((o) => {
+          if (
+            o instanceof T.Mesh &&
+            o.material instanceof T.MeshStandardMaterial
+          ) {
+            assert.deepEqual(o.material.emissive, color(s.pump.T - 273.15));
+            checked = true;
+          }
+        });
+        assert.ok(checked);
+      }
+    }
+    layer.dispose();
+    dispose(rig.root);
+  }
 });
 
 test("each marine gauge reads the matching cylinder inlet after batching", () => {
