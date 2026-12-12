@@ -186,3 +186,34 @@ dialog .cycle {
     font-size: 0;
   }
 }
+.instrument {
+  padding: 5px 0 12px;
+}
+.station {
+  display: grid;
+  grid-template-columns: 1fr 1.35fr 1.35fr;
+  gap: 15px;
+  align-items: center;
+  padding: 8px 0;
+  color: #adb4c4;
+  font-size: 12px;
+}
+.station b {
+  display: grid;
+  gap: 5px;
+  color: #eef1f6;
+  font: 13px var(--mono);
+}
+.station i {
+  display: block;
+  height: 4px;
+  border-radius: 4px;
+}
+.powerbar {
+  display: flex;
+  height: 17px;
+  background: #24272b;
+  border-radius: 5px;
+  overflow: hidden;
+  margin-bottom: 11px;
+}

@@ -16,6 +16,7 @@ import { cycleTrace } from "./sim/traces";
 import { colors, fmt, csv } from "./widgets";
 import type { Setup } from "./main";
 import "./pages.css";
+import { Instrument } from "./instruments";
 type Props = { m: Machine; p: Params; f: Frame; curve: Point[] };
 type Field = "power" | "torque" | "efficiency" | "thrust" | "fuel" | "rpm";
 const units = {
@@ -354,10 +355,7 @@ export function Readings(props: Props) {
       {props.f.r.cycle.length > 0 ? (
         <Cycle {...props} />
       ) : (
-        <p>
-          Traces show the steady {aviation(props.m) ? "Mach" : "speed"} sweep.
-          Use the Dyno tab to probe the curves.
-        </p>
+        <Instrument f={props.f} />
       )}
       <Table f={props.f} />
     </div>
@@ -550,7 +548,7 @@ export function Learn(props: Props) {
           How it works
         </h1>
         <p>{m.name} · Adjust the parameters to explore each equation.</p>
-        {f.r.cycle.length > 0 && <Cycle {...props} />}
+        {f.r.cycle.length > 0 ? <Cycle {...props} /> : <Instrument f={f} />}
         {lessons(props).map(([title, formula, body], i) => (
           <article key={title}>
             <h3>

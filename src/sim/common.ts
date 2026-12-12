@@ -12,6 +12,7 @@ export type Sample = {
 };
 export type Reading = [string, number, string];
 export type Result = {
+  stations?: { label: string; pressure: number; temp: number }[];
   rpm: number;
   torque: number;
   power: number;

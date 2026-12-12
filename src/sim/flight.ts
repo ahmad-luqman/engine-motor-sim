@@ -92,7 +92,12 @@ export function flight(m: Machine, p: Params) {
   const available = p5 > P ? cpGas * t5 * (1 - (P / p5) ** (287 / cpGas)) : 0;
   const extracted = prop || shaft ? ((available * p.extract) / 100) * eta : 0;
   const shaftPower = core * (1 + ratio) * extracted * 0.98;
-  const ve = Math.sqrt(2 * 0.96 * (available - extracted)),
+  // Free turbine expansion precedes the remaining nozzle expansion.
+  const t6 = t5 - extracted / cpGas;
+  const p6 =
+    p5 * Math.max(0, 1 - extracted / (eta * cpGas * t5)) ** (cpGas / 287);
+  const remaining = p6 > P ? cpGas * t6 * (1 - (P / p6) ** (287 / cpGas)) : 0;
+  const ve = Math.sqrt(2 * 0.96 * remaining),
     vf = Math.sqrt(
       2 * 0.97 * cp * tf * Math.max(0, 1 - (P / (p2 * fpr)) ** (2 / 7)),
     );
@@ -111,32 +116,57 @@ export function flight(m: Machine, p: Params) {
     ["Inlet total temperature", t2, "K"],
     ["Compressor exit", t3, "K"],
     ["Burner exit", t4, "K"],
-    ["Nozzle supply pressure", p5 / 1000, "kPa"],
+    ["Nozzle supply pressure", p6 / 1000, "kPa"],
     ["Core jet speed", valid ? ve : 0, "m/s"],
     ["Fuel / air", valid ? ratio : 0, "kg/kg"],
   );
+  if (!ram)
+    details.push(
+      ["Compressor + fan", valid ? (compressor * core) / 1000 : 0, "kW"],
+      [
+        "Core turbine",
+        valid ? (core * (1 + ratio) * cpGas * (t4 - t5)) / 1000 : 0,
+        "kW",
+      ],
+    );
   if (fan)
     details.push(
+      ["Bypass thrust", valid ? core * b * (vf - speed) : 0, "N"],
       ["Fan stream speed", valid ? vf : 0, "m/s"],
       ["Bypass flow", core * b, "kg/s"],
     );
-  if (prop || shaft)
-    details.push(
-      ["Shaft power", power / 1000, "kW"],
-      ["Propeller thrust", valid ? propT : 0, "N"],
-    );
+  if (prop || shaft) details.push(["Shaft power", power / 1000, "kW"]);
+  if (prop) details.push(["Propeller thrust", valid ? propT : 0, "N"]);
   if (!shaft)
     details.push(
       ["Useful power", (thrust * speed) / 1000, "kW"],
       ["TSFC", thrust > 0 ? (fuel * 3.6e6) / thrust : 0, "g/N·h"],
     );
   else details.push(["Fuel flow", fuel * 3600, "kg/h"]);
+  const stations = [
+    { label: "Ambient", pressure: P, temp: T },
+    { label: "Diffuser", pressure: p2, temp: t2 },
+  ];
+  if (fan) stations.push({ label: "Fan", pressure: p2 * fpr, temp: tf });
+  if (!ram) stations.push({ label: "Compressor", pressure: p3, temp: t3 });
+  stations.push({ label: "Burner", pressure: p4, temp: t4 });
+  if (valid) {
+    if (!ram) stations.push({ label: "Core turbine", pressure: p5, temp: t5 });
+    if (prop || shaft)
+      stations.push({ label: "Free turbine", pressure: p6, temp: t6 });
+    stations.push({
+      label: "Core exit",
+      pressure: P,
+      temp: t6 - ve ** 2 / (2 * cpGas),
+    });
+  }
   return result(
     valid ? rpm : 0,
     rpm ? power / (rpmRad * rpm) : 0,
     input,
     details,
     {
+      stations,
       fuel,
       thrust,
       power: shaft || prop ? power : thrust * speed,

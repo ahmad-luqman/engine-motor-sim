@@ -46,3 +46,26 @@ test("history is monotonic, bounded in simulated time and resettable", () => {
   assert.equal(log.rows.length, 1);
   assert.equal(log.rows[0].time_s, 0);
 });
+test("the turbofan turbine pays for all compressor and bypass work", () => {
+  const fan = getMachine("fan"),
+    r = flight(fan, defaults(fan));
+  const value = (n: string) => r.details.find(([s]) => s === n)![1];
+  assert.ok(
+    Math.abs(value("Core turbine") * 0.99 - value("Compressor + fan")) < 1e-8,
+  );
+  assert.ok(value("Bypass thrust") > 0);
+});
+test("free turbine and nozzle conserve stagnation enthalpy", () => {
+  const m = getMachine("tp"),
+    r = flight(m, defaults(m));
+  const value = (n: string) => r.details.find(([s]) => s === n)![1];
+  const stages = r.stations!,
+    free = stages.at(-2)!,
+    exit = stages.at(-1)!;
+  assert.ok(free.pressure > exit.pressure);
+  assert.ok(
+    Math.abs(
+      1150 * (free.temp - exit.temp) - 0.5 * value("Core jet speed") ** 2,
+    ) < 1e-8,
+  );
+});
