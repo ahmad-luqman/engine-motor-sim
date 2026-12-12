@@ -42,7 +42,12 @@ function Rows({ data }: { data: Fields }) {
     </dl>
   );
 }
-function GasPath({ m, p, f }: Data) {
+function GasPath({ m, p, f, flow }: Data & { flow: () => void }) {
+  const button = (
+    <button className="compareMaterials" onClick={flow}>
+      Explore flow <ChevronRight />
+    </button>
+  );
   const { stream: s, stations } = f.r;
   if (!s) {
     const gas = helium(m, p, f.r, f.angle);
@@ -52,6 +57,7 @@ function GasPath({ m, p, f }: Data) {
           <Wind />
           Sealed helium circuit
         </h3>
+        {button}
         <Rows
           data={[
             ["Cold space", deg(p.cold), "°C"],
@@ -81,6 +87,7 @@ function GasPath({ m, p, f }: Data) {
         <Wind />
         {jet ? "Core flow" : "Gas exchange"}
       </h3>
+      {button}
       <div className="ports">
         {[false, true].map((out) => {
           const Icon = out ? ArrowUpRight : ArrowDownLeft;
@@ -394,8 +401,10 @@ export function Science({
   set,
   compare,
   probe,
+  flow,
 }: {
   probe: () => void;
+  flow: () => void;
   compare: () => void;
   set: (v: Params) => void;
 } & Data) {
@@ -421,7 +430,7 @@ export function Science({
       {electric(m) ? (
         <Phases m={m} p={p} f={f} probe={probe} />
       ) : (
-        <GasPath m={m} p={p} f={f} />
+        <GasPath m={m} p={p} f={f} flow={flow} />
       )}
       <section>
         <h3>

@@ -33,6 +33,7 @@ import "@fontsource-variable/inter";
 import "@fontsource-variable/jetbrains-mono";
 import "./style.css";
 import type { Overlay } from "./scene/paths";
+import { FlowLab } from "./flowLab";
 import { FieldLab } from "./fieldLab";
 import { Materials } from "./materialLab";
 import { Science, Maps, Probe } from "./science";
@@ -574,6 +575,7 @@ function App() {
                 f={f}
                 compare={() => show("Compare materials")}
                 probe={() => show("Air gap field")}
+                flow={() => show("Gas flow analysis")}
                 set={setParams}
               />
             )
@@ -594,6 +596,7 @@ function App() {
             modal === "Run history" ||
             modal === "Select machine" ||
             modal === "Air gap field" ||
+            modal === "Gas flow analysis" ||
             modal === "Compare materials" ||
             modal === "Measurements"
           }
@@ -681,6 +684,18 @@ function App() {
             </div>
           )}
           {modal === "Run history" && <History rows={snapshot} m={m} />}
+          {modal === "Gas flow analysis" && (
+            <FlowLab
+              {...shared}
+              inspect={(angle) => {
+                setPage(0);
+                setMode(m.kind === "stirling" ? "Gas flow" : "Airflow");
+                step(angle);
+                close();
+                canvas.current?.scrollIntoView({ block: "nearest" });
+              }}
+            />
+          )}
           {modal === "Air gap field" && <FieldLab {...shared} />}
           {modal === "Compare materials" && (
             <Materials

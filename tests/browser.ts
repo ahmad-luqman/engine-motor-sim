@@ -85,6 +85,18 @@ try {
   await title("Reset camera");
   await exact("Physics");
   assert.match(await text(".ports"), /°C/);
+  await exact("Explore flow");
+  await page.locator('[aria-label="Flow chamber"]').selectOption("2");
+  await page.locator('[aria-label="Flow angle"]').press("Home");
+  await page.locator(".flowLab .pills").getByText("Temperature").click();
+  assert.match(await text(".flowLab"), /Mixed exhaust/);
+  await exact("View angle in 3D");
+  assert.equal(await slider.inputValue(), "0");
+  assert.equal(
+    await page.locator('[title="Airflow"]').getAttribute("aria-pressed"),
+    "true",
+  );
+  await title("Studio");
   await exact("Compare materials");
   assert.equal(await page.locator(".samples>div").count(), 3);
   await page.locator('[aria-label="Test duration"]').selectOption("600");
@@ -190,7 +202,35 @@ try {
           : "Airflow",
     );
     await exact("Physics");
-    if (m.id === "fan") assert.match(await text(".science"), /Bypass exit/);
+    if (["r2", "alpha", "fan", "ram"].includes(m.id)) {
+      await exact("Explore flow");
+      if (m.id === "fan") {
+        await page.locator(".flowLab .pills").getByText("Bypass").click();
+        await page.locator(".stationSelect").getByText("Bypass exit").click();
+        assert.match(await text(".flowLab h4"), /Bypass exit · static/);
+      } else if (m.id === "alpha") {
+        await exact("Helium mass");
+        assert.match(await text(".flowLab .legend"), /Matrix/);
+      } else if (m.id === "r2") {
+        await page.locator('[aria-label="Flow chamber"]').selectOption("5");
+      }
+      const [gasFile] = await Promise.all([
+        page.waitForEvent("download"),
+        click(".flowLab .labHeader button"),
+      ]);
+      assert.equal(gasFile.suggestedFilename(), m.id + "-flow.csv");
+      const records = (await readFile(await gasFile.path(), "utf8"))
+        .trim()
+        .split("\n");
+      if (m.id === "fan") {
+        assert.equal(records.length, 12);
+        assert.match(records.at(-1)!, /Bypass exit,Static/);
+      }
+      if (m.id === "r2") assert.equal(records.length, 1082);
+      if (m.id === "alpha") assert.equal(records.length, 362);
+      await check();
+      await title("Close");
+    }
     if (m.id === "pmsm" || m.id === "induction") {
       await exact("Explore field");
       await exact("Hold sample");
