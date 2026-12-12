@@ -98,7 +98,10 @@ await withChrome(async (browser, base) => {
   assert.equal(await page.locator(".samples>div").count(), 3);
   await page.locator('[aria-label="Test duration"]').selectOption("600");
   await page.locator('[aria-label="Comparison time"]').press("End");
-  await exact("Clearance");
+  await page
+    .locator("dialog")
+    .getByRole("button", { name: "Clearance", exact: true })
+    .click();
   assert.match(await text(".labSeek"), /600/);
   const [metalFile] = await Promise.all([
     page.waitForEvent("download"),
