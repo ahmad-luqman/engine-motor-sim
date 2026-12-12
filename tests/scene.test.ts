@@ -7,11 +7,13 @@ import {
   electric,
   turbine,
   space,
+  steamEngine,
 } from "../src/sim/catalog";
 import { initial, scrub } from "../src/sim/bench";
 import { motorRig } from "../src/scene/motor";
 import { pistonRig } from "../src/scene/piston";
 import { rotaryRig } from "../src/scene/rotary";
+import { steamRig } from "../src/scene/steam";
 import { spaceRig } from "../src/scene/space";
 import { jetRig } from "../src/scene/jet";
 import { overlay } from "../src/scene/paths";
@@ -35,6 +37,10 @@ for (const id of [
   "hall",
   "ion",
   "sail",
+  "beam",
+  "steam",
+  "marine",
+  "steam-turbine",
 ]) {
   test(
     id +
@@ -43,15 +49,17 @@ for (const id of [
       const m = getMachine(id),
         p = defaults(m),
         frame = initial(m, p);
-      const build = space(m)
-        ? spaceRig
-        : electric(m)
-          ? motorRig
-          : turbine(m)
-            ? jetRig
-            : id === "r2"
-              ? rotaryRig
-              : pistonRig;
+      const build = steamEngine(m)
+        ? steamRig
+        : space(m)
+          ? spaceRig
+          : electric(m)
+            ? motorRig
+            : turbine(m)
+              ? jetRig
+              : id === "r2"
+                ? rotaryRig
+                : pistonRig;
       const rig = build(m, p, "Cutaway");
       const source = new Set<T.Mesh>();
       rig.root.traverseVisible((o) => {
@@ -93,13 +101,15 @@ for (const id of [
       }
       for (const mode of [
         "Thermal",
-        space(m)
-          ? "Particles"
-          : electric(m)
-            ? "Field"
-            : id === "alpha"
-              ? "Gas flow"
-              : "Airflow",
+        steamEngine(m)
+          ? "Steam flow"
+          : space(m)
+            ? "Particles"
+            : electric(m)
+              ? "Field"
+              : id === "alpha"
+                ? "Gas flow"
+                : "Airflow",
       ] as const) {
         const layer = overlay(mode, rig.root, m, p, "Cutaway")!;
         layer.update(frame, p);

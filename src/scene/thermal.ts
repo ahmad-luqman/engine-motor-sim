@@ -7,6 +7,7 @@ import {
   offset,
   turbine,
   space,
+  steamEngine,
 } from "../sim/catalog";
 import type { Frame } from "../sim/bench";
 import { portTemperature } from "../sim/thermal";
@@ -14,13 +15,15 @@ import { clamp, mod } from "../sim/common";
 import { unitIndex, type Parent } from "./parts";
 
 export const thermalRange = (m: Machine) =>
-  space(m)
-    ? [-180, 420]
-    : electric(m)
-      ? [-20, 180]
-      : turbine(m)
-        ? [-60, 1540]
-        : [-40, 960];
+  steamEngine(m)
+    ? [0, m.kind === "steamTurbine" ? 600 : m.kind === "beam" ? 180 : 400]
+    : space(m)
+      ? [-180, 420]
+      : electric(m)
+        ? [-20, 180]
+        : turbine(m)
+          ? [-60, 1540]
+          : [-40, 960];
 export const stops = [
   "#324cac",
   "#1388ef",
@@ -55,6 +58,27 @@ const metal: Sensor = (f) => f.body.temp;
 const surface: Sensor = (f) => f.body.temp + f.body.gradient;
 const coolant: Sensor = (f) => f.body.reference;
 function sensors(m: Machine): Record<string, Sensor> {
+  if (steamEngine(m)) {
+    const inlet: Sensor = (f) => f.r.steam!.inlet.T - 273.15;
+    const out: Sensor = (f) => f.r.steam!.outlet.T - 273.15;
+    const feed: Sensor = (f) => f.r.steam!.feed.T - 273.15;
+    const receiver =
+      (i: number): Sensor =>
+      (f) =>
+        f.r.steam!.stages[i].outlet.T - 273.15;
+    return {
+      Boiler: (f) => f.r.steam!.boiling - 273.15,
+      "Steam supply": inlet,
+      "Steam exhaust": out,
+      Feedwater: feed,
+      Condenser: feed,
+      "Power cylinder": surface,
+      "HP cylinder": surface,
+      Casing: surface,
+      "HP receiver": receiver(0),
+      "IP receiver": receiver(1),
+    };
+  }
   if (space(m)) return { "Sun panel": metal };
   if (electric(m))
     return {

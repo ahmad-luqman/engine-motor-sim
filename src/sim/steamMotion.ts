@@ -49,6 +49,8 @@ function extremum(centre: number, sign: number) {
 }
 const bottom = extremum(0, 1),
   top = extremum(180, -1);
+export const beamStroke = top.height - bottom.height,
+  beamMiddle = (bottom.height + top.height) / 2;
 export function beamMotion(angle: number) {
   const v = rocker(angle + bottom.angle);
   return {

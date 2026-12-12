@@ -12,11 +12,13 @@ import {
   electric,
   turbine,
   space,
+  steamEngine,
 } from "../sim/catalog";
 import type { Frame } from "../sim/bench";
 import { studio, dispose, unitIndex, vec, type Rig, type View } from "./parts";
 import { motorRig } from "./motor";
 import { rotaryRig } from "./rotary";
+import { steamRig } from "./steam";
 import { spaceRig } from "./space";
 import { jetRig } from "./jet";
 import { pistonRig } from "./piston";
@@ -141,7 +143,11 @@ export class Stage {
     this.home();
   }
   axial(m: Machine) {
-    this.home(m.kind === "rotary" ? vec(0, 0, 1) : vec(1, 0, 0));
+    this.home(
+      ["rotary", "locomotive", "beam"].includes(m.kind)
+        ? vec(0, 0, 1)
+        : vec(1, 0, 0),
+    );
   }
   home(direction = this.orientation) {
     if (!this.rig) return;
@@ -173,15 +179,17 @@ export class Stage {
       dispose(this.rig.root);
     }
     this.rig = (
-      space(m)
-        ? spaceRig
-        : m.kind === "rotary"
-          ? rotaryRig
-          : electric(m)
-            ? motorRig
-            : turbine(m)
-              ? jetRig
-              : pistonRig
+      steamEngine(m)
+        ? steamRig
+        : space(m)
+          ? spaceRig
+          : m.kind === "rotary"
+            ? rotaryRig
+            : electric(m)
+              ? motorRig
+              : turbine(m)
+                ? jetRig
+                : pistonRig
     )(m, p, v);
     batchRigid(this.rig);
     this.rig.root.traverse((o) => {
@@ -191,23 +199,29 @@ export class Stage {
       }
     });
     this.scene.add(this.rig.root);
-    this.orientation = space(m)
-      ? m.kind === "sail"
-        ? vec(1, 0.35, 0.84)
-        : vec(m.kind === "ion" || m.kind === "hall" ? 0.88 : 0.61, 0.35, 1)
-      : m.kind === "rotary"
-        ? vec(m.n === 1 ? 0.49 : 0.85, 0.27, 1)
-        : electric(m)
-          ? vec(0.92, 0.4, 1)
-          : turbine(m)
-            ? vec(0.53, 0.32, 1)
-            : m.kind === "prop"
-              ? vec(0.89, 0.861, 0.929)
-              : m.layout === "boxer"
-                ? vec(0.52, 1, 0.82)
-                : m.layout === "V"
-                  ? vec(1.24, 0.33, 0.55)
-                  : vec(0.55, 0.35, 1);
+    this.orientation = steamEngine(m)
+      ? m.kind === "steamTurbine"
+        ? vec(-0.504, 0.366, 1)
+        : m.kind === "locomotive"
+          ? vec(-0.571, 0.273, 1)
+          : vec(0.359, 0.218, 1)
+      : space(m)
+        ? m.kind === "sail"
+          ? vec(1, 0.35, 0.84)
+          : vec(m.kind === "ion" || m.kind === "hall" ? 0.88 : 0.61, 0.35, 1)
+        : m.kind === "rotary"
+          ? vec(m.n === 1 ? 0.49 : 0.85, 0.27, 1)
+          : electric(m)
+            ? vec(0.92, 0.4, 1)
+            : turbine(m)
+              ? vec(0.53, 0.32, 1)
+              : m.kind === "prop"
+                ? vec(0.89, 0.861, 0.929)
+                : m.layout === "boxer"
+                  ? vec(0.52, 1, 0.82)
+                  : m.layout === "V"
+                    ? vec(1.24, 0.33, 0.55)
+                    : vec(0.55, 0.35, 1);
     this.rig.update(frame);
     if (reset) this.home();
     this.layer.replaceChildren(

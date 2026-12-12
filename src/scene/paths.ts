@@ -2,7 +2,12 @@ import { phaseCurrents } from "../sim/electric";
 import * as T from "three";
 import { enabled } from "../sim/thermal";
 import { helium, port } from "../sim/transport";
-import { turbine, type Machine, type Params } from "../sim/catalog";
+import {
+  steamEngine,
+  turbine,
+  type Machine,
+  type Params,
+} from "../sim/catalog";
 import type { Frame } from "../sim/bench";
 import { clamp, mod, rad } from "../sim/common";
 import { vec, dispose, tau, type Parent, type View } from "./parts";
@@ -10,7 +15,13 @@ import { particles } from "./spaceParticles";
 import { thermal } from "./thermal";
 
 export type Overlay =
-  "Studio" | "Airflow" | "Gas flow" | "Field" | "Particles" | "Thermal";
+  | "Studio"
+  | "Airflow"
+  | "Gas flow"
+  | "Field"
+  | "Particles"
+  | "Steam flow"
+  | "Thermal";
 export type Effect = {
   update: (f: Frame, p: Params) => void;
   dispose: () => void;
@@ -105,6 +116,32 @@ function flow(root: Parent, m: Machine, v: View): Effect {
     elements.push(node);
     parent.add(node);
     return node;
+  }
+  if (steamEngine(m)) {
+    const all: Parent[] = [];
+    root.traverse((o) => {
+      if (o.userData.steamPath) all.push(o);
+    });
+    for (const path of all) {
+      const { pts, r, kind } = path.userData.steamPath;
+      const start =
+        kind === "feed"
+          ? 0x31cadf
+          : kind === "spent"
+            ? 0x9dc8ff
+            : kind === "receiver"
+              ? 0xffb05a
+              : 0xff7423;
+      const draw = trace(
+        mount(path),
+        pts,
+        Math.max(0.022, r * 0.5),
+        start,
+        kind === "turbine" ? 0x79cfff : start,
+        kind === "turbine" ? 9 : 5,
+      );
+      update.push((f) => draw(f.time * 2.82, f.r.steam!.mass ? 0.95 : 0));
+    }
   }
   const hosts: Parent[] = [];
   root.traverse((o) => {
