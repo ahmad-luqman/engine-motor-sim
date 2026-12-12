@@ -1,6 +1,6 @@
 # TorqueLab
 
-Build and compare engines and motors in the browser. Turn a shaft one degree at a time, cut fuel to a cylinder, probe an induction motor above synchronous speed, or see how a turbofan splits its thrust between the core and bypass streams.
+Explore 24 engines and electric motors in a live 3D test bench. Follow a charge from intake to exhaust, cut fuel to a cylinder, compare thermal expansion in three pistons, or measure magnetic flux across a motor’s air gap. The browser and command line share the same numerical models.
 
 ![Inline-4 cutaway with cycle traces and adjustable operating point](docs/bench.jpg)
 
@@ -32,7 +32,42 @@ Click the machine name in the upper left. A preset can also be opened directly w
 
 **Save setup** stores parameters and architecture in this browser. Use **My setups** to reload or move a configuration using JSON. A bare URL hash restores the architecture with default controls. Use JSON to preserve tuning. Changes to an unsaved setup are discarded when switching machines.
 
-## Run an experiment
+## Use the workbench
+
+Use **Cutaway**, **Assembled** and **Exploded** to change the assembly. Drag to orbit, scroll or pinch to zoom, and click a part for its purpose and available operating readings. Part labels follow the mechanism. On desktop, use the camera button to save a transparent PNG. On phones, scroll below the gauges for the control panel.
+
+The sun button opens **Lighting and quality**. Try Studio, Daylight and Rim light, then change exposure and light direction. High and Ultra use multisampling and depth-based occlusion. Fast reduces resolution, shadow cost and post-processing. Models use local geometry, metal finishes and procedural gas shaders.
+
+The speed selector slows visual motion. The power model, material state, history and audio use operating speed. Pause to scrub the angular position. Restart resets the running state, heat history and traces at the current settings.
+
+### Flow and temperature
+
+Switch to **Airflow** to follow a port event or the paths through a jet. **Physics → Explore flow** opens the numerical analysis. To connect a flow measurement to a mechanism, select a chamber and a shaft angle, then choose **View angle in 3D**.
+
+- On the [inline-4](http://localhost:5173/#i4), raise boost and vary intercooler efficiency. Compare intake temperature, density and torque. Select **Thermal**, expand **Cylinder temperatures** and cut fuel to one cylinder. Its exhaust port cools immediately while the metal takes time to respond.
+- On the [twin-rotor Wankel](http://localhost:5173/#r2), follow a face through 1,080° and compare it with the three port events per rotor in that interval.
+- On the [alpha Stirling](http://localhost:5173/#alpha), use **Gas flow** to see the helium change direction. Compare flow at both ends of the regenerator with its stored mass.
+- On the [turbofan](http://localhost:5173/#fan), select Core or Bypass and probe the diffuser, burner and exit. Both streams carry energy away. The fan draws its work from the core turbine.
+
+![High-bypass turbofan cutaway and station readings](docs/turbofan.jpg)
+
+See the [airflow overlay](docs/airflow.jpg), [station energy analysis](docs/gas-path.jpg) and [V8 thermal view](docs/thermal.jpg). Port temperatures describe the flowing gas. Crown and winding temperatures describe the solid. Neutral parts have no modeled temperature.
+
+### Material trials
+
+Open **Physics → Compare materials**. Pick a duration and drag across the plot. The trial starts from the current bulk temperature and holds the operating point fixed. On a solid wall, the bars show temperatures across 16 layers from the gas face to the cooled face. On a motor, compare conductor resistance, heating and torque. **Apply** transfers the material choice to the live simulation. A trial does not advance the bench by its selected duration.
+
+The [worked example](docs/MATERIALS.md) shows how two aluminium pistons at almost the same temperature can have substantially different clearances. The guide includes the exact command, input properties, solver and limitations.
+
+### Electromagnetism
+
+Choose [PM synchronous](http://localhost:5173/#pmsm) or [AC induction](http://localhost:5173/#induction), turn on **Field**, then open **Physics**. The phase traces share the field angle with the 3D winding colors. Try changing air gap or magnet temperature on a permanent-magnet rotor. On induction, change the AC frequency and compare rotating field speed with shaft speed.
+
+![Permanent-magnet motor with rotating poles and three-phase waveforms](docs/motor.jpg)
+
+In **Explore field**, drag the white probe around the [air gap map](docs/field.jpg). Use **Hold sample** to freeze the field and compare radii. CSV exports a 360-point ring at the selected radius. The 3D arcs show polarity and phase. The probe computes an idealized excitation field. Equivalent motor circuits determine shaft torque.
+
+## More experiments
 
 1. **See the work per cycle.** Open Inline-4 and pause. Scrub the shaft to 360°, then step through expansion. Open **Details** and switch between pressure, temperature, torque and the pressure–volume loop. The enclosed area measures indicated work per chamber.
 2. **Simulate a misfire.** Resume, enable sound, expand **Firing order** and disable one cylinder. Its compression and pumping work remain. Use **History** to inspect the resulting speed and fuel flow. Restart clears the 60-second history.
@@ -41,9 +76,7 @@ Click the machine name in the upper left. A preset can also be opened directly w
 5. **Inspect the gas path.** Choose the turbofan. Open **Details** to compare station pressures and temperatures. Increase the bypass ratio, then observe the remaining core expansion. Try the ramjet at Mach zero and Mach two.
 6. **Compare fuel chemistry.** Switch the Inline-4 between gasoline, ethanol and hydrogen. Move λ across one. The ideal exhaust table reports wet mass fractions, including excess oxygen or residual fuel.
 
-![High-bypass turbofan cutaway and flight envelope readouts](docs/turbofan.jpg)
-
-Drag to orbit, scroll or pinch to zoom, and click a part to highlight it. The camera button downloads a transparent PNG on desktop. The speed selector scales visual motion. The power model, history and synthesized audio use the underlying operating speed. On phones, scroll below the gauges for controls.
+### Shortcuts
 
 | Key | Action |
 | --- | --- |
@@ -66,13 +99,20 @@ npm run --silent bench -- point fan mach=0.78 alt=10500
 npm run --silent bench -- sweep pmsm voltage=350 > motor.csv
 npm run --silent bench -- cycle r2 rpm=4000 > faces.csv
 npm run --silent bench -- run i4 throttle=80 load=60 > startup.csv
+npm run --silent bench -- flow i4 rpm=3600 chamber=2 cut=2 > ports.csv
+npm run --silent bench -- flow fan mach=0.78 alt=10500 > stations.csv
+npm run --silent bench -- soak i4 rpm=1872 seconds=180 > crowns.csv
+npm run --silent bench -- field pmsm phase=78 depth=50 > air-gap.csv
 ```
 
-Replace an ID with an exported setup file path ending in `.json`. The optional `rpm` override applies to shaft `point` and `cycle` commands. For aviation, use `mach` and the available governor settings. The `run` command records five seconds starting with a spinning shaft. A piston `cut` mask uses bit zero for cylinder 1. For example, `cut=5` disables cylinders 1 and 3.
+Replace an ID with an exported setup file path ending in `.json`. The optional `rpm` override applies to shaft `point`, `cycle`, `flow` and `soak` commands. For aviation, use `mach` and the available governor settings. The `run` command records five seconds starting with a spinning shaft. A piston `cut` mask uses bit zero for cylinder 1. For example, `cut=5` disables cylinders 1 and 3.
 
-- Point JSON uses watts, N·m, newtons, kg/s, rpm and fractional efficiency. Individual detail rows carry their units.
+- Point JSON uses watts, N·m, newtons, kg/s, rpm and fractional efficiency. Gas stations use K and Pa. Component temperatures use °C, growth and clearance use µm, and field strength uses T. Individual detail rows carry their units.
 - Sweep CSV uses rpm or Mach for x, N·m, kW, percent, kg/h, newtons and rpm. Setup 0 in browser comparison exports is the current configuration.
 - Cycle CSV uses shaft degrees for x, rpm, N·m, kW, bar, K and cm³. The closing duplicate of the first angle is omitted.
+- Flow CSV gives one row per shaft degree including the repeated endpoint for chamber engines, or a station table for jets. Chamber numbers start at 1. A Wankel numbers faces A, B and C on the first rotor as 1–3. The second rotor uses 4–6.
+- Soak CSV compares all available materials from ambient at fixed speed for 1–600 seconds. Each material contributes 181 samples including time zero. In the browser, the starting temperature is the live bulk reading.
+- Field CSV uses a depth of 0% at the rotor and 100% at the stator. Phase is mechanical field angle in degrees. Defaults are 50% depth and 0°. The brushed DC field is fixed.
 - History CSV headers include units. A snapshot contains up to one minute sampled at up to 20 Hz of simulated time.
 
 ## Verify and build
@@ -85,15 +125,16 @@ npm run preview
 npm run test:browser
 ```
 
-The browser suite starts its own Vite server. It uses installed Google Chrome by default. To use Playwright Chromium, run `npx playwright install chromium` followed by `CHROME_CHANNEL=chromium npm run test:browser`. Run `npm run check` for all checks. Serve `dist/` over HTTP for a static installation.
+The browser suite starts its own Vite server. It uses installed Google Chrome by default. To use Playwright Chromium, run `npx playwright install chromium` followed by `CHROME_CHANNEL=chromium npm run test:browser`. Run `npm run check` for types, numerical tests, a production build and browser workflows. Run `npm run test:framing` for an additional 288 pixel-boundary checks in Chrome across all presets, assembly views and four viewport sizes. Use `npm run gallery` to regenerate the guide screenshots. Serve `dist/` over HTTP for a static installation.
 
-See [the physics notes](docs/PHYSICS.md) for equations, units, reference values and limits. These are educational reduced-order simulations. Parameters and illustrations are generic and have not been calibrated against a particular production machine.
+See [the physics notes](docs/PHYSICS.md) for equations, units, reference values and limits. See [the materials guide](docs/MATERIALS.md) for property tables and heat-transfer checks. These are educational reduced-order simulations. Parameters and illustrations are generic and have not been calibrated against a particular production machine.
 
 ## Project map
 
 - `src/sim/` contains the model catalog, equations, bench, traces, recorder and setup validation.
 - `src/scene/` contains generated Three.js parts, mechanisms, lighting and interaction.
 - `src/main.tsx`, `widgets.tsx`, `builder.tsx`, `instruments.tsx` and `pages.tsx` implement the interface.
+- `src/science.tsx`, `flowLab.tsx`, `fieldLab.tsx` and `materialLab.tsx` implement the inspectors, comparisons and probes.
 - `src/audio.ts` synthesizes exhaust harmonics, airflow noise and motor tones.
 - `scripts/bench.ts` and `tests/` exercise the models independently of the renderer.
 
