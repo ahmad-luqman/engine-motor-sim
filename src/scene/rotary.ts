@@ -106,6 +106,7 @@ export function rotaryRig(m: Machine, p: Params, view: View): Rig {
     tools.airway(housing, R, e, w, j);
     tools.plate(housing, R, e, w, closed);
     const body = group(root, "Triangular rotor");
+    body.userData.cylinder = j;
     moving.push(body);
     const apex = (i: number) =>
       new T.Vector2(R, 0).rotateAround(new T.Vector2(), (tau * i) / 3);
@@ -179,6 +180,8 @@ export function rotaryRig(m: Machine, p: Params, view: View): Rig {
       const gas = gasShader(true);
       const patch = mesh(housing, region, gas, 0, 0, w / 2 - 0.067);
       patch.userData.gasIndex = j * 3 + i;
+      patch.name = "Working gas " + "ABC"[i];
+      patch.userData.cylinder = j;
       patch.frustumCulled = false;
       patch.visible = !closed && !exploded;
       animate.push((a, r) => {

@@ -79,8 +79,31 @@ await withChrome(async (browser, base) => {
   const cylinder = page.locator(".cylinderTable > div").nth(1);
   const intact = await cylinder.innerText();
   await title("Cut fuel to cylinder 1");
+  await cylinder.getByText("37°", { exact: true }).waitFor();
   assert.notEqual(await cylinder.innerText(), intact);
+  await title("Part labels (L)");
+  await page.locator(".labels").getByText("Exhaust header").click();
+  const cold = await text(".partProbe");
+  assert.match(cold, /Port 1/);
+  await exact("Explore cylinder 1");
+  assert.equal(
+    await page.locator('[aria-label="Flow chamber"]').inputValue(),
+    "0",
+  );
+  await title("Close");
   await title("Enable cylinder 1");
+  await page.locator(".partProbe").filter({ hasNotText: "37.0°C" }).waitFor();
+  assert.notEqual(await text(".partProbe"), cold);
+  await title("Dismiss");
+  await page.locator(".labels").getByText("Intake runner").click();
+  await exact("Explore cylinder 4");
+  assert.equal(
+    await page.locator('[aria-label="Flow chamber"]').inputValue(),
+    "3",
+  );
+  await title("Close");
+  await title("Dismiss");
+  await title("Part labels (L)");
   await exact("Cylinder temperatures");
   await exact("Explore flow");
   await page.locator('[aria-label="Flow chamber"]').selectOption("2");

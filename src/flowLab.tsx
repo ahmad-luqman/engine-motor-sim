@@ -13,6 +13,7 @@ type Props = {
   m: Machine;
   p: Params;
   f: Frame;
+  start?: number;
   inspect: (angle: number) => void;
 };
 type Tile = readonly [string, number, string, number?];
@@ -200,12 +201,12 @@ type Trace = {
   unit: string;
   lines: { tag: string; values: number[] }[];
 };
-function Cycle({ m, p, f, inspect }: Props) {
+function Cycle({ m, p, f, inspect, start = 0 }: Props) {
   const closed = m.kind === "stirling",
     rotary = m.kind === "rotary";
   const period = closed ? 360 : rotary ? 1080 : 720;
   const [angle, seek] = useState(Math.floor(mod(f.angle, period)));
-  const [part, choose] = useState(0);
+  const [part, choose] = useState(start);
   const [which, select] = useState(0);
   const sealed = useMemo(
     () => (closed ? sealedFlow(m, p, f.r) : null),

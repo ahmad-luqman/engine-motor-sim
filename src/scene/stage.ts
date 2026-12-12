@@ -1,5 +1,6 @@
 import { overlay, type Effect, type Overlay } from "./paths";
 import { LightingRig, baseLight, type Lighting } from "./lighting";
+import { placeLabels } from "./labels";
 import { fit } from "./framing";
 import { batchRigid } from "./batch";
 import { Finish } from "./finish";
@@ -7,7 +8,7 @@ import * as T from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { type Machine, type Params, electric, turbine } from "../sim/catalog";
 import type { Frame } from "../sim/bench";
-import { studio, dispose, vec, type Rig, type View } from "./parts";
+import { studio, dispose, unitIndex, vec, type Rig, type View } from "./parts";
 import { motorRig } from "./motor";
 import { rotaryRig } from "./rotary";
 import { jetRig } from "./jet";
@@ -31,7 +32,7 @@ export class Stage {
   ray = new T.Raycaster();
   dirty = true;
   selected = new Map<T.Mesh, T.Material>();
-  highlight(name: string) {
+  highlight(name: string, index?: number) {
     for (const [obj, base] of this.selected) {
       if (obj.material instanceof T.Material) obj.material.dispose();
       obj.material = base;
@@ -48,7 +49,7 @@ export class Stage {
         return;
       let owner: T.Object3D | null = obj;
       while (owner && owner.name !== target) owner = owner.parent;
-      if (!owner) return;
+      if (!owner || (index !== undefined && unitIndex(obj) !== index)) return;
       this.selected.set(obj, obj.material);
       obj.material = obj.material.clone();
       obj.material.emissive.set(0xd94c14);
@@ -58,7 +59,7 @@ export class Stage {
   constructor(
     public canvas: HTMLCanvasElement,
     public layer: HTMLDivElement,
-    public pick: (s: string) => void,
+    public pick: (s: string, index?: number) => void,
   ) {
     this.renderer = new T.WebGLRenderer({
       canvas,
@@ -105,8 +106,9 @@ export class Stage {
           }
           return true;
         })?.object ?? null;
+      const index = unitIndex(o);
       while (o && !o.name) o = o.parent;
-      pick(o?.name ?? "");
+      pick(o?.name ?? "", index);
     };
   }
   configure(config: Lighting) {
@@ -197,10 +199,10 @@ export class Stage {
     this.rig.update(frame);
     if (reset) this.home();
     this.layer.replaceChildren(
-      ...[...this.rig.labels.keys()].map((name) => {
+      ...[...this.rig.labels.entries()].map(([name, anchor]) => {
         const button = document.createElement("button");
         button.textContent = name;
-        button.onclick = () => this.pick(name);
+        button.onclick = () => this.pick(name, unitIndex(anchor));
         return button;
       }),
     );
@@ -228,42 +230,7 @@ export class Stage {
       }
     }
     this.finish.draw(this.renderer, this.scene, this.camera);
-    if (this.labels) {
-      const items = [...this.rig.labels.values()]
-        .map((item, i) => {
-          const pos = item.getWorldPosition(vec()).project(this.camera);
-          return {
-            el: this.layer.children[i] as HTMLElement,
-            x: ((pos.x + 1) * this.canvas.clientWidth) / 2,
-            y: ((1 - pos.y) * this.canvas.clientHeight) / 2,
-          };
-        })
-        .sort((a, b) => a.y - b.y);
-      let left = 64,
-        right = 64;
-      for (const item of items) {
-        const onRight = item.x > this.canvas.clientWidth / 2;
-        const y = Math.min(
-          this.canvas.clientHeight - 72,
-          Math.max(item.y, onRight ? right : left),
-        );
-        if (onRight) right = y + 35;
-        else left = y + 35;
-        const el = item.el;
-        el.style.top = y + "px";
-        el.className = onRight ? "right" : "";
-        el.style.setProperty(
-          "--dx",
-          Math.max(
-            14,
-            (onRight ? this.canvas.clientWidth - item.x : item.x) -
-              el.offsetWidth -
-              (onRight && this.canvas.clientWidth > 780 ? 74 : 22),
-          ) + "px",
-        );
-        el.style.setProperty("--dy", item.y - y + "px");
-      }
-    }
+    if (this.labels) placeLabels(this.rig, this.camera, this.layer);
   }
   destroy() {
     this.highlight("");

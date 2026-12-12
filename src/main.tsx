@@ -83,7 +83,8 @@ function App() {
     [labels, label] = useState(false),
     [mode, setMode] = useState<Overlay>("Studio"),
     [physics, togglePanel] = useState(false),
-    [part, pick] = useState(""),
+    [part, setPart] = useState(""),
+    [unit, setUnit] = useState<number>(),
     [view, setView] = useState<View>("Cutaway");
   const [saved, setSaved] = useState(readSaved),
     [name, setName] = useState(""),
@@ -99,6 +100,10 @@ function App() {
     [snapshot, capture] = useState<RecordPoint[]>([]);
   const curve = useMemo(() => sweep(m, p), [m, p]);
   const close = () => show("");
+  function pick(name: string, index?: number) {
+    setPart(name);
+    setUnit(index);
+  }
   function choose(item: Machine, q = defaults(item)) {
     frame.current = initial(item, q);
     recorder.current.reset(frame.current, q);
@@ -189,8 +194,8 @@ function App() {
     };
   }, []);
   useEffect(() => {
-    stage.current?.highlight(part);
-  }, [part]);
+    stage.current?.highlight(part, unit);
+  }, [part, unit]);
   useEffect(() => {
     stage.current?.configure(light);
   }, [light]);
@@ -533,7 +538,16 @@ function App() {
                 </button>
                 <b>{part}</b>
                 <p>{partInfo(part, m)}</p>
-                <Probe {...shared} part={part} />
+                <Probe {...shared} part={part} unit={unit} />
+                {unit !== undefined && combustionEngine(m) && (
+                  <button
+                    className="text inspectUnit"
+                    onClick={() => show("Gas flow analysis")}
+                  >
+                    Explore {m.kind === "rotary" ? "rotor" : "cylinder"}{" "}
+                    {unit + 1} <ScanLine />
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -687,10 +701,19 @@ function App() {
           {modal === "Gas flow analysis" && (
             <FlowLab
               {...shared}
+              start={
+                m.kind === "rotary"
+                  ? (unit ?? 0) * 3 +
+                    (part.startsWith("Working gas ")
+                      ? "ABC".indexOf(part.slice(-1))
+                      : 0)
+                  : unit
+              }
               inspect={(angle) => {
                 setPage(0);
                 setMode(m.kind === "stirling" ? "Gas flow" : "Airflow");
                 step(angle);
+                pick("");
                 close();
                 canvas.current?.scrollIntoView({ block: "nearest" });
               }}

@@ -10,6 +10,7 @@ export function ports(
   closed: boolean,
   bank: number,
   split: boolean,
+  labels: Map<string, T.Object3D>,
 ) {
   const { bolt, titanium, lathe, oxide, cast } = workshop(k);
   const { cyl, ring, steel, box, group, dark, al, black, brass, metal } = k;
@@ -78,6 +79,10 @@ export function ports(
     const intake = group(head, "Intake runner", x);
     const exhaust = group(head, "Exhaust header", x);
     const z = -b - 0.53;
+    if (bank === 0 && i === 0)
+      labels.set("Exhaust header", group(exhaust, "", 0, 0.144, b + 0.158));
+    if (bank === 0 && i === count - 1)
+      labels.set("Intake runner", group(intake, "", 0, 1.134, z));
     const intakePath = [
       vec(0, 0.98, z),
       vec(0, 0.55, z),

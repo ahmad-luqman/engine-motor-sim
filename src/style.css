@@ -429,6 +429,7 @@ option {
   color: #ffba71;
 }
 .part {
+  background: #191c22;
   bottom: 83px;
   left: 22px;
   width: 265px;
@@ -466,6 +467,10 @@ p {
   padding: 6px 9px;
   font-size: 11px;
   pointer-events: auto;
+}
+.labels button.short:before,
+.labels button.short:after {
+  display: none;
 }
 .labels button:after {
   content: "";

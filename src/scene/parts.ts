@@ -13,6 +13,14 @@ export type Rig = {
 };
 export type Parent = T.Object3D;
 export type Mat = T.Material;
+// Labels and ray hits can land on a child mesh or a draw batch. Keep
+// the nearest cylinder or rotor identity when resolving the named part.
+export function unitIndex(item: T.Object3D | null): number | undefined {
+  while (item) {
+    if (item.userData.cylinder !== undefined) return item.userData.cylinder;
+    item = item.parent;
+  }
+}
 export const tau = 2 * Math.PI;
 export const vec = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 export function studio() {

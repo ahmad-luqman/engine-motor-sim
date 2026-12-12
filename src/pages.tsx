@@ -855,6 +855,8 @@ export function partInfo(part: string, m: Machine) {
     "End bell":
       "Locates the bearing and holds the rotor concentric with the stator.",
   };
+  if (part.startsWith("Working gas "))
+    return "Apex seals isolate this face as the rotor turns. Its gas completes one cycle in three revolutions of the output shaft.";
   return (
     info[part] ??
     (part.startsWith("Cylinder ")

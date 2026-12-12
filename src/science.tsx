@@ -643,8 +643,15 @@ export function Maps({
 }
 
 import { offset } from "./sim/catalog";
-export function Probe({ m, p, f, part }: Data & { part: string }) {
-  const { r, body: b } = f,
+export function Probe({
+  m,
+  p,
+  f,
+  part,
+  unit,
+}: Data & { part: string; unit?: number }) {
+  const b = (unit === undefined ? undefined : f.pistons?.[unit]) ?? f.body;
+  const { r } = f,
     { stream: s, field } = r;
   const tag = (key: string, value: string) => (
     <span className="partProbe">
@@ -656,7 +663,31 @@ export function Probe({ m, p, f, part }: Data & { part: string }) {
     fmt(t - 273.15) + "°C · " + fmt(P / 1000) + " kPa";
   if (s && /^Intake/.test(part)) return tag("Inlet", gas(s.intakeT, s.intakeP));
   if (s && /^Exhaust/.test(part))
-    return tag("Outlet", gas(s.outletT, s.outletP));
+    return unit === undefined
+      ? tag("Outlet", gas(s.outletT, s.outletP))
+      : tag("Port " + (unit + 1), gas(portTemperature(r, unit), s.outletP));
+  if (
+    m.kind === "rotary" &&
+    unit !== undefined &&
+    part.startsWith("Working gas ")
+  ) {
+    const phase = mod(
+      f.angle + 180 * unit + 360 * "ABC".indexOf(part.slice(-1)),
+      1080,
+    );
+    const sample = r.cycle[Math.floor(phase)];
+    return tag(Math.floor(phase) + "°", gas(sample.temp, sample.pressure));
+  }
+  if (
+    m.kind === "stirling" &&
+    unit !== undefined &&
+    (part.startsWith("Piston") || /^Cylinder \d+$/.test(part))
+  ) {
+    return tag(
+      "Helium",
+      gas(unit ? p.cold : p.hot, helium(m, p, r, f.angle).pressure),
+    );
+  }
   if (field) {
     if (part === "Windings")
       return tag(

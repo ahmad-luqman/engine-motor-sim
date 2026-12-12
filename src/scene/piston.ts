@@ -176,7 +176,7 @@ export function pistonRig(m: Machine, p: Params, view: View): Rig {
       const head = group(block, "Cylinder head", 0, top + gap);
       const manifolds = group(head, "");
       manifolds.scale.z = bank(m, j) < 0 ? -1 : 1;
-      ports(k, manifolds, count, step, b, closed, j, split);
+      ports(k, manifolds, count, step, b, closed, j, split, labels);
       box(head, iron, span - 0.025, 0.137, 2 * b + 0.19, 0, 0.07, 0, 0.039);
       box(head, dark, span - 0.01, 0.033, 2 * b + 0.2, 0, -0.01, 0, 0.01);
       box(head, steel, span - 0.01, 0.022, 2 * b + 0.2, 0, 0.125, 0);
@@ -320,6 +320,7 @@ export function pistonRig(m: Machine, p: Params, view: View): Rig {
       side +
       (split ? ((i % 2) - 0.5) * step * 0.37 : 0);
     const bankGroup = group(root, "Cylinder " + (i + 1), x);
+    bankGroup.userData.cylinder = i;
     bankGroup.rotation.x = tilt * rad;
     const throwGroup = group(crank, "Crankshaft", x);
     throwGroup.rotation.x = (tilt - phi) * rad;
@@ -535,7 +536,8 @@ export function pistonRig(m: Machine, p: Params, view: View): Rig {
       labels.set("Piston", piston);
       labels.set("Connecting rod", rod);
     }
-    if (i === m.n - 1) labels.set("Cylinder liner", jacket.children[0]);
+    if (stir) labels.set(jacket.name, jacket.children[0]);
+    else if (i === m.n - 1) labels.set("Cylinder liner", jacket.children[0]);
   }
   if (stir) {
     const path = group(root, "Regenerator");

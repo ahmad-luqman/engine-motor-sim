@@ -10,7 +10,7 @@ import {
 import type { Frame } from "../sim/bench";
 import { portTemperature } from "../sim/thermal";
 import { clamp, mod } from "../sim/common";
-import type { Parent } from "./parts";
+import { unitIndex, type Parent } from "./parts";
 
 export const thermalRange = (m: Machine) =>
   electric(m) ? [-20, 180] : turbine(m) ? [-60, 1540] : [-40, 960];
@@ -147,11 +147,9 @@ export function thermal(root: Parent, m: Machine) {
       local &&
       (sensor === surface || sensor === metal || sensor === exhaust)
     ) {
-      owner = o;
-      while (owner && owner.userData.cylinder === undefined)
-        owner = owner.parent;
-      if (owner) {
-        const channel = local[owner.userData.cylinder];
+      const index = unitIndex(o);
+      if (index !== undefined) {
+        const channel = local[index];
         sensor =
           sensor === surface
             ? channel.crown
