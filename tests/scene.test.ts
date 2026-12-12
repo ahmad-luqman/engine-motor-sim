@@ -96,3 +96,27 @@ for (const id of [
     },
   );
 }
+
+test("fuel cut produces a separate thermal reading on the disabled exhaust runner after batching", () => {
+  const m = getMachine("i4"),
+    p = { ...defaults(m), cut: 1 },
+    f = initial(m, p);
+  const rig = pistonRig(m, p, "Assembled");
+  batchRigid(rig);
+  const layer = overlay("Thermal", rig.root, m, p, "Assembled")!;
+  layer.update(f, p);
+  const colors = new Map<number, number>();
+  rig.root.traverseVisible((o) => {
+    if (o.name !== "Exhaust header" || o.userData.cylinder === undefined)
+      return;
+    o.traverseVisible((t) => {
+      if (t instanceof T.Mesh && t.material instanceof T.MeshStandardMaterial)
+        colors.set(o.userData.cylinder, t.material.emissive.getHex());
+    });
+  });
+  assert.equal(colors.size, 4);
+  assert.notEqual(colors.get(0), colors.get(1));
+  assert.equal(colors.get(1), colors.get(3));
+  layer.dispose();
+  dispose(rig.root);
+});

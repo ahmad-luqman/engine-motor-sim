@@ -301,6 +301,13 @@ function Cycle({ m, p, f, inspect }: Props) {
         ["Exhaust port", c!.exhaust_C, "°C"],
         ["Mixed exhaust", c!.collector_C, "°C"],
       ];
+  const solid = f.pistons?.[part];
+  if (solid)
+    measures.push(
+      ["Crown bulk", solid.temp, "°C"],
+      ["Crown face", solid.temp + solid.gradient, "°C"],
+      ["Clearance", solid.clearance!, "µm"],
+    );
   return (
     <div className="testLab flowLab">
       <Header m={m} rows={sealed ?? chamber!} />

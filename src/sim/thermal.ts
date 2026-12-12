@@ -1,5 +1,12 @@
 import { type Machine, type Params, displacement } from "./catalog";
-import { clamp, rad, result, type Sample, type Exhaust } from "./common";
+import {
+  clamp,
+  rad,
+  result,
+  type Sample,
+  type Result,
+  type Exhaust,
+} from "./common";
 export const fuels = [
   { name: "Iso-octane", formula: "C₈H₁₈", C: 8, H: 18, O: 0, lhv: 44.3 },
   { name: "Ethanol", formula: "C₂H₆O", C: 2, H: 6, O: 1, lhv: 26.8 },
@@ -53,6 +60,10 @@ export function burn(angle: number, start: number, duration: number) {
   return -Math.expm1(-5 * x ** 3) / -Math.expm1(-5);
 }
 export const enabled = (p: Params, i: number) => !(p.cut & (1 << i));
+export function portTemperature(r: Result, index: number) {
+  const cycle = r.cylinders?.[index] ?? r.cycle;
+  return cycle[((cycle.length - 1) * 3) / 4 + 1].temp;
+}
 export function combustion(m: Machine, p: Params, rpm: number, step = 1) {
   const lit = singleZone(m, p, rpm, step, true);
   if (!p.cut) return lit;

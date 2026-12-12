@@ -206,3 +206,24 @@ test("all heat soak comparisons start with the same bulk temperature and stay fi
     }
   }
 });
+
+test("cut and refire preserve each crown's temperature while the bulk mean tracks the bank", () => {
+  const disabled = { ...base, cut: 1 };
+  let state = initial(i4, disabled);
+  for (let i = 0; i < 50; i++) state = advance(i4, disabled, state, 0.1, 0.01);
+  const crowns = state.pistons!;
+  near(crowns.reduce((s, b) => s + b.temp, 0) / 4, state.body.temp);
+  assert.ok(
+    crowns[0].temp < crowns[1].temp &&
+      crowns[0].clearance! > crowns[1].clearance!,
+  );
+  const record = sample(state, disabled) as Record<string, number>;
+  assert.ok(record.port1_C < record.port2_C);
+  const relit = retune(i4, base, state);
+  near(relit.pistons![0].temp, crowns[0].temp);
+  near(relit.pistons![1].temp, crowns[1].temp);
+  const warming = advance(i4, base, relit, 0.1, 0.01);
+  const after = warming.pistons!;
+  near(after.reduce((s, b) => s + b.temp, 0) / 4, warming.body.temp);
+  assert.ok(after[1].temp - after[0].temp < crowns[1].temp - crowns[0].temp);
+});

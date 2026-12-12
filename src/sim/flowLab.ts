@@ -1,5 +1,6 @@
 import { type Machine, type Params, offset, turbine } from "./catalog";
 import { mod, type Result } from "./common";
+import { portTemperature } from "./thermal";
 import { helium, port } from "./transport";
 import { atmosphere, airCp } from "./flight";
 
@@ -11,7 +12,7 @@ export function chamberFlow(m: Machine, p: Params, r: Result, index: number) {
   const cylinder = rotary ? Math.floor(index / 3) : index;
   const shift = rotary ? 180 * cylinder + (index % 3) * 360 : -offset(m, index);
   const samples = r.cylinders?.[cylinder] ?? r.cycle;
-  const localExhaust = samples[(cycle * 3) / 4 + 1].temp;
+  const localExhaust = portTemperature(r, cylinder);
   return Array.from({ length: cycle + 1 }, (_, angle) => {
     const phase = mod(angle + shift, cycle),
       state = samples[Math.floor(phase)];

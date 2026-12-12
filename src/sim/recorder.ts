@@ -1,3 +1,4 @@
+import { portTemperature } from "./thermal";
 import type { Frame } from "./bench";
 import type { Params } from "./catalog";
 export function sample(f: Frame, p: Params) {
@@ -28,6 +29,13 @@ export function sample(f: Frame, p: Params) {
     heatOut_W: body.heatOut,
     growth_um: body.growth,
     ...(body.clearance === undefined ? {} : { clearance_um: body.clearance }),
+    ...Object.fromEntries(
+      (f.pistons ?? []).flatMap((b, i) => [
+        ["crown" + (i + 1) + "_C", b.temp],
+        ["port" + (i + 1) + "_C", portTemperature(r, i) - 273.15],
+        ["clearance" + (i + 1) + "_um", b.clearance!],
+      ]),
+    ),
     ...(s
       ? {
           ambient_C: s.ambient - 273.15,

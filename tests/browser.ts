@@ -85,6 +85,13 @@ try {
   await title("Reset camera");
   await exact("Physics");
   assert.match(await text(".ports"), /°C/);
+  await exact("Cylinder temperatures");
+  const cylinder = page.locator(".cylinderTable > div").nth(1);
+  const intact = await cylinder.innerText();
+  await title("Cut fuel to cylinder 1");
+  assert.notEqual(await cylinder.innerText(), intact);
+  await title("Enable cylinder 1");
+  await exact("Cylinder temperatures");
   await exact("Explore flow");
   await page.locator('[aria-label="Flow chamber"]').selectOption("2");
   await page.locator('[aria-label="Flow angle"]').press("Home");

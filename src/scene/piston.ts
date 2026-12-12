@@ -387,6 +387,7 @@ export function pistonRig(m: Machine, p: Params, view: View): Rig {
     cyl(rod, iron, 0.141, rw * 1.35, 0, 0, 0, "x");
     cyl(rod, steel, 0.142, rw, 0, l, 0, "x");
     const piston = group(bankGroup, "Piston");
+    piston.userData.cylinder = i;
     moving.push(rod, piston);
     tools.crown(
       piston,
@@ -472,6 +473,7 @@ export function pistonRig(m: Machine, p: Params, view: View): Rig {
           0,
           z,
         );
+        valve.userData.cylinder = i;
         moving.push(valve);
         valves.push({ g: valve, dir });
         cyl(valve, steel, 0.038, 0.63, 0, 0.245);

@@ -3,10 +3,12 @@ import {
   type Machine,
   type Params,
   electric,
+  piston,
   offset,
   turbine,
 } from "../sim/catalog";
 import type { Frame } from "../sim/bench";
+import { portTemperature } from "../sim/thermal";
 import { clamp, mod } from "../sim/common";
 import type { Parent } from "./parts";
 
@@ -108,6 +110,15 @@ export function thermal(root: Parent, m: Machine) {
     return shades.get(sensor)!;
   };
   const gas = new Map<number, Sensor>();
+  const local = piston(m)
+    ? Array.from({ length: m.n }, (_, i) => {
+        const crown: Sensor = (f) =>
+          f.pistons![i].temp + f.pistons![i].gradient;
+        const skirt: Sensor = (f) => f.pistons![i].temp;
+        const runner: Sensor = (f) => portTemperature(f.r, i) - 273.15;
+        return { crown, skirt, runner };
+      })
+    : null;
   root.traverse((o) => {
     if (o instanceof T.PointLight && o.visible) {
       lights.push(o);
@@ -131,6 +142,23 @@ export function thermal(root: Parent, m: Machine) {
     while (owner && !sensor) {
       sensor = zones[owner.name];
       owner = owner.parent;
+    }
+    if (
+      local &&
+      (sensor === surface || sensor === metal || sensor === exhaust)
+    ) {
+      owner = o;
+      while (owner && owner.userData.cylinder === undefined)
+        owner = owner.parent;
+      if (owner) {
+        const channel = local[owner.userData.cylinder];
+        sensor =
+          sensor === surface
+            ? channel.crown
+            : sensor === metal
+              ? channel.skirt
+              : channel.runner;
+      }
     }
     if (idx !== undefined) {
       if (!gas.has(idx))

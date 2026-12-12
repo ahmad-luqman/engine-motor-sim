@@ -1,4 +1,5 @@
 import {
+  ChevronDown,
   ArrowDownLeft,
   ArrowUpRight,
   Atom,
@@ -16,6 +17,7 @@ import {
   type Params,
 } from "./sim/catalog";
 import { stock, materialInertia } from "./sim/materials";
+import { enabled, portTemperature } from "./sim/thermal";
 import { helium } from "./sim/transport";
 import { phaseCurrents } from "./sim/electric";
 import { clamp, mod } from "./sim/common";
@@ -294,6 +296,58 @@ function Phases({ m, p, f, probe }: Data & { probe: () => void }) {
   );
 }
 
+function PistonTemperatures({
+  p,
+  f,
+  set,
+}: {
+  p: Params;
+  f: Frame;
+  set: (p: Params) => void;
+}) {
+  const pistons = f.pistons!;
+  return (
+    <details className="cylinderTable">
+      <summary>
+        Cylinder temperatures
+        <ChevronDown />
+      </summary>
+      <div>
+        <span>Fuel</span>
+        <span>Exhaust</span>
+        <span>Crown</span>
+        <span>Clearance</span>
+      </div>
+      {pistons.map((b, i) => {
+        const firing = enabled(p, i);
+        const egt = portTemperature(f.r, i) - 273.15;
+        return (
+          <div key={i}>
+            <button
+              title={
+                (firing ? "Cut fuel to" : "Enable") + " cylinder " + (i + 1)
+              }
+              aria-pressed={firing}
+              onClick={() => set({ ...p, cut: p.cut ^ (1 << i) })}
+            >
+              <i />
+              {i + 1}
+            </button>
+            <b style={{ color: egt > 450 ? hot : cool }}>{fmt(egt, 0)}°</b>
+            <b>{fmt(b.temp)}°</b>
+            <b style={{ color: b.clearance! <= 0 ? hot : undefined }}>
+              {fmt(b.clearance!)} µm
+            </b>
+          </div>
+        );
+      })}
+      <p>
+        Toggle a number to cut or restore fuel. Exhaust gas changes immediately.
+        The crown responds over time. Temperatures use °C.
+      </p>
+    </details>
+  );
+}
 function Solid({ m, p, f }: Data) {
   const b = f.body,
     metal = stock(m, p),
@@ -386,6 +440,9 @@ function Solid({ m, p, f }: Data) {
         </p>
       )}
       <p>
+        {f.pistons &&
+          f.pistons.length > 1 &&
+          "Values describe the average piston. "}
         Projection holds heat input and cooling conditions fixed. The dot marks
         one time constant. Growth is free expansion from 20°C.
         {b.clearance !== undefined &&
@@ -432,6 +489,7 @@ export function Science({
       ) : (
         <GasPath m={m} p={p} f={f} flow={flow} />
       )}
+      {f.pistons && <PistonTemperatures f={f} p={p} set={set} />}
       <section>
         <h3>
           <Atom />

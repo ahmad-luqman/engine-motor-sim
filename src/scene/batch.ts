@@ -14,7 +14,11 @@ export function batchRigid({ root, moving = [] }: Rig) {
   root.traverseVisible((o) => {
     // A reflection changes face winding. Keep such parts on the original
     // side of their mirror transform. Phase windings must colour separately.
-    if (o.scale.x * o.scale.y * o.scale.z < 0 || o.userData.phase !== undefined)
+    if (
+      o.scale.x * o.scale.y * o.scale.z < 0 ||
+      o.userData.phase !== undefined ||
+      o.userData.cylinder !== undefined
+    )
       motion.add(o);
     if (
       !(o instanceof T.Mesh) ||

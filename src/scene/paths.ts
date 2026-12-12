@@ -1,5 +1,6 @@
 import { phaseCurrents } from "../sim/electric";
 import * as T from "three";
+import { enabled } from "../sim/thermal";
 import { helium, port } from "../sim/transport";
 import { turbine, type Machine, type Params } from "../sim/catalog";
 import type { Frame } from "../sim/bench";
@@ -74,7 +75,11 @@ function trace(
   root.add(arrow);
   const axis = vec(0, 1, 0),
     tangent = vec();
-  return (phase: number, intensity: number, direction = 1) => {
+  return (phase: number, intensity: number, direction = 1, color?: number) => {
+    if (color !== undefined) {
+      material.uniforms.from.value.setHex(color);
+      material.uniforms.to.value.setHex(color);
+    }
     material.uniforms.times.value.set(phase, intensity, copies);
     arrow.visible = intensity > 0.31;
     if (arrow.visible) {
@@ -135,6 +140,8 @@ function flow(root: Parent, m: Machine, v: View): Effect {
       draw(
         q.progress * (intake || rotary ? 3 : 5),
         f.r.stream?.air ? 0.22 + 0.78 * Math.sqrt(q.relative) : 0.08,
+        1,
+        intake || !f.r.fuel || !enabled(p, index) ? blue : amber,
       );
     });
   });

@@ -655,3 +655,50 @@ aside > .panelTitle {
     display: none;
   }
 }
+.cylinderTable > div {
+  display: grid;
+  grid-template-columns: 38px 1fr 1fr 1.19fr;
+  text-align: right;
+  align-items: center;
+  font-size: 11px;
+  color: var(--muted);
+}
+.cylinderTable > div:first-of-type {
+  padding: 0 0 6px;
+}
+.cylinderTable > div > span:first-child {
+  text-align: left;
+}
+.cylinderTable > div + div {
+  border-top: 1px solid #292e36;
+  padding: 5px 0;
+}
+.cylinderTable button {
+  gap: 5px;
+  border: 1px solid #3b434e;
+  background: #232830;
+  font: 12px var(--mono);
+  padding: 5px 2px;
+  border-radius: 5px;
+}
+.cylinderTable button i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #4bcf9c;
+}
+.cylinderTable button[aria-pressed="false"] {
+  color: #acb2bb;
+  background: #191c22;
+}
+.cylinderTable button[aria-pressed="false"] i {
+  background: #747e91;
+}
+.cylinderTable b {
+  font: 11.5px var(--mono);
+  color: #e2e7ed;
+}
+
+.cylinderTable p {
+  padding-bottom: 18px;
+}

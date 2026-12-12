@@ -2,6 +2,7 @@ import {
   aviation,
   electric,
   combustionEngine,
+  piston,
   displacement,
   type Params,
   type Machine,
@@ -54,8 +55,34 @@ export type Frame = {
   temp: number;
   load: number;
   body: BodyState;
+  pistons?: BodyState[];
   fieldAngle: number;
 };
+// Mean readings stay comparable across machine families. A cut changes
+// gas temperature locally. Keep each crown's stored heat after re-light.
+function solids(
+  m: Machine,
+  p: Params,
+  r: Result,
+  winding: number,
+  dt: number,
+  previous?: Frame,
+) {
+  const ambient = r.stream ? r.stream.ambient - 273.15 : p.ambient;
+  const mean = body(m, p, r, previous?.body.temp ?? ambient, dt, winding);
+  if (!piston(m)) return { body: mean };
+  const pistons = Array.from({ length: m.n }, (_, i) => {
+    const prior = previous?.pistons?.[i];
+    if (!r.cylinders && prior?.temp === previous?.body.temp) return mean;
+    const local = {
+      ...r,
+      cycle: r.cylinders?.[i] ?? r.cycle,
+      cylinders: undefined,
+    };
+    return body(m, p, local, prior?.temp ?? ambient, dt, winding);
+  });
+  return { body: mean, pistons };
+}
 export const initial = (m: Machine, p: Params): Frame => {
   const r = evaluate(
     m,
@@ -68,14 +95,7 @@ export const initial = (m: Machine, p: Params): Frame => {
   );
   return {
     r,
-    body: body(
-      m,
-      p,
-      r,
-      (r.stream?.ambient ?? p.ambient + 273.15) - 273.15,
-      0,
-      p.ambient,
-    ),
+    ...solids(m, p, r, p.ambient, 0),
     fieldAngle:
       electric(m) && m.kind !== "dc" && m.kind !== "induction" ? 78 : 0,
     time: 0,
@@ -156,7 +176,7 @@ export function advance(
     else if (speed === 0) r.warning = "Stopped";
   }
   return {
-    body: body(m, p, r, frame.body.temp, seconds, temp),
+    ...solids(m, p, r, temp, seconds, frame),
     fieldAngle:
       m.kind === "induction"
         ? mod(frame.fieldAngle + (seconds * slow * p.freq * 360) / p.pairs, 360)
@@ -179,7 +199,7 @@ export function retune(m: Machine, p: Params, f: Frame): Frame {
   return {
     ...f,
     r,
-    body: body(m, p, r, f.body.temp, 0, f.temp),
+    ...solids(m, p, r, f.temp, 0, f),
     load: aviation(m) ? 0 : brake(m, p, r.rpm),
   };
 }
