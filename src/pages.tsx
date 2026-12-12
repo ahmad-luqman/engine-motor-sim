@@ -1,3 +1,4 @@
+import { Range } from "./range";
 import { useMemo, useState } from "react";
 import { Download, ChartSpline, BookOpen, ArrowUpRight } from "lucide-react";
 import {
@@ -279,8 +280,7 @@ export function Dyno({
             index={index}
             select={select}
           />
-          <input
-            type="range"
+          <Range
             aria-label="Probe sweep"
             value={index}
             min={0}
@@ -1073,9 +1073,8 @@ export function History({ rows, m }: { rows: RecordPoint[]; m: Machine }) {
             index={cursor}
             select={seek}
           />
-          <input
+          <Range
             aria-label="Inspect history"
-            type="range"
             min={0}
             max={rows.length - 1}
             value={cursor}

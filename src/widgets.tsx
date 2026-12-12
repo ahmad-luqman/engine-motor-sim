@@ -1,10 +1,5 @@
-import {
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-  type CSSProperties,
-} from "react";
+import { Range } from "./range";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   X,
   ChevronDown,
@@ -245,19 +240,14 @@ export function Adjustment({
           </button>
         )}
       </div>
-      <input
+      <Range
+        aria-label={c.label}
         id={c.key}
-        type="range"
         min={c.min}
         max={c.max}
         step={c.step}
         value={v}
         onChange={(e) => change(+e.target.value)}
-        style={
-          {
-            "--progress": (100 * (v - c.min)) / (c.max - c.min) + "%",
-          } as CSSProperties
-        }
       />
     </div>
   );

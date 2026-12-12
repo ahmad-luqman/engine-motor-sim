@@ -1,3 +1,4 @@
+import { Range } from "./range";
 import { useMemo, useState } from "react";
 import {
   ArrowUpRight,
@@ -149,8 +150,7 @@ function GasChart({
           index={index}
           select={seek}
         />
-        <input
-          type="range"
+        <Range
           aria-label="Inspect molecular speed"
           min={0}
           max={rows.length - 1}
@@ -314,9 +314,8 @@ export function SpaceLab({
                 index={index}
                 select={seek}
               />
-              <input
+              <Range
                 aria-label="Probe sweep"
-                type="range"
                 value={index}
                 min={0}
                 max={120}

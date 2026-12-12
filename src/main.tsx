@@ -1,3 +1,4 @@
+import { Range } from "./range";
 import { createRoot } from "react-dom/client";
 import { useEffect, useState, useRef, useMemo } from "react";
 import {
@@ -568,8 +569,7 @@ function App() {
                 <div className="divider" />
                 {!play && m.kind !== "ramjet" && !space(m) ? (
                   <label className="scrub">
-                    <input
-                      type="range"
+                    <Range
                       aria-label="Shaft angle"
                       min={0}
                       max={period - 1}

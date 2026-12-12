@@ -1,4 +1,5 @@
-import { useEffect, useRef, type CSSProperties } from "react";
+import { Range } from "./range";
+import { useEffect, useRef } from "react";
 import { SunMedium, X, RotateCcw } from "lucide-react";
 import { baseLight, lights, qualities, type Lighting } from "./scene/lighting";
 type Props = { light: Lighting; set: (v: Lighting) => void; close: () => void };
@@ -53,18 +54,12 @@ export function LightingPanel({ light, set, close }: Props) {
         <label key={key}>
           {title}
           <b>{text}</b>
-          <input
-            type="range"
+          <Range
             aria-label={title}
             min={min}
             max={max}
             step={step}
             value={light[key]}
-            style={
-              {
-                "--progress": (100 * (light[key] - min)) / (max - min) + "%",
-              } as CSSProperties
-            }
             onChange={(e) => set({ ...light, [key]: +e.target.value })}
           />
         </label>

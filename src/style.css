@@ -627,8 +627,8 @@ input[type="range"]::-webkit-slider-runnable-track {
   border-radius: 4px;
   background: linear-gradient(
     to right,
-    var(--hot) var(--progress),
-    #363a43 var(--progress)
+    var(--hot) var(--progress, 0%),
+    #363a43 var(--progress, 0%)
   );
 }
 input[type="range"]::-webkit-slider-thumb {
@@ -648,8 +648,8 @@ input[type="range"]::-moz-range-track {
   height: 4px;
   background: linear-gradient(
     to right,
-    var(--hot) var(--progress),
-    #363a43 var(--progress)
+    var(--hot) var(--progress, 0%),
+    #363a43 var(--progress, 0%)
   );
 }
 .option select,
@@ -1261,7 +1261,6 @@ dialog > div > p {
   width: 190px;
 }
 .scrub input[type="range"] {
-  --progress: 0%;
   width: 135px;
   margin: 0;
 }

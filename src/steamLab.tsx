@@ -1,3 +1,4 @@
+import { Range } from "./range";
 import { useMemo, useState } from "react";
 import {
   ArrowUpRight,
@@ -355,9 +356,8 @@ function Indicator({
         index={index}
         select={pv ? undefined : seek}
       />
-      <input
+      <Range
         aria-label="Inspect steam angle"
-        type="range"
         min={0}
         max={359}
         value={index}
@@ -443,9 +443,8 @@ function Boiling({ s, m }: { s: SteamState; m: Machine }) {
         select={seek}
         index={index}
       />
-      <input
+      <Range
         aria-label="Heat added"
-        type="range"
         min={0}
         max={200}
         value={index}
@@ -594,8 +593,7 @@ function Flywheel({
         index={index}
         select={seek}
       />
-      <input
-        type="range"
+      <Range
         aria-label="Flywheel angle"
         min={0}
         max={359}
@@ -606,8 +604,7 @@ function Flywheel({
         <strong>Trial inertia · {ratio}%</strong>
         <span>{fmt(inertia, 1)} kg·m²</span>
       </div>
-      <input
-        type="range"
+      <Range
         aria-label="Trial inertia"
         min={25}
         max={300}

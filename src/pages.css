@@ -115,9 +115,6 @@ dialog .cycle {
   fill: #aeb6c6;
   font: 12px var(--mono);
 }
-.chartBox input[type="range"] {
-  --progress: 0%;
-}
 .peaks,
 .readings {
   display: grid;

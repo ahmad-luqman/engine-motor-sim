@@ -1,4 +1,5 @@
-import { type CSSProperties, useMemo, useState } from "react";
+import { Range } from "./range";
+import { useMemo, useState } from "react";
 import { Check, Download } from "lucide-react";
 import type { Frame } from "./sim/bench";
 import {
@@ -95,10 +96,8 @@ export function Materials({ m, p, f, apply }: Props) {
       />
       <div className="labSeek">
         <label>{fmt(current[0].time)} s</label>
-        <input
+        <Range
           aria-label="Comparison time"
-          style={{ "--progress": (index * 100) / 180 + "%" } as CSSProperties}
-          type="range"
           min={0}
           max={180}
           value={index}

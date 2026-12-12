@@ -1,4 +1,5 @@
-import { useState, type CSSProperties } from "react";
+import { Range } from "./range";
+import { useState } from "react";
 import { Pause, Play, Download } from "lucide-react";
 import { type Machine, type Params } from "./sim/catalog";
 import { type Frame } from "./sim/bench";
@@ -253,25 +254,21 @@ export function FieldLab({ m, p, f }: { m: Machine; p: Params; f: Frame }) {
           <label>
             Probe angle <b>{angle}°</b>
           </label>
-          <input
+          <Range
             aria-label="Probe angle"
-            type="range"
-            min="0"
-            max="359"
+            min={0}
+            max={359}
             value={angle}
-            style={{ "--progress": angle / 3.59 + "%" } as CSSProperties}
             onChange={(e) => move(+e.target.value)}
           />
           <label>
             From rotor <b>{fmt(fraction * 0.01 * gap * 1000, 3)} mm</b>
           </label>
-          <input
+          <Range
             aria-label="Distance from rotor"
-            type="range"
-            min="0"
-            max="100"
+            min={0}
+            max={100}
             value={fraction}
-            style={{ "--progress": fraction + "%" } as CSSProperties}
             onChange={(e) => depth(+e.target.value)}
           />
         </div>

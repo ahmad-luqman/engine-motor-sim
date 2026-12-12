@@ -1,4 +1,5 @@
-import { type CSSProperties, useState, useMemo } from "react";
+import { Range } from "./range";
+import { useState, useMemo } from "react";
 import { Download, ScanLine } from "lucide-react";
 import { type Frame } from "./sim/bench";
 import { type Machine, type Params, turbine } from "./sim/catalog";
@@ -336,15 +337,11 @@ function Cycle({ m, p, f, inspect, start = 0 }: Props) {
       />
       <div className="labSeek">
         <label>{angle}°</label>
-        <input
-          type="range"
+        <Range
           aria-label="Flow angle"
           min={0}
           max={period}
           value={angle}
-          style={
-            { "--progress": (100 * angle) / period + "%" } as CSSProperties
-          }
           onChange={(e) => seek(+e.target.value)}
         />
         {!closed && count > 1 && (
