@@ -2,6 +2,7 @@ import { type Machine, type Params, offset, turbine } from "./catalog";
 import { mod, type Result } from "./common";
 import { portTemperature } from "./thermal";
 import { helium, port } from "./transport";
+import { steamTable } from "./steam";
 import { atmosphere, airCp } from "./flight";
 
 // One sample per shaft degree plus a periodic closing sample. Wankels
@@ -115,6 +116,7 @@ export function stationFlow(p: Params, r: Result, bypass = false) {
 }
 
 export function flowTable(m: Machine, p: Params, r: Result, index = 0) {
+  if (r.steam) return steamTable(r.steam);
   if (m.kind === "stirling") return sealedFlow(m, p, r);
   if (turbine(m))
     return [

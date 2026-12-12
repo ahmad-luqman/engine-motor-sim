@@ -18,6 +18,7 @@ import { flowTable } from "../src/sim/flowLab";
 import { cycleTrace } from "../src/sim/traces";
 import { body, stock } from "../src/sim/materials";
 import { sample } from "../src/sim/recorder";
+import { steamTrace } from "../src/sim/steam";
 import { spaceAxis, spaceTable } from "../src/sim/space";
 import { distribution } from "../src/sim/molecules";
 import { parseSetup } from "../src/sim/setup";
@@ -78,6 +79,14 @@ for (const arg of args) {
     if (!Number.isInteger(+v) || +v < 1 || +v > count)
       fail("Chamber must be an integer from 1 to " + count);
     chamber = +v;
+  } else if (
+    command === "cycle" &&
+    key === "stage" &&
+    machine.kind === "marine"
+  ) {
+    if (!Number.isInteger(+v) || +v < 1 || +v > 3)
+      fail("Stage must be 1, 2 or 3");
+    chamber = +v;
   } else if (command === "soak" && key === "seconds") {
     if (+v < 1 || +v > 600) fail("Soak duration must be 1–600 seconds");
     seconds = +v;
@@ -126,7 +135,7 @@ switch (command) {
   case "soak":
   case "point": {
     const r = evaluate(machine, p, x);
-    const { cycle, cylinders, ...point } = r;
+    const { cycle, cylinders, steam, ...point } = r;
     const air = r.stream ? r.stream.ambient - 273.15 : p.ambient;
     const component = body(machine, p, r, air, 0, air);
     if (command === "soak") {
@@ -144,6 +153,16 @@ switch (command) {
           parameters: p,
           material: stock(machine, p),
           component,
+          ...(steam
+            ? {
+                steam: {
+                  ...steam,
+                  stages: steam.stages.map(
+                    ({ head, rear, effort, ...stage }) => stage,
+                  ),
+                },
+              }
+            : {}),
           ...(r.space ? { space: r.space, details: r.details } : point),
         },
         null,
@@ -159,7 +178,10 @@ switch (command) {
     break;
   }
   case "cycle": {
-    const rows = cycleTrace(machine, p, evaluate(machine, p, x));
+    const r = evaluate(machine, p, x);
+    const rows = r.steam
+      ? steamTrace(machine, p, r.rpm, r.torque, chamber - 1)
+      : cycleTrace(machine, p, r);
     if (!rows.length) fail("This machine has no thermodynamic chamber loop");
     csv(rows);
     break;

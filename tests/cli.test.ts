@@ -69,3 +69,15 @@ test("space CSV exports only relevant channels and separates molecule speeds fro
   assert.equal(run("point", "resistojet", "rpm=0").status, 1);
   assert.equal(run("molecules", "jet").status, 1);
 });
+test("steam path, individual cylinder indicators and compact point output", () => {
+  const stages = run("flow", "marine").stdout.trim().split("\n");
+  assert.equal(stages.length, 7);
+  assert.match(stages[0], /enthalpy_kJ_kg/);
+  const indicator = run("cycle", "marine", "stage=3").stdout.trim().split("\n");
+  assert.equal(indicator.length, 361);
+  assert.match(indicator[0], /rear_bar/);
+  assert.equal(run("cycle", "marine", "stage=4").status, 1);
+  const point = JSON.parse(run("point", "beam").stdout);
+  assert.equal(point.steam.closed, true);
+  assert.ok(!("head" in point.steam.stages[0]));
+});
