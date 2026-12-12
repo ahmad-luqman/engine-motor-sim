@@ -1210,6 +1210,63 @@ kbd {
   font: 12px var(--mono);
   color: var(--hot);
 }
+.machineSearch {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 9px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--stroke);
+  background: #101218;
+  color: var(--muted);
+  margin-bottom: 14px;
+}
+.machineSearch:focus-within {
+  border-color: var(--hot);
+}
+.machineSearch svg {
+  width: 16px;
+  height: 16px;
+}
+.machineSearch input {
+  background: transparent;
+  color: white;
+  font: inherit;
+  font-size: 13px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  min-width: 0;
+  flex: 1;
+}
+.machineSearch output {
+  font: 11px var(--mono);
+}
+.noMachines {
+  display: flex;
+  grid-column: 1/-1;
+  align-items: center;
+  justify-content: center;
+  min-height: 105px;
+  font-size: 13px;
+  color: var(--muted);
+  gap: 13px;
+}
+@media (max-width: 480px) {
+  .machineSearch input {
+    font-size: 12px;
+  }
+  .machineSearch output {
+    display: none;
+  }
+  .library .pills {
+    gap: 6px;
+  }
+  .library .pills button {
+    font-size: 11px;
+    padding: 9px;
+  }
+}
 .library .build {
   margin-left: auto;
   background: var(--hot);

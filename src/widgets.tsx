@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   X,
   ChevronDown,
+  Search,
   RotateCcw,
   SlidersHorizontal,
   Atom,
@@ -128,6 +129,51 @@ export function MachineIcon({ m }: { m: Machine }) {
     </svg>
   );
 }
+const searchTerms: Record<string, string> = {
+  steam: "rail railway train engine historical",
+  beam: "mill condenser historical",
+  marine: "ship compound engine historical",
+  "steam-turbine": "power plant engine historical",
+  fan: "airliner jet bypass",
+  jet: "jet",
+  prop: "airplane aircraft",
+  tp: "propeller aircraft",
+  ts: "helicopter",
+  ram: "jet",
+  ion: "electric solar xenon",
+  hall: "electric solar xenon",
+  sail: "sunlight photon",
+  resistojet: "water electric",
+  pmsm: "permanent magnet",
+  induction: "asynchronous",
+};
+function matches(item: Machine, query: string) {
+  const text = [
+    item.name,
+    item.id,
+    item.group,
+    item.kind,
+    searchTerms[item.id],
+    electric(item) ? "motor" : space(item) ? "spacecraft" : "engine",
+    item.kind === "petrol" ? "gasoline" : "",
+  ]
+    .join(" ")
+    .toLowerCase();
+  const tokens = text.split(/[^a-z0-9]+/);
+  return query
+    .trim()
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .every(
+      (word) =>
+        tokens.some((part) => part.startsWith(word)) ||
+        item.name
+          .toLowerCase()
+          .replace(/[^a-z0-9]/g, "")
+          .startsWith(word),
+    );
+}
+
 export function Library({
   m,
   choose,
@@ -138,12 +184,34 @@ export function Library({
   build: () => void;
 }) {
   const [filter, setFilter] = useState("All");
+  const [query, setQuery] = useState("");
+  const filtered = machines.filter(
+    (item) =>
+      (filter === "All" || item.group === filter) && matches(item, query),
+  );
   return (
     <div className="library">
+      <div className="machineSearch">
+        <Search />
+        <input
+          type="search"
+          placeholder="Search names, families or preset IDs"
+          aria-label="Search machines"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && filtered.length === 1) choose(filtered[0]);
+          }}
+        />
+        <output>
+          {filtered.length} of {machines.length}
+        </output>
+      </div>
       <div className="pills">
         {["All", ...new Set(machines.map((m) => m.group))].map((g) => (
           <button
             key={g}
+            aria-pressed={g === filter}
             className={g === filter ? "selected" : ""}
             onClick={() => setFilter(g)}
           >
@@ -155,21 +223,33 @@ export function Library({
         </button>
       </div>
       <div className="choices">
-        {machines
-          .filter((item) => filter === "All" || item.group === filter)
-          .map((item) => (
+        {!filtered.length && (
+          <div className="noMachines">
+            No matching machines.{" "}
             <button
-              key={item.id}
-              className={item === m ? "selected" : ""}
-              onClick={() => choose(item)}
+              className="text"
+              onClick={() => {
+                setQuery("");
+                setFilter("All");
+              }}
             >
-              <MachineIcon m={item} />
-              <span>
-                {item.name}
-                <small>{item.group}</small>
-              </span>
+              Reset search
             </button>
-          ))}
+          </div>
+        )}
+        {filtered.map((item) => (
+          <button
+            key={item.id}
+            className={item === m ? "selected" : ""}
+            onClick={() => choose(item)}
+          >
+            <MachineIcon m={item} />
+            <span>
+              {item.name}
+              <small>{item.group}</small>
+            </span>
+          </button>
+        ))}
       </div>
     </div>
   );

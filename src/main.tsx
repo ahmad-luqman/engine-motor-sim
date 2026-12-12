@@ -143,6 +143,18 @@ function App() {
     togglePanel(false);
     history.replaceState(null, "", "#" + item.id);
   }
+  useEffect(() => {
+    const navigate = () => {
+      const id = location.hash.slice(1);
+      const target = getMachine(id);
+      if (target.id === id && target.id !== m.id) {
+        setPage(0);
+        choose(target);
+      }
+    };
+    window.addEventListener("hashchange", navigate);
+    return () => window.removeEventListener("hashchange", navigate);
+  }, [m]);
   const save = () => {
     warn("");
     setName(m.name + " #" + (saved.length + 1));

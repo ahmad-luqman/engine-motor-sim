@@ -215,6 +215,28 @@ await withChrome(async (browser, base) => {
   await page.locator(".savedList>div").nth(2).waitFor();
   await page.locator(".savedList>div").nth(2).locator("button").first().click();
   assert.match(await text(".machine"), /V10/);
+  await click(".machine");
+  const search = page.getByRole("searchbox", { name: "Search machines" });
+  await search.fill("steam engine");
+  assert.equal(await page.locator(".choices button").count(), 4);
+  await search.fill("rocket");
+  assert.equal(await page.locator(".choices button").count(), 3);
+  await search.fill("no such machine");
+  await exact("Reset search");
+  assert.equal(await page.locator(".choices button").count(), machines.length);
+  await search.fill("train");
+  await search.press("Enter");
+  assert.match(await text(".machine"), /Locomotive/);
+  await title("Enable sound");
+  await exact("Steam cycle");
+  await check();
+  await title("Close");
+  await title("Mute sound");
+  await page.evaluate(() => {
+    window.location.hash = "beam";
+  });
+  await page.locator(".machine").filter({ hasText: "Watt" }).waitFor();
+  await check();
   for (const m of machines) {
     await click(".machine");
     await page.locator(".choices button").nth(machines.indexOf(m)).click();
