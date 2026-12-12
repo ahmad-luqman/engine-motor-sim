@@ -16,6 +16,7 @@ import {
 } from "./sim/catalog";
 import { steamStory, steamParts } from "./steamData";
 import { exhibitInfo, concept } from "./spaceData";
+import { pumpTable } from "./sim/newcomen";
 import { spaceTable } from "./sim/space";
 import { type Point, type Frame, sweep, initial } from "./sim/bench";
 import { mod, clamp } from "./sim/common";
@@ -28,8 +29,20 @@ import "./pages.css";
 import { usePlotLayout } from "./plotLayout";
 import { Composition, Instrument } from "./instruments";
 type Props = { m: Machine; p: Params; f: Frame; curve: Point[] };
-type Field = "power" | "torque" | "efficiency" | "thrust" | "fuel" | "rpm";
+type Field =
+  | "delivery_L_s"
+  | "steam_kg_s"
+  | "spray_kg_s"
+  | "power"
+  | "torque"
+  | "efficiency"
+  | "thrust"
+  | "fuel"
+  | "rpm";
 const units = {
+  delivery_L_s: "L/s",
+  steam_kg_s: "kg/s",
+  spray_kg_s: "kg/s",
   power: "kW",
   torque: "N·m",
   efficiency: "%",
@@ -38,6 +51,9 @@ const units = {
   rpm: "rpm",
 };
 const titles = {
+  delivery_L_s: "Water raised",
+  steam_kg_s: "Steam flow",
+  spray_kg_s: "Spray flow",
   power: "Power",
   torque: "Torque",
   efficiency: "Efficiency",
@@ -166,22 +182,26 @@ export function Dyno({
   save,
 }: Props & { saved: Setup[]; save: () => void }) {
   const flight = aviation(m);
-  const fields: Field[] = jet(m)
-    ? ["thrust", "power", "fuel", "efficiency"]
-    : m.kind === "turboshaft"
-      ? ["power", "torque", "fuel", "efficiency"]
-      : [
-          "torque",
-          "power",
-          "efficiency",
-          ...(combustionEngine(m) ? ["fuel" as const] : []),
-        ];
+  const pump = m.kind === "newcomen";
+  const fields: Field[] = pump
+    ? ["delivery_L_s", "power", "steam_kg_s", "spray_kg_s"]
+    : jet(m)
+      ? ["thrust", "power", "fuel", "efficiency"]
+      : m.kind === "turboshaft"
+        ? ["power", "torque", "fuel", "efficiency"]
+        : [
+            "torque",
+            "power",
+            "efficiency",
+            ...(combustionEngine(m) ? ["fuel" as const] : []),
+          ];
   const [metric, set] = useState<Field>(fields[0]),
     [comparison, compare] = useState<Setup>(),
     [index, select] = useState(60);
   const field = fields.includes(metric) ? metric : fields[0];
   const options = saved.filter(
     (item) =>
+      (item.id === "newcomen") === pump &&
       !space(getMachine(item.id)) &&
       aviation(getMachine(item.id)) === flight &&
       jet(getMachine(item.id)) === jet(m) &&
@@ -194,9 +214,10 @@ export function Dyno({
     [reference],
   );
   const rows = other ? [curve, other] : [curve];
-  const series = rows.map((c) => c.map((pt) => ({ x: pt.x, y: pt[field] })));
+  const series = rows.map((c) => c.map((pt) => ({ x: pt.x, y: pt[field]! })));
   const unit = units[field],
-    xUnit = flight ? "Mach" : "rpm";
+    xUnit = pump ? "cycles/min" : flight ? "Mach" : "rpm";
+  const precision = pump && unit === "kg/s" ? 3 : 1;
   const x = curve[index].x;
   return (
     <section className="page">
@@ -205,7 +226,12 @@ export function Dyno({
           className="text"
           onClick={() =>
             csv(
-              rows.flatMap((row, i) => row.map((pt) => ({ setup: i, ...pt }))),
+              rows.flatMap((row, i) =>
+                (pump ? pumpTable(row) : row).map((pt) => ({
+                  setup: i,
+                  ...pt,
+                })),
+              ),
               m.id + "-dyno",
             )
           }
@@ -217,12 +243,18 @@ export function Dyno({
       <div className="pageBody">
         <h1>
           <ChartSpline />
-          {flight ? "Flight envelope" : "Dynamometer"}
+          {pump
+            ? "Pumping capacity"
+            : flight
+              ? "Flight envelope"
+              : "Dynamometer"}
         </h1>
         <p>
-          {flight
-            ? "Sweep flight speed at the current altitude and throttle."
-            : "Steady shaft output at each commanded speed. The dynamometer replaces the external brake."}
+          {pump
+            ? "Compare cycle averages at different stroke rates. The pump assumes one complete lift per cycle at the selected head. Steam supply and valve capacity are unrestricted."
+            : flight
+              ? "Sweep flight speed at the current altitude and throttle."
+              : "Steady shaft output at each commanded speed. The dynamometer replaces the external brake."}
           {electric(m) && " Windings start at ambient temperature."}
         </p>
         <div className="chartControls">
@@ -259,7 +291,7 @@ export function Dyno({
         <div className="chartBox">
           <div className="legend">
             <b>
-              {fmt(x, flight ? 2 : 0)} {xUnit}
+              {fmt(x, flight ? 2 : pump ? 1 : 0)} {xUnit}
             </b>
             {series.map((row, i) => {
               const nearest = row.reduce((a, b) =>
@@ -268,14 +300,22 @@ export function Dyno({
               return (
                 <span key={i} style={{ color: colors[i] }}>
                   {i ? reference?.name : m.name} ·{" "}
-                  {x > row.at(-1)!.x ? "—" : fmt(nearest.y) + " " + unit}
+                  {x > row.at(-1)!.x
+                    ? "—"
+                    : fmt(nearest.y, precision) + " " + unit}
                 </span>
               );
             })}
           </div>
           <Plot
             series={series}
-            xLabel={flight ? "Flight Mach number" : "Shaft speed (rpm)"}
+            xLabel={
+              pump
+                ? "Stroke rate (cycles/min)"
+                : flight
+                  ? "Flight Mach number"
+                  : "Shaft speed (rpm)"
+            }
             yLabel={titles[field] + " (" + unit + ")"}
             index={index}
             select={select}
@@ -290,12 +330,13 @@ export function Dyno({
         </div>
         <div className="peaks">
           {fields.map((k) => {
-            const best = curve.reduce((a, b) => (b[k] > a[k] ? b : a));
+            const best = curve.reduce((a, b) => (b[k]! > a[k]! ? b : a));
             return (
               <div key={k}>
                 Peak {titles[k].toLowerCase()}
                 <b>
-                  {fmt(best[k])} {units[k]}
+                  {fmt(best[k]!, pump && units[k] === "kg/s" ? 3 : 1)}{" "}
+                  {units[k]}
                 </b>
                 at {fmt(best.x, flight ? 2 : 0)} {xUnit}
               </div>
@@ -303,9 +344,10 @@ export function Dyno({
           })}
         </div>
         <p>
-          Live point · {fmt(flight ? p.mach : f.r.rpm, flight ? 2 : 0)} {xUnit}.
-          The probe reads the nearest sampled point on each curve. Save a setup
-          to overlay it after tuning.
+          Live point ·{" "}
+          {fmt(pump ? p.rate : flight ? p.mach : f.r.rpm, flight ? 2 : 0)}{" "}
+          {xUnit}. The probe reads the nearest sampled point on each curve. Save
+          a setup to overlay it after tuning.
         </p>
       </div>
     </section>
@@ -510,6 +552,55 @@ function lessons({ m, p, f }: Props): Lesson[] {
   if (r.steam) {
     const s = r.steam,
       story = steamStory(m);
+    if (s.mine) {
+      const a = s.mine;
+      return [
+        [story.title, "F = (pₐᵢᵣ − p꜀ᵧₗ) A", story.history],
+        [
+          "Work per lift",
+          "W = (pₐᵢᵣ − p꜀ₒₗd) V",
+          "A pressure difference of " +
+            fmt((a.air - a.cold) / 1000) +
+            " kPa acts over " +
+            fmt(a.area, 3) +
+            " m². The resulting force of " +
+            fmt(a.force / 1000, 2) +
+            " kN drives a 1.5 m stroke. The indicator encloses " +
+            fmt(a.work / 1000, 2) +
+            " kJ.",
+        ],
+        [
+          "Reheating the wall",
+          "Q = m c ΔT",
+          "Condensation cools the cylinder. At the selected wall depth, reheating the metal takes " +
+            fmt(a.reheating / 1000, 2) +
+            " kJ per cycle. This consumes another " +
+            fmt(a.extra, 3) +
+            " kg of steam. Set cyclic wall depth to zero to isolate this penalty.",
+        ],
+        [
+          "Raising water",
+          "P = ρ g H Qᵥ",
+          "At " +
+            fmt(a.rate, 0) +
+            " cycles per minute, the useful power is " +
+            fmt(r.power / 1000, 2) +
+            " kW. With a lift of " +
+            fmt(a.lift, 0) +
+            " m, that raises " +
+            fmt((a.delivery * a.rate * 1000) / 60, 2) +
+            " litres per second on average. The model adjusts equivalent pump displacement to use this work.",
+        ],
+        [
+          "Water balance",
+          "ṁ drain = ṁ steam + ṁ spray",
+          "Freshwater enters the boiler at room temperature. The cold spray mixes with condensate, leaving together at " +
+            fmt(s.outlet.T - 273.15) +
+            "°C. The mine water travels through a separate pump. The model neglects air leaks, friction beyond the linkage factor and finite valve capacity.",
+        ],
+        ...wall,
+      ];
+    }
     return [
       [
         story.title,
@@ -774,19 +865,22 @@ const propLesson: Lesson = [
 ];
 export function Learn(props: Props) {
   const { m, f } = props;
-  const link = steamEngine(m)
-    ? "https://iapws.org/technical-guidance/release/IF97-Rev"
-    : m.kind === "rotary"
-      ? "https://purehost.bath.ac.uk/ws/portalfiles/portal/312063864/300087732_Redacted.pdf#page=74"
-      : piston(m)
-        ? "https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/engine-thermodynamic-analysis/"
-        : m.kind === "stirling"
-          ? "https://people.ohio.edu/urieli/stirling/isothermal/Schmidt.html"
-          : electric(m)
-            ? m.kind === "induction"
-              ? "https://www.mathworks.com/help/simscape-electrical/ref/simplifiedinductionmotor.html"
-              : "https://ctms.engin.umich.edu/CTMS/index.php?example=MotorSpeed&section=SystemModeling"
-            : "https://www.grc.nasa.gov/www/k-12/airplane/thsum.html";
+  const link =
+    m.kind === "newcomen"
+      ? "https://collection.sciencemuseumgroup.org.uk/objects/co50900/newcomen-atmospheric-engine"
+      : steamEngine(m)
+        ? "https://iapws.org/technical-guidance/release/IF97-Rev"
+        : m.kind === "rotary"
+          ? "https://purehost.bath.ac.uk/ws/portalfiles/portal/312063864/300087732_Redacted.pdf#page=74"
+          : piston(m)
+            ? "https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/engine-thermodynamic-analysis/"
+            : m.kind === "stirling"
+              ? "https://people.ohio.edu/urieli/stirling/isothermal/Schmidt.html"
+              : electric(m)
+                ? m.kind === "induction"
+                  ? "https://www.mathworks.com/help/simscape-electrical/ref/simplifiedinductionmotor.html"
+                  : "https://ctms.engin.umich.edu/CTMS/index.php?example=MotorSpeed&section=SystemModeling"
+                : "https://www.grc.nasa.gov/www/k-12/airplane/thsum.html";
   return (
     <section className="page">
       <div className="pageTop">
@@ -959,9 +1053,12 @@ export function partInfo(part: string, m: Machine) {
 
 import type { RecordPoint } from "./sim/recorder";
 export function History({ rows, m }: { rows: RecordPoint[]; m: Machine }) {
-  const samples = space(m)
-    ? spaceTable(initial(m, defaults(m)).r.space!, rows, true)
-    : undefined;
+  const samples =
+    m.kind === "newcomen"
+      ? pumpTable(rows, true)
+      : space(m)
+        ? spaceTable(initial(m, defaults(m)).r.space!, rows, true)
+        : undefined;
   const fields: (keyof RecordPoint)[] = samples
     ? (Object.keys(samples[0] ?? {}).filter(
         (k) => k !== "time_s",
@@ -1040,6 +1137,9 @@ export function History({ rows, m }: { rows: RecordPoint[]; m: Machine }) {
       .replace("temperature · C", "winding · °C")
       .replace(/ · C$/, " · °C")
       .replace(" · kg_s", " · kg/s")
+      .replace(" · L_s", " · L/s")
+      .replace("cycles · min", "cycles/min")
+      .replace(" · deg", " · °")
       .replace(" · m_s", " · m/s")
       .replace(" · um", " · µm")
       .replace(" · uN", " · µN")

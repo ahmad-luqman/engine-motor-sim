@@ -81,6 +81,34 @@ export function stageForPart(part: string) {
   return undefined;
 }
 export const steamParts: Record<string, string> = {
+  "Arch beam":
+    "Each chain wraps around a curved head, keeping its rod vertical as the beam moves.",
+  "Piston chain":
+    "The piston pulls down on the beam when the pressure under it falls.",
+  "Pump chain":
+    "The opposite chain pulls up on the water pump during the power stroke.",
+  "Engine house":
+    "A masonry pier carries the bearing. Pump and cylinder loads act on opposite arms.",
+  "Open cylinder":
+    "The top face of the piston stays open to the atmosphere. Condensing steam below the piston lets air pressure drive the stroke.",
+  "Atmospheric piston":
+    "The pressure difference between the air above and the steam below produces the indicated force.",
+  "Injection tank":
+    "Cool water from this reservoir is used to condense steam in the cylinder.",
+  "Cold spray":
+    "Water takes up heat from the steam, reducing the pressure in the cylinder.",
+  "Steam valve":
+    "Steam enters when the pump rods descend. Its pressure approximately balances the air above the piston.",
+  "Warm drain":
+    "Condensate and injection water leave together carrying heat from the cylinder.",
+  "Lift pump":
+    "The rising rod displaces water. The model assumes an equivalent pump sized for the selected lift height.",
+  "Pump rod":
+    "The weight of this rod raises the steam piston on the return stroke.",
+  "Delivery spout":
+    "Raised water flows out during the power stroke. This water is separate from the steam circuit.",
+  "Water trough":
+    "This receives the raised water. The selected height is the full lift from the underground source.",
   Boiler:
     "Heat brings the pressurized water to saturation. Further heat changes liquid to vapor and can superheat the vapor.",
   "Pressure gauge":

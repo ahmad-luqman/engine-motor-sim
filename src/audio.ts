@@ -1,3 +1,4 @@
+import { pumpMotion } from "./sim/newcomen";
 import { enabled } from "./sim/thermal";
 import {
   electric,
@@ -67,13 +68,14 @@ export class Sound {
       this.tones.push(o);
     }
   }
-  update(m: Machine, p: Params, r: Result, play: boolean) {
+  update(m: Machine, p: Params, r: Result, play: boolean, angle = 0) {
     const c = this.ctx,
       t = c.currentTime,
       jet = turbine(m),
       e = electric(m);
     const steam = r.steam,
       reciprocating = steam && steam.stages.length > 0;
+    const pump = steam?.mine && pumpMotion(steam.mine, angle);
     const beats = reciprocating ? (2 * m.n * r.rpm) / 60 : 0;
     const amplitude = reciprocating
       ? (steam.closed ? 0.76 : 2.86) * Math.min(1, Math.sqrt(steam.mass / 0.32))
@@ -139,31 +141,43 @@ export class Sound {
       ),
     );
     this.noise.gain.setTargetAtTime(
-      steam
-        ? reciprocating
-          ? 0.074 + (35 / 128) * amplitude
-          : 0.41
-        : jet
-          ? 1.4
-          : e
-            ? 0.045
-            : 0.48,
+      pump
+        ? pump.spray
+          ? 0.96
+          : pump.rise
+            ? 0.46
+            : 0.17 + 0.14 * Math.sin(Math.PI * pump.part)
+        : steam
+          ? reciprocating
+            ? 0.074 + (35 / 128) * amplitude
+            : 0.41
+          : jet
+            ? 1.4
+            : e
+              ? 0.045
+              : 0.48,
       t,
       0.05,
     );
     this.filter.frequency.setTargetAtTime(
-      steam
-        ? reciprocating
-          ? 1090 + Math.min(hz * 56, 1630)
-          : 2270
-        : jet
-          ? 1250 + p.throttle * 35
-          : 150 + hz * 4,
+      pump
+        ? pump.spray
+          ? 2610
+          : pump.rise
+            ? 1400
+            : 620
+        : steam
+          ? reciprocating
+            ? 1090 + Math.min(hz * 56, 1630)
+            : 2270
+          : jet
+            ? 1250 + p.throttle * 35
+            : 150 + hz * 4,
       t,
       0.04,
     );
     this.output.gain.setTargetAtTime(
-      play && (r.rpm || r.fuel)
+      play && (r.rpm || r.fuel || pump)
         ? (jet || e ? 0.055 : 0.145) * (0.32 + (p.throttle ?? 60) / 150)
         : 0,
       t,

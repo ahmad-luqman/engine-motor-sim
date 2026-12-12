@@ -316,6 +316,7 @@ function App() {
           p,
           frame.current.r,
           play && audio && !space(m) && !document.hidden,
+          frame.current.angle,
         );
       }
       id = requestAnimationFrame(tick);

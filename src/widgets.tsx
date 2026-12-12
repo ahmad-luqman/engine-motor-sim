@@ -42,6 +42,7 @@ import {
 import { spaceAxis, spaceColumns, spaceTable } from "./sim/space";
 import { spaceChannels } from "./spaceData";
 import { enabled } from "./sim/thermal";
+import { pumpTrace } from "./sim/newcomen";
 import { cycleTrace } from "./sim/traces";
 import type { Frame, Point } from "./sim/bench";
 import { mod, clamp } from "./sim/common";
@@ -131,6 +132,7 @@ export function MachineIcon({ m }: { m: Machine }) {
 }
 const searchTerms: Record<string, string> = {
   steam: "rail railway train engine historical",
+  newcomen: "atmospheric early mine historical water pump",
   beam: "mill condenser historical",
   marine: "ship compound engine historical",
   "steam-turbine": "power plant engine historical",
@@ -506,84 +508,125 @@ export function Telemetry({
     cyclic = cycle.length > 0 && !aviation(m);
   const axis = r.space && spaceAxis(m, p);
   const columns = r.space && spaceColumns(r.space);
-  const index = axis
-    ? Math.round(
-        ((axis.value - axis.min) / (axis.max - axis.min)) * (curve.length - 1),
-      )
-    : cyclic
-      ? Math.floor(mod(f.angle, cycle.length))
-      : Math.round(
-          clamp((aviation(m) ? p.mach : r.rpm) / curve.at(-1)!.x) * 120,
-        );
-  const data = cyclic ? cycle : curve;
-  const metrics = columns
-    ? spaceChannels(m)
-        .slice(0, 4)
-        .map(
-          ([key, label, unit], i) =>
-            [
-              [Atom, Wind, Zap, ChartNoAxesCombined][i],
-              label,
-              columns[key]!,
-              unit,
-              curve.map((row) => row[key]!),
-            ] as const,
+  const pump = r.steam?.mine && pumpTrace(r.steam.mine);
+  const index = pump
+    ? Math.floor(mod(f.angle, 360))
+    : axis
+      ? Math.round(
+          ((axis.value - axis.min) / (axis.max - axis.min)) *
+            (curve.length - 1),
         )
-    : jet(m)
-      ? ([
-          [
-            Wind,
-            "Net thrust",
-            r.thrust / 1000,
-            "kN",
-            curve.map((v) => v.thrust / 1000),
-          ],
-          [Flame, "Fuel flow", r.fuel * 3600, "kg/h", curve.map((v) => v.fuel)],
-          [
-            Zap,
-            m.kind === "prop" || m.kind === "turboprop"
-              ? "Shaft power"
-              : "Useful power",
-            r.power / 1000,
-            "kW",
-            curve.map((v) => v.power),
-          ],
-          [
-            ChartNoAxesCombined,
-            "Efficiency",
-            r.efficiency * 100,
-            "%",
-            curve.map((v) => v.efficiency),
-          ],
-        ] as const)
-      : ([
-          [Gauge, "Speed", r.rpm, "RPM", data.map((v) => v.rpm)],
-          [Orbit, "Torque", r.torque, "N·m", data.map((v) => v.torque)],
-          [Zap, "Power", r.power / 1000, "kW", data.map((v) => v.power)],
-          cyclic
-            ? ([
-                Activity,
-                steamEngine(m)
-                  ? m.kind === "marine"
-                    ? "HP head"
-                    : "Head end"
-                  : piston(m)
-                    ? "Cylinder 1"
-                    : m.kind === "rotary"
-                      ? "Face 1"
-                      : "Pressure",
-                cycle[index].pressure,
-                "bar",
-                cycle.map((v) => v.pressure),
-              ] as const)
-            : ([
-                ChartNoAxesCombined,
-                "Efficiency",
-                r.efficiency * 100,
-                "%",
-                curve.map((v) => v.efficiency),
-              ] as const),
-        ] as const);
+      : cyclic
+        ? Math.floor(mod(f.angle, cycle.length))
+        : Math.round(
+            clamp((aviation(m) ? p.mach : r.rpm) / curve.at(-1)!.x) * 120,
+          );
+  const data = cyclic ? cycle : curve;
+  const metrics = pump
+    ? ([
+        [
+          Gauge,
+          "Cylinder",
+          pump[index].pressure_kPa,
+          "kPa",
+          pump.map((t) => t.pressure_kPa),
+        ],
+        [
+          Activity,
+          "Down force",
+          pump[index].force_kN,
+          "kN",
+          pump.map((t) => t.force_kN),
+        ],
+        [
+          Waves,
+          "Water flow",
+          pump[index].delivery_L_s,
+          "L/s",
+          pump.map((t) => t.delivery_L_s),
+        ],
+        [
+          Zap,
+          "Lift power",
+          pump[index].hydraulic_kW,
+          "kW",
+          pump.map((t) => t.hydraulic_kW),
+        ],
+      ] as const)
+    : columns
+      ? spaceChannels(m)
+          .slice(0, 4)
+          .map(
+            ([key, label, unit], i) =>
+              [
+                [Atom, Wind, Zap, ChartNoAxesCombined][i],
+                label,
+                columns[key]!,
+                unit,
+                curve.map((row) => row[key]!),
+              ] as const,
+          )
+      : jet(m)
+        ? ([
+            [
+              Wind,
+              "Net thrust",
+              r.thrust / 1000,
+              "kN",
+              curve.map((v) => v.thrust / 1000),
+            ],
+            [
+              Flame,
+              "Fuel flow",
+              r.fuel * 3600,
+              "kg/h",
+              curve.map((v) => v.fuel),
+            ],
+            [
+              Zap,
+              m.kind === "prop" || m.kind === "turboprop"
+                ? "Shaft power"
+                : "Useful power",
+              r.power / 1000,
+              "kW",
+              curve.map((v) => v.power),
+            ],
+            [
+              ChartNoAxesCombined,
+              "Efficiency",
+              r.efficiency * 100,
+              "%",
+              curve.map((v) => v.efficiency),
+            ],
+          ] as const)
+        : ([
+            [Gauge, "Speed", r.rpm, "RPM", data.map((v) => v.rpm)],
+            [Orbit, "Torque", r.torque, "N·m", data.map((v) => v.torque)],
+            [Zap, "Power", r.power / 1000, "kW", data.map((v) => v.power)],
+            cyclic
+              ? ([
+                  Activity,
+                  steamEngine(m)
+                    ? m.kind === "marine"
+                      ? "HP head"
+                      : "Head end"
+                    : piston(m)
+                      ? "Cylinder 1"
+                      : m.kind === "rotary"
+                        ? "Face 1"
+                        : "Pressure",
+                  cycle[index].pressure,
+                  "bar",
+                  cycle.map((v) => v.pressure),
+                ] as const)
+              : ([
+                  ChartNoAxesCombined,
+                  "Efficiency",
+                  r.efficiency * 100,
+                  "%",
+                  curve.map((v) => v.efficiency),
+                ] as const),
+          ] as const);
   return (
     <section className="telemetry">
       <div className="panelTitle">
@@ -605,8 +648,8 @@ export function Telemetry({
             className="text"
             onClick={() =>
               csv(
-                r.space ? spaceTable(r.space, curve) : data,
-                m.id + (cyclic ? "-cycle" : "-sweep"),
+                pump ?? (r.space ? spaceTable(r.space, curve) : data),
+                m.id + (cyclic || pump ? "-cycle" : "-sweep"),
               )
             }
           >
@@ -622,11 +665,13 @@ export function Telemetry({
             key={label}
             onClick={open}
             title={
-              axis
-                ? "Sweep · " + axis.label
-                : cyclic
-                  ? "Instantaneous cycle traces · mean shaft readings"
-                  : "Steady sweep at ambient temperature"
+              pump
+                ? "Instantaneous readings over one pump cycle"
+                : axis
+                  ? "Sweep · " + axis.label
+                  : cyclic
+                    ? "Instantaneous cycle traces · mean shaft readings"
+                    : "Steady sweep at ambient temperature"
             }
           >
             <div>

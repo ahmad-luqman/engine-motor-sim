@@ -210,3 +210,32 @@
 .rotating .readings {
   margin-top: 12px;
 }
+.pumpEvents {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin: 18px 0 14px;
+}
+.pumpEvents button {
+  border: 1px solid var(--stroke);
+  padding: 11px 5px;
+  font-size: 12px;
+  border-radius: 7px;
+  gap: 6px;
+  color: #d0e0e8;
+}
+.pumpEvents span {
+  font: 11px var(--mono);
+  color: var(--hot);
+}
+.pumpStroke p {
+  margin: 12px 0;
+}
+@media (max-width: 620px) {
+  .pumpEvents {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .pumpEvents button {
+    font-size: 11px;
+  }
+}

@@ -1,3 +1,4 @@
+import { PumpPanel, PumpStroke } from "./pumpLab";
 import { Range } from "./range";
 import { useMemo, useState } from "react";
 import {
@@ -61,6 +62,7 @@ export const stageName = (i: number, count: number) =>
     : ["High pressure", "Intermediate", "Low pressure"][i];
 export function SteamPanel({ m, p, f, open }: Props & { open: () => void }) {
   const s = f.r.steam!;
+  if (s.mine) return <PumpPanel f={f} open={open} />;
   return (
     <section className="steamPanel">
       <h3>
@@ -660,13 +662,18 @@ export function SteamLab({
 }: Props & { start?: number; inspect: (a: number) => void }) {
   const s = f.r.steam!;
   const [page, set] = useState(
-    start !== undefined && s.stages.length ? "Cylinder ends" : "Water path",
+    s.mine
+      ? "Pump stroke"
+      : start !== undefined && s.stages.length
+        ? "Cylinder ends"
+        : "Water path",
   );
   return (
     <div className="steamLab">
       <div className="labHeader">
         <strong>
-          {m.name} · {fmt(f.r.rpm, 0)} rpm
+          {m.name} ·{" "}
+          {s.mine ? s.mine.rate + " cycles/min" : fmt(f.r.rpm, 0) + " rpm"}
         </strong>
         <button
           className="text"
@@ -678,7 +685,7 @@ export function SteamLab({
       </div>
       <div className="pills">
         {[
-          "Water path",
+          s.mine ? "Pump stroke" : "Water path",
           "Boiling",
           ...(s.stages.length ? ["Cylinder ends", "Flywheel"] : []),
           "Energy",
@@ -692,7 +699,9 @@ export function SteamLab({
           </button>
         ))}
       </div>
-      {page === "Water path" ? (
+      {page === "Pump stroke" && s.mine ? (
+        <PumpStroke a={s.mine} angle={f.angle} inspect={inspect} />
+      ) : page === "Water path" ? (
         <WaterPath s={s} />
       ) : page === "Boiling" ? (
         <Boiling s={s} m={m} />
@@ -713,12 +722,27 @@ export function SteamLab({
                 </div>
               ))}
           </div>
-          <code>Q̇ boiler + Ẇ pump = Ẇ shaft + Q̇ rejected + losses</code>
-          <p>
-            The shaft dynamometer reads gross output. Subtract feed pump work to
-            obtain net output. Heat supplied to water excludes losses from the
-            external heat source.
-          </p>
+          {s.mine ? (
+            <>
+              <code>Q̇ boiler = P lift + Q̇ drain + losses</code>
+              <p>
+                The steam filling the cylinder weighs {fmt(s.mine.charge, 3)}{" "}
+                kg. Reheating the cooled metal condenses another{" "}
+                {fmt(s.mine.extra, 3)} kg each cycle. Set cyclic wall depth to
+                zero to isolate the cost of reheating. The spray and condensate
+                mix in the warm drain.
+              </p>
+            </>
+          ) : (
+            <>
+              <code>Q̇ boiler + Ẇ pump = Ẇ shaft + Q̇ rejected + losses</code>
+              <p>
+                The shaft dynamometer reads gross output. Subtract feed pump
+                work to obtain net output. Heat supplied to water excludes
+                losses from the external heat source.
+              </p>
+            </>
+          )}
         </>
       ) : (
         <Indicator m={m} p={p} f={f} start={start ?? 0} inspect={inspect} />

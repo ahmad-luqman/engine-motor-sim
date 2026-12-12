@@ -218,7 +218,7 @@ await withChrome(async (browser, base) => {
   await click(".machine");
   const search = page.getByRole("searchbox", { name: "Search machines" });
   await search.fill("steam engine");
-  assert.equal(await page.locator(".choices button").count(), 4);
+  assert.equal(await page.locator(".choices button").count(), 5);
   await search.fill("rocket");
   assert.equal(await page.locator(".choices button").count(), 3);
   await search.fill("no such machine");
@@ -259,16 +259,32 @@ await withChrome(async (browser, base) => {
       await check();
       await exact("Explore steam");
       await check();
-      assert.equal(
-        await page.locator(".steamStates button").count(),
-        m.kind === "marine" ? 6 : 4,
-      );
-      await page.locator(".steamStates button").last().click();
+      if (m.kind === "newcomen") {
+        await page
+          .getByRole("button", { name: "Water injection", exact: true })
+          .click();
+        await page.getByRole("button", { name: "Travel", exact: true }).click();
+        assert.match(await text(".pumpStroke"), /Rod · 0.00 m/);
+        await exact("Indicator");
+        await page
+          .getByRole("button", { name: "Pump lift", exact: true })
+          .click();
+        await exact("Delivery");
+      } else {
+        assert.equal(
+          await page.locator(".steamStates button").count(),
+          m.kind === "marine" ? 6 : 4,
+        );
+        await page.locator(".steamStates button").last().click();
+      }
       const [file] = await Promise.all([
         page.waitForEvent("download"),
         exact("Stations CSV"),
       ]);
-      assert.match(await readFile(await file.path(), "utf8"), /Exhaust/);
+      assert.match(
+        await readFile(await file.path(), "utf8"),
+        m.kind === "newcomen" ? /Mixed drain/ : /Exhaust/,
+      );
       await exact("Boiling");
       await page.getByRole("slider", { name: "Heat added" }).press("Home");
       assert.match(await text(".vaporRatio"), /0.00%/);
@@ -276,7 +292,20 @@ await withChrome(async (browser, base) => {
       assert.match(await text(".vaporRatio"), /100.00%/);
       await exact("Energy");
       await check();
-      if (m.kind !== "steamTurbine") {
+      if (m.kind === "newcomen") {
+        await exact("Pump stroke");
+        await page
+          .getByRole("button", { name: "Water injection", exact: true })
+          .click();
+        await exact("View phase in 3D");
+        assert.equal(await page.getByLabel("Cycle phase").inputValue(), "162");
+        assert.match(await text(".steamPanel"), /Water injection/);
+        await title("Step 5°");
+        assert.equal(await page.getByLabel("Cycle phase").inputValue(), "167");
+        await exact("History");
+        await check();
+        await title("Close");
+      } else if (m.kind !== "steamTurbine") {
         await page
           .getByRole("dialog")
           .getByRole("button", { name: "Flywheel", exact: true })

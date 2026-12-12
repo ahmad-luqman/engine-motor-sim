@@ -17,6 +17,7 @@ import {
   type Machine,
   type Params,
 } from "./sim/catalog";
+import { pumpMotion } from "./sim/newcomen";
 import { SteamPanel } from "./steamLab";
 import { steamPhase, stageForPart, marineDials } from "./steamData";
 import { concept } from "./spaceData";
@@ -628,7 +629,11 @@ export function Maps({
   const values = f.r.steam
     ? [
         ["Supply", fmt(deg(f.r.steam.inlet.T)) + "°C", hot],
-        ["Exhaust", fmt(deg(f.r.steam.outlet.T)) + "°C", cool],
+        [
+          f.r.steam.mine ? "Drain" : "Exhaust",
+          fmt(deg(f.r.steam.outlet.T)) + "°C",
+          cool,
+        ],
       ]
     : orbit
       ? [
@@ -763,6 +768,27 @@ export function Probe({
   );
   if (r.steam) {
     const water = r.steam;
+    if (water.mine) {
+      const a = water.mine,
+        stroke = pumpMotion(a, f.angle);
+      if (part === "Boiler" || part === "Steam supply")
+        return tag("Steam", fmt(deg(water.inlet.T)) + "°C");
+      if (part === "Warm drain")
+        return tag("Drain", fmt(deg(water.outlet.T)) + "°C");
+      if (part === "Cold spray" || part === "Injection tank")
+        return tag("Spray", fmt(a.injection, 2) + " kg/cycle");
+      if (part === "Open cylinder")
+        return tag(stroke.phase, fmt(stroke.pressure / 1000) + " kPa");
+      if (part === "Atmospheric piston")
+        return tag(stroke.phase, fmt(stroke.force / 1000) + " kN");
+      if (
+        ["Delivery spout", "Water trough", "Lift pump", "Pump rod"].includes(
+          part,
+        )
+      )
+        return tag("Delivery", fmt(stroke.flow * 1000) + " L/s");
+      return tag(stroke.phase, fmt(a.rate, 0) + " cycles/min");
+    }
     const stage = stageForPart(part);
     if (stage !== undefined && water.stages[stage]) {
       if (marineDials.includes(part))

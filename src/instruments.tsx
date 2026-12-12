@@ -52,9 +52,16 @@ export function Instrument({ f }: { f: Frame }) {
   const generation = r.power < 0;
   const items = r.steam
     ? [
-        { name: "Shaft output", value: r.power },
         {
-          name: r.steam.closed ? "Condenser" : "Exhaust",
+          name: r.steam.mine ? "Hydraulic output" : "Shaft output",
+          value: r.power,
+        },
+        {
+          name: r.steam.mine
+            ? "Warm drain"
+            : r.steam.closed
+              ? "Condenser"
+              : "Exhaust",
           value: r.steam.rejected,
         },
         { name: "Mechanical loss", value: r.steam.loss },
@@ -91,11 +98,13 @@ export function Instrument({ f }: { f: Frame }) {
         ))}
       </div>
       <p>
-        {r.steam
-          ? "Total input includes heat delivered to the water and the external pump drive. This bar shows where that energy goes."
-          : generation
-            ? "The load drives the shaft. Electrical return requires net export at the terminals."
-            : "The electrical drive supplies shaft output, winding heat and mechanical losses."}{" "}
+        {r.steam?.mine
+          ? "The boiler supplies heat. Water carries away most of that energy in the warm drain. Pump and linkage losses reduce the usable lift."
+          : r.steam
+            ? "Total input includes heat delivered to the water and the external pump drive. This bar shows where that energy goes."
+            : generation
+              ? "The load drives the shaft. Electrical return requires net export at the terminals."
+              : "The electrical drive supplies shaft output, winding heat and mechanical losses."}{" "}
         {!r.steam &&
           "These readings exclude changes in stored magnetic energy."}
       </p>
