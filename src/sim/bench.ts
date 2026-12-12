@@ -1,0 +1,112 @@
+import {
+  aviation,
+  electric,
+  piston,
+  displacement,
+  type Params,
+  type Machine,
+} from "./catalog";
+import { clamp, rpmRad, mod, type Result } from "./common";
+import { motor } from "./electric";
+import { combustion, stirling } from "./thermal";
+import { flight } from "./flight";
+export function evaluate(m: Machine, p: Params, x: number, temp = p.ambient) {
+  if (aviation(m)) return flight(m, { ...p, mach: x });
+  if (electric(m)) return motor(m, p, x, temp);
+  return m.kind === "stirling" ? stirling(m, p, x) : combustion(m, p, x);
+}
+export function sweep(m: Machine, p: Params) {
+  const max = aviation(m)
+    ? m.kind === "ramjet"
+      ? 3.5
+      : m.kind === "turbojet"
+        ? 2
+        : m.kind === "turbofan"
+          ? 0.95
+          : 0.65
+    : m.limit;
+  return Array.from({ length: 121 }, (_, i) => {
+    const x = (max * i) / 120;
+    const { torque, power, efficiency, fuel, thrust, rpm } = evaluate(m, p, x);
+    return {
+      x,
+      torque,
+      power: power / 1000,
+      efficiency: efficiency * 100,
+      fuel: fuel * 3600,
+      thrust,
+      rpm,
+    };
+  });
+}
+export type Point = ReturnType<typeof sweep>[number];
+export type Frame = {
+  r: Result;
+  time: number;
+  angle: number;
+  temp: number;
+  load: number;
+};
+export const initial = (m: Machine, p: Params): Frame => {
+  const r = evaluate(
+    m,
+    p,
+    aviation(m)
+      ? p.mach
+      : m.kind === "induction"
+        ? (p.freq * 50) / p.pairs
+        : m.limit * 0.26,
+  );
+  return { r, time: 0, angle: 387, temp: p.ambient ?? 25, load: 0 };
+};
+export function brake(m: Machine, p: Params, rpm: number) {
+  const nominal = piston(m)
+    ? displacement(m, p) * 90
+    : m.kind === "stirling"
+      ? 25
+      : m.kind === "induction"
+        ? 40
+        : m.kind === "pmsm"
+          ? 110
+          : 7;
+  return ((nominal * p.load) / 100) * (0.16 + 4.7 * (rpm / m.limit) ** 2);
+}
+export function advance(
+  m: Machine,
+  p: Params,
+  frame: Frame,
+  seconds: number,
+  slow: number,
+): Frame {
+  let { r, time, angle, temp, load } = frame;
+  if (aviation(m)) {
+    r = flight(m, p);
+    angle += r.rpm * 6 * seconds * slow;
+  } else {
+    const e = electric(m),
+      steps = Math.max(1, Math.ceil(seconds * (e ? 2000 : 160))),
+      dt = seconds / steps;
+    let speed = r.rpm;
+    for (let i = 0; i < steps; i++) {
+      r = e ? motor(m, p, speed, temp, r.current, dt) : evaluate(m, p, speed);
+      load = brake(m, p, speed);
+      const starter =
+        piston(m) && p.throttle > 0 && speed < 500
+          ? displacement(m, p) * 25
+          : 0;
+      const next = clamp(
+        speed + (dt * (r.torque - load + starter)) / (p.inertia * rpmRad),
+        0,
+        m.limit * 1.2,
+      );
+      angle += (speed + next) * 3 * dt * slow;
+      speed = next;
+      if (e)
+        temp +=
+          (dt * (r.heat - p.cool * (temp - p.ambient))) /
+          (m.kind === "pmsm" || m.kind === "induction" ? 15000 : 1800);
+    }
+    r = e ? motor(m, p, speed, temp, r.current, 0) : evaluate(m, p, speed);
+  }
+  return { time: time + seconds, angle: mod(angle, 720), r, temp, load };
+}
