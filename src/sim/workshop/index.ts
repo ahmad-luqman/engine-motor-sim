@@ -4,11 +4,14 @@ import { validateBench } from "./report";
 import { pumps } from "./slices/pumps";
 import { turbines } from "./slices/turbines";
 import { linkages } from "./slices/linkages";
+import { pistons } from "./slices/pistons";
 import { motors } from "./slices/motors";
 import { drives } from "./slices/drives";
 import { propulsion } from "./slices/propulsion";
 import { physics } from "./slices/physics";
+import { steam } from "./slices/steam";
 import { systems } from "./slices/systems";
+import { cycles } from "./slices/cycles";
 import { benchDefaults, type Bench, type Params } from "./types";
 export { validateBench, plotTable, benchReport } from "./report";
 
@@ -17,11 +20,14 @@ export const benches: Bench[] = [
   ...pumps,
   ...turbines,
   ...linkages,
+  ...pistons,
   ...motors,
   ...drives,
   ...propulsion,
   ...physics,
+  ...steam,
   ...systems,
+  ...cycles,
 ];
 
 export const benchById = (id: string) => benches.find((b) => b.id === id);
