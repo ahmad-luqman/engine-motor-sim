@@ -5,7 +5,14 @@ import {
   mapWidth,
   type Metric,
 } from "./mapSpec";
-import { readRoad, writeRoad, type RoadInput, type RoadPlan } from "./roadPlan";
+import {
+  checkCrown,
+  readRoad,
+  vehicle,
+  writeRoad,
+  type RoadInput,
+  type RoadPlan,
+} from "./roadPlan";
 export { numeric } from "./setup";
 import { defaults, type Machine, type Params } from "./catalog";
 import { defaultsV1 } from "./defaultsV1";
@@ -32,7 +39,9 @@ export type Experiment = {
   active?: "b";
   lab?: "balance" | "road" | "map" | "drive";
   winding?: number;
+  crown?: number; // mean crown temperature at bench start, °C
   cell?: number;
+  at?: number; // elapsed seconds on a road overlay
   metric?: Metric;
   projection?: "torque";
   road?: RoadPlan;
@@ -175,6 +184,22 @@ export function decodeExperiment(fragment: string): Experiment {
       case "winding":
         e.winding = checkWinding(m, numeric(key, value));
         break;
+      case "crown":
+        if (!experiments(m).road || other || query.has("lab"))
+          throw Error(
+            "Initial crown temperature requires a single four-stroke bench engine.",
+          );
+        e.crown = checkCrown(numeric(key, value));
+        break;
+      case "at":
+        if (!e.road || query.get("lab") !== "map" || query.has("cell"))
+          throw Error(
+            "Select a drive time on a road map instead of a grid cell.",
+          );
+        e.at = numeric(key, value);
+        if (e.at < 0 || e.at > vehicle.maxTime_s)
+          throw Error("Drive time must be between 0 and 60 seconds.");
+        break;
       case "metric":
       case "cell":
       case "projection": {
@@ -254,9 +279,11 @@ export function encodeExperiment(e: Experiment) {
     "active",
     "lab",
     "cell",
+    "at",
     "metric",
     "projection",
     "winding",
+    "crown",
     "rpm",
     "start",
     "angle",

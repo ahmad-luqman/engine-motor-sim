@@ -474,12 +474,89 @@ await withChrome(async (browser, base) => {
     await button("Torque axis").getAttribute("aria-pressed"),
     "true",
   );
-  await page.goto(base + "#i4?v=1&d=1&lab=road&throttle=100&grade=4&trip=300");
+  await page.goto(
+    base + "#i4?v=1&d=1&lab=road&throttle=100&grade=4&trip=300&wall=175",
+  );
   await button("View map").click();
   await page.locator(".fuelBands").waitFor();
   assert.match(await text(".fuelBands h3"), /g total/);
   assert.equal(await page.locator(".mapPlot polyline").count(), 2);
   await page.locator(".fuelBands button").first().click();
+  const driveTime = page.getByLabel("Map drive time");
+  await driveTime.waitFor();
+  await button("Nearest grid cell").click();
+  await button("Inspect drive samples").click();
+  assert.equal(await driveTime.inputValue(), "0");
+  await driveTime.press("ArrowRight");
+  assert.equal(await driveTime.inputValue(), "1");
+  await button("Nearest grid cell").click();
+  await page
+    .locator(".mapPlot")
+    .evaluate((el) => el.scrollIntoView({ block: "center" }));
+  const tracePoint = await page
+    .locator(".mapPlot polyline")
+    .last()
+    .evaluate((element) => {
+      const line = element as SVGPolylineElement;
+      const { x, y } = line.points
+        .getItem(200)
+        .matrixTransform(line.getScreenCTM()!);
+      if (!document.elementFromPoint(x, y)?.closest(".mapPlot"))
+        throw Error("Drive trace is obscured.");
+      return { x, y };
+    });
+  await page.mouse.click(tracePoint.x, tracePoint.y);
+  assert.ok(Math.abs(+(await driveTime.inputValue()) - 200) < 5);
+  await button("Torque axis").click();
+  await driveTime.press("End");
+  const finalSample = original
+    .trim()
+    .split("\n")
+    .at(-1)!
+    .split(",")
+    .map(Number);
+  const lastValue = (key: string) => finalSample[keys.indexOf(key)];
+  await button("Share").click();
+  const driveMap = decodeExperiment(
+    new URL(await page.locator(".shareExperiment input").inputValue()).hash,
+  );
+  assert.equal(driveMap.at, lastValue("time_s"));
+  assert.equal(driveMap.cell, undefined);
+  await title("Close").click();
+  await button("Open point on bench").click();
+  const restored = decodeExperiment(new URL(page.url()).hash);
+  assert.equal(restored.crown, lastValue("crown_C"));
+  assert.equal(restored.a.p.throttle, lastValue("throttle_pct"));
+  assert.equal(restored.rpm, lastValue("rpm"));
+  await title("Restart").click();
+  await button("Experiments").click();
+  await page.getByText("Road load", { exact: true }).click();
+  assert.equal(
+    decodeExperiment(new URL(page.url()).hash).road!.wall,
+    restored.crown,
+  );
+  await page.goBack();
+  await page.locator(".telemetry").waitFor();
+  await page.goBack();
+  await driveTime.waitFor();
+  assert.equal(
+    await driveTime.getAttribute("max"),
+    await driveTime.inputValue(),
+  );
+  await page.setViewportSize({ width: 360, height: 812 });
+  await check();
+  await page.goto(base + "#i4?v=1&d=1&lab=map&ratio=14&at=2");
+  await button("Inspect grid").click();
+  await page.getByLabel("Map speed").press("ArrowLeft");
+  await button("Share").click();
+  assert.equal(
+    decodeExperiment(
+      new URL(await page.locator(".shareExperiment input").inputValue()).hash,
+    ).at,
+    undefined,
+  );
+  await title("Close").click();
+  await page.setViewportSize({ width: 1024, height: 768 });
   await check();
   await page.goto(base + "#pmsm?v=1&d=1&lab=map&cell=1270&winding=90");
   await page.locator(".mapPlot").waitFor();

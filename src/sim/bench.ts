@@ -33,6 +33,7 @@ import {
   experiments,
 } from "./registry";
 import { checkSpeed } from "./experiment";
+import { checkCrown } from "./roadPlan";
 export function evaluate(m: Machine, p: Params, x: number, temp = p.ambient) {
   if (steamEngine(m)) return steam(m, p, x);
   if (space(m)) return inSpace(m, p, x);
@@ -88,9 +89,10 @@ function solids(
   winding: number,
   dt: number,
   previous?: Frame,
+  crown?: number,
 ) {
-  const ambient = r.stream ? r.stream.ambient - 273.15 : p.ambient;
-  const mean = body(m, p, r, previous?.body.temp ?? ambient, dt, winding);
+  const start = crown ?? (r.stream ? r.stream.ambient - 273.15 : p.ambient);
+  const mean = body(m, p, r, previous?.body.temp ?? start, dt, winding);
   if (!piston(m)) return { body: mean };
   const pistons = Array.from({ length: m.n }, (_, i) => {
     const prior = previous?.pistons?.[i];
@@ -100,7 +102,7 @@ function solids(
       cycle: r.cylinders?.[i] ?? r.cycle,
       cylinders: undefined,
     };
-    return body(m, p, local, prior?.temp ?? ambient, dt, winding);
+    return body(m, p, local, prior?.temp ?? start, dt, winding);
   });
   return { body: mean, pistons };
 }
@@ -109,12 +111,18 @@ export type Start = {
   start?: number;
   angle?: number;
   winding?: number;
+  crown?: number;
 };
 export const initial = (m: Machine, p: Params, point: Start = {}): Frame => {
   if (point.rpm !== undefined && point.start !== undefined)
     throw Error("Choose either a free start or imposed rpm.");
   if (point.rpm !== undefined) checkSpeed(m, point.rpm);
   if (point.start !== undefined) checkSpeed(m, point.start, true);
+  if (point.crown !== undefined) {
+    if (!experiments(m).road)
+      throw Error("A four-stroke engine is required for a warm crown.");
+    checkCrown(point.crown);
+  }
   const rpm =
     point.rpm ??
     point.start ??
@@ -125,7 +133,7 @@ export const initial = (m: Machine, p: Params, point: Start = {}): Frame => {
     point.angle ?? (m.kind === "newcomen" ? 246 : 438) % periodDegrees(m);
   return {
     r,
-    ...solids(m, p, r, temp, 0),
+    ...solids(m, p, r, temp, 0, undefined, point.crown),
     fieldAngle:
       electric(m) && m.kind !== "dc" && m.kind !== "induction"
         ? mod(angle, 360)

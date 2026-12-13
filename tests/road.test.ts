@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { getMachine, defaults } from "../src/sim/catalog";
 import { roadDefaults } from "../src/sim/roadPlan";
-import { roadRun, roadIndex } from "../src/sim/road";
+import { roadRun, roadIndex, roadPoint } from "../src/sim/road";
 import {
   decodeExperiment,
   encodeExperiment,
@@ -136,6 +136,32 @@ test("pinned runs restore independent controls, edits and temperatures on the ro
   assert.throws(() => encodeExperiment({ ...trial, road: undefined }));
   assert.throws(() => decodeExperiment("#i4?v=1&d=1&ref.ratio=5"));
 });
+test("drive samples reopen at the same rpm, fractional cruise throttle and bulk piston temperature", () => {
+  const road = {
+    ...roadDefaults(175),
+    grade: 4,
+    trip: 300,
+    edits: [{ time_s: 2.135, throttle_pct: 95, cooling_W_m2K: 560 }],
+  };
+  const run = roadRun(m, p, road);
+  assert.equal(run.status, "complete");
+  assert.ok(!Number.isInteger(run.rows.at(-1)!.throttle_pct));
+  for (const at of [0, 2.135, 5, 60]) {
+    const map = { ...preset(m, p), lab: "map" as const, road, at };
+    assert.deepEqual(decodeExperiment(encodeExperiment(map)), map);
+    const sample = run.rows[roadIndex(run, at)];
+    const point = roadPoint(p, sample);
+    const bench = { ...preset(m, point.p), rpm: point.rpm, crown: point.crown };
+    const saved = decodeExperiment(encodeExperiment(bench));
+    const f = initial(m, saved.a.p, saved);
+    assert.equal(saved.a.p.throttle, sample.throttle_pct);
+    assert.equal(saved.a.p.cooling, sample.cooling_W_m2K);
+    assert.equal(f.r.rpm, sample.rpm);
+    near(f.r.torque, sample.torque_Nm, 1e-9);
+    near(f.body.temp, sample.crown_C, 1e-9);
+    for (const piston of f.pistons!) near(piston.temp, sample.crown_C, 1e-9);
+  }
+});
 test("a brief fuel lift permits back-driving with nonnegative transmission loss", () => {
   const r = roadRun(m, p, {
     ...roadDefaults(),
@@ -182,6 +208,19 @@ test("reject invalid road inputs, mixed operating modes and unordered records", 
     assert.throws(() => decodeExperiment(start + key));
   assert.throws(() => decodeExperiment("#i4?v=1&d=1&ratio=3"));
   assert.throws(() => decodeExperiment("#fan?v=1&d=1&lab=road"));
+  for (const options of [
+    "at=0",
+    "lab=map&at=5",
+    "lab=map&ratio=8&at=-0.001",
+    "lab=map&ratio=5&at=2&cell=35",
+    "lab=road&at=2",
+    "crown=2600",
+    "throttle=100.1",
+    "crown=170&compare=i4&rpm=3200",
+  ])
+    assert.throws(() => decodeExperiment("#i4?v=1&d=1&" + options));
+  assert.throws(() => decodeExperiment("#fan?v=1&d=1&crown=120"));
+  assert.throws(() => decodeExperiment("#fan?v=1&d=1&throttle=50.5"));
 });
 test("a road simulation also checks its reflected mass against direct longitudinal forces", () => {
   const r = roadRun(m, p, roadDefaults());

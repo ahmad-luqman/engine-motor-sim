@@ -32,8 +32,13 @@ import {
   type Experiment,
 } from "../src/sim/experiment";
 import { experiments, operatingPoint } from "../src/sim/registry";
-import { comparisonRatio } from "../src/sim/roadPlan";
-import { roadRun, roadExplanation } from "../src/sim/road";
+import { checkCrown, comparisonRatio } from "../src/sim/roadPlan";
+import {
+  roadRun,
+  roadExplanation,
+  roadIndex,
+  roadPoint,
+} from "../src/sim/road";
 import { mapTable, operatingMap } from "../src/sim/maps";
 import {
   compareMeasurements,
@@ -107,7 +112,16 @@ function main() {
     if (road && !e.b) {
       // The locked gear determines speed. A saved map or held setup can
       // supply the engine without importing its cursor or dynamometer.
-      for (const key of ["rpm", "start", "cell", "metric", "projection"])
+      if (e.crown !== undefined) query.set("wall", String(e.crown));
+      for (const key of [
+        "rpm",
+        "start",
+        "crown",
+        "cell",
+        "at",
+        "metric",
+        "projection",
+      ])
         query.delete(key);
     }
     for (const [key, value] of entries) {
@@ -159,11 +173,21 @@ function main() {
   let measurements: string | undefined;
   let metric: string | undefined = shared?.metric;
   let winding = shared?.winding;
+  let crown = shared?.crown;
   let rpm = shared?.rpm;
   if (shared?.lab === "map" && command === "point") {
-    const selected = mapSetup(machine, p, shared.cell);
-    Object.assign(p, selected.p);
-    rpm = selected.rpm;
+    if (shared.at !== undefined && shared.road) {
+      const run = roadRun(machine, p, shared.road);
+      if (!run.rows.length) fail(roadExplanation[run.status]);
+      const selected = roadPoint(p, run.rows[roadIndex(run, shared.at)]);
+      Object.assign(p, selected.p);
+      rpm = selected.rpm;
+      crown = selected.crown;
+    } else {
+      const selected = mapSetup(machine, p, shared.cell);
+      Object.assign(p, selected.p);
+      rpm = selected.rpm;
+    }
   }
   let x = rpm ?? shared?.start ?? machine.limit * 0.5;
   let seconds = 180,
@@ -196,6 +220,12 @@ function main() {
       ].includes(command)
     ) {
       x = rpm = checkSpeed(machine, v);
+    } else if (
+      key === "crown" &&
+      experiments(machine).road &&
+      ["point", "run", "soak"].includes(command)
+    ) {
+      crown = checkCrown(v);
     } else if (
       key === "winding" &&
       ["point", "map", "run", "validate", "drive", "sweep", "soak"].includes(
@@ -312,7 +342,7 @@ function main() {
       const r = evaluate(machine, p, x, winding);
       const { cycle, cylinders, steam, ...point } = r;
       const air = r.stream ? r.stream.ambient - 273.15 : p.ambient;
-      const component = body(machine, p, r, air, 0, winding ?? air);
+      const component = body(machine, p, r, crown ?? air, 0, winding ?? air);
       if (command === "soak") {
         csv(
           materialTable(
@@ -375,6 +405,7 @@ function main() {
         start: rpm === undefined ? shared?.start : undefined,
         angle: shared?.angle,
         winding,
+        crown,
       });
       const rows = [sample(f, p)];
       for (let i = 0; i < 100; i++) {

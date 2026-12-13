@@ -1,12 +1,20 @@
 # Operating maps and measurement checks
 
-Choose **Experiments → Operating map** on a supported machine. From **Road load**, use **View map** to add the white drive trace. Fuel is summed over the original time steps in twelve equal rpm bands. Each step uses its mean rpm. The band buttons select the nearest grid sample for inspection.
+Choose **Experiments → Operating map** on a supported machine. From **Road load**, use **View map** to add the white drive trace. Fuel is summed over the original time steps in twelve equal rpm bands. Each step uses its mean rpm. Each band button selects a recorded sample near the center of that speed band.
 
-**Select a cell** with the pointer or use the two sliders. **Open point on bench** restores its exact axes, including the fractional Mach samples between hundredths. Back returns to the link that opened the map. **Share** captures the current selection and model inputs. **Map CSV** contains all 2,541 predictions, in rows of 121 speeds from the smallest to the largest value of the vertical axis. Cell indices start at zero. These two commands evaluate the same inline-four point.
+**Select a cell** with the pointer or use the two sliders. **Open point on bench** restores its exact axes, including the fractional Mach samples between hundredths. Browser Back restores the previous selection and projection. **Share** captures the current selection and model inputs. **Map CSV** contains all 2,541 predictions, in rows of 121 speeds from the smallest to the largest value of the vertical axis. Cell indices start at zero. These two commands evaluate the same inline-four point.
 
 ```sh
 npm run --silent bench -- point '#i4?v=1&d=1&lab=map&cell=1633'
 npm run --silent bench -- point i4 rpm=3600 throttle=65
+```
+
+**Select the white trace** or use **Inspect drive samples**. Move **Drive time** to distinguish samples with the same rpm and throttle, such as several seconds of cruise. These readings use the actual engine inputs at that instant. **Open point on bench** holds the recorded rpm, keeps the exact throttle and cooling, and starts each piston at the run’s mean crown temperature. The bench takes over from the road model. Choose **Nearest grid cell** to return to the regular speed and throttle controls.
+
+A shared drive sample uses `at` in seconds in place of `cell`. The cursor uses the last recorded point at or before that time, including the finish for a later request up to 60 s. This example restores the sample at 12 s on a 300 m climb starting with warm pistons.
+
+```sh
+npm run --silent bench -- point '#i4?v=1&d=1&lab=map&throttle=100&ratio=5&grade=4&trip=300&wall=175&at=12'
 ```
 
 ## What each map means

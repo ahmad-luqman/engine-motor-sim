@@ -296,7 +296,7 @@ export function Adjustment({
             defaultValue={v}
             onFocus={(e) => e.target.select()}
             onBlur={(e) => {
-              if (e.target.value !== "")
+              if (e.target.value !== "" && +e.target.value !== v)
                 change(
                   +clamp(
                     Math.round(+e.target.value / c.step) * c.step,
@@ -318,8 +318,10 @@ export function Adjustment({
             onClick={() => setEdit(true)}
           >
             {v.toFixed(
-              c.key === "mach" && Math.abs(v * 100 - Math.round(v * 100)) > 1e-8
-                ? 6
+              Math.abs(v / c.step - Math.round(v / c.step)) > 1e-8
+                ? c.key === "mach"
+                  ? 6
+                  : 3
                 : precision(c),
             )}
             {c.unit !== "%" && c.unit !== ":1" ? " " : ""}

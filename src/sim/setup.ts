@@ -26,12 +26,14 @@ export function validateParams(m: Machine, p: Params, legacy = false): Params {
           s.title === "Gas exchange" ||
           c.key === "weakening");
       const v = optional && !Object.hasOwn(p, c.key) ? c.value : p[c.key];
-      // The 121-sample fan sweep contains exact Mach values between
-      // hundredths. Permit those values when restoring a selected cell.
+      // A map may return a Mach between hundredths or a continuous
+      // cruise throttle between the manual slider's whole percentages.
       const sample =
-        m.kind === "turbofan" &&
-        c.key === "mach" &&
-        Math.abs((120 * v) / c.max - Math.round((120 * v) / c.max)) < 1e-9;
+        (c.key === "throttle" &&
+          (m.kind === "petrol" || m.kind === "diesel")) ||
+        (m.kind === "turbofan" &&
+          c.key === "mach" &&
+          Math.abs((120 * v) / c.max - Math.round((120 * v) / c.max)) < 1e-9);
       if (
         !Number.isFinite(v) ||
         v < c.min ||

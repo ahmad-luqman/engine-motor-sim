@@ -201,6 +201,23 @@ export function roadRun(m: Machine, p: Params, plan: RoadPlan) {
   return finish("time limit");
 }
 export type RoadRun = ReturnType<typeof roadRun>;
+export type RoadSample = RoadRun["rows"][number];
+
+// Keep the actual governor command and thermal state, even if the sample
+// lies between two settings on a manual slider or a map.
+export function roadPoint(p: Params, row: RoadSample) {
+  const controls: Params = {
+    ...p,
+    throttle: row.throttle_pct,
+    cooling: row.cooling_W_m2K,
+  };
+  return {
+    p: controls,
+    rpm: row.rpm,
+    crown: row.crown_C,
+  };
+}
+
 export function roadIndex(run: RoadRun, time: number) {
   let lo = 0,
     hi = run.rows.length;

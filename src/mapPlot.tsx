@@ -4,7 +4,7 @@ import { clamp } from "./sim/common";
 import { contours } from "./sim/contours";
 import { mapHeight, mapWidth, quantities, type Metric } from "./sim/mapSpec";
 import type { OperatingMap } from "./sim/maps";
-import type { RoadRun } from "./sim/road";
+import type { RoadRun, RoadSample } from "./sim/road";
 import { fmt } from "./widgets";
 
 const stops = [
@@ -47,6 +47,8 @@ export function MapPlot({
   torque,
   lines,
   drive,
+  sample,
+  selectTime,
   observations,
 }: {
   grid: OperatingMap;
@@ -56,6 +58,8 @@ export function MapPlot({
   torque: boolean;
   lines: boolean;
   drive?: RoadRun;
+  sample?: RoadSample;
+  selectTime: (time: number) => void;
   observations?: Observation[];
 }) {
   const { ref, compact } = usePlotLayout();
@@ -139,13 +143,29 @@ export function MapPlot({
   }, [cells, metric, torque, lines, dx, dy, height, left, def]);
   const { Y, lo, hi } = data;
   const current = cells[index];
-  const X = x(current.x),
-    marker = Y(torque ? current.torque! : current.y);
-  const selected = !torque || current.unique;
+  const sampleY = (r: RoadSample) => Y(torque ? r.torque_Nm : r.throttle_pct);
+  const X = x(sample?.rpm ?? current.x),
+    marker = sample ? sampleY(sample) : Y(torque ? current.torque! : current.y);
+  const selected = !!sample || !torque || current.unique;
   function pick(target: SVGSVGElement, clientX: number, clientY: number) {
+    const matrix = target.getScreenCTM()!;
     const cursor = new DOMPoint(clientX, clientY).matrixTransform(
-      target.getScreenCTM()!.inverse(),
+      matrix.inverse(),
     );
+    // Near the trace select a real time sample. Cruising can put several
+    // seconds at the same pixel, so the time slider resolves those ties.
+    if (drive?.rows.length) {
+      let nearest: RoadSample | undefined;
+      let distance = (8 / Math.hypot(matrix.a, matrix.b)) ** 2;
+      for (const row of drive.rows) {
+        const d = (x(row.rpm) - cursor.x) ** 2 + (sampleY(row) - cursor.y) ** 2;
+        if (d < distance) {
+          nearest = row;
+          distance = d;
+        }
+      }
+      if (nearest) return selectTime(nearest.time_s);
+    }
     const column = clamp(Math.floor((cursor.x - left) / dx), 0, mapWidth - 1);
     if (!torque)
       return select(
@@ -168,12 +188,7 @@ export function MapPlot({
   const measure = quantities[metric],
     ticks = compact ? 4 : 6;
   const path = drive?.rows
-    .map(
-      (r) =>
-        x(r.rpm).toFixed(2) +
-        "," +
-        Y(torque ? r.torque_Nm : r.throttle_pct).toFixed(2),
-    )
+    .map((r) => x(r.rpm).toFixed(2) + "," + sampleY(r).toFixed(2))
     .join(" ");
   return (
     <div className="mapFrame">

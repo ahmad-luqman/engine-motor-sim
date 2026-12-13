@@ -1,10 +1,12 @@
 .page {
+  --page-toolbar-height: 102px;
+  scroll-padding-top: var(--page-toolbar-height);
   overflow: auto;
   background: radial-gradient(ellipse at top, #1a1f26, #101216 70%);
   height: 100%;
 }
 .pageTop {
-  height: 102px;
+  height: var(--page-toolbar-height);
   display: flex;
   align-items: center;
   justify-content: end;
@@ -153,7 +155,6 @@ dialog .cycle {
 }
 @media (max-width: 780px) {
   .pageTop {
-    height: 78px;
     padding: 0 10px;
   }
   .pageBody {
@@ -166,6 +167,7 @@ dialog .cycle {
     font-size: 13px;
   }
   .page {
+    --page-toolbar-height: 78px;
     height: auto;
     min-height: 70vh;
   }

@@ -35,14 +35,19 @@ export const vehicle = {
   step_s: 0.02,
 };
 
+export function checkCrown(value: number) {
+  if (!(value >= -60 && value <= 2500))
+    throw Error("Initial piston temperature must be −60 to 2,500 °C.");
+  return value;
+}
+
 export function validateRoad(plan: RoadPlan) {
   const { ratio, grade, trip, wall, edits } = plan;
   if (!(ratio >= 2 && ratio <= 14)) throw Error("Overall ratio must be 2–14.");
   if (!(grade >= 0 && grade <= 20)) throw Error("Uphill grade must be 0–20%.");
   if (!(trip === 0 || (trip >= 100 && trip <= 1000)))
     throw Error("Use trip=0 for a pull or a distance of 100–1,000 m.");
-  if (!(wall >= -60 && wall <= 2500))
-    throw Error("Initial piston temperature must be −60 to 2,500 °C.");
+  checkCrown(wall);
   let last = 0;
   if (edits.length > 20) throw Error("Use at most 20 timed edits.");
   for (const { time_s: t, throttle_pct: u, cooling_W_m2K: h } of edits) {

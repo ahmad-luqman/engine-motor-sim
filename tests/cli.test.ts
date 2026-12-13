@@ -217,6 +217,24 @@ test("road CSV accepts either side of a pinned comparison and derives shaft spee
   assert.equal(run("road", "i4", "side=C").status, 1);
 });
 
+test("a drive cursor in a map link restores the exact cruise point from the CSV", () => {
+  const link =
+    "#i4?v=1&d=1&lab=map&ratio=5&grade=4&trip=300&wall=175&throttle=100&at=60";
+  const journey = run("road", link);
+  assert.equal(journey.status, 0, journey.stderr);
+  const [keys, ...rows] = journey.stdout.trim().split("\n");
+  const end = rows.at(-1)!.split(",").map(Number);
+  const column = (key: string) => end[keys.split(",").indexOf(key)];
+  const selected = run("point", link);
+  assert.equal(selected.status, 0, selected.stderr);
+  const point = JSON.parse(selected.stdout);
+  assert.equal(point.rpm, column("rpm"));
+  assert.equal(point.parameters.throttle, column("throttle_pct"));
+  assert.equal(point.torque, column("torque_Nm"));
+  assert.ok(Math.abs(point.component.temp - column("crown_C")) < 1e-9);
+  assert.equal(run("point", link.replace("ratio=5", "ratio=14")).status, 1);
+});
+
 test("each operating map exports the same cells as individual CLI points", () => {
   for (const [id, index, ...conditions] of [
     ["i4", 60 + 13 * 121],

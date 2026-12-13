@@ -116,6 +116,7 @@ function App() {
   );
   const [road, setRoad] = useState(startup.experiment.road);
   const [reference, pin] = useState(startup.experiment.reference);
+  const [crown, setCrown] = useState(startup.experiment.crown);
   const [lab, setLab] = useState(startup.experiment.lab);
   const [pair, setPair] = useState(() => pairFor(startup.experiment));
   const [reading, setReading] = useState<ShaftReading>();
@@ -183,6 +184,7 @@ function App() {
   const currentExperiment = (state: typeof f): Experiment => ({
     ...snapshotExperiment(m, p, state, view, mode, pair),
     lab,
+    crown,
     ...(trial && { road, reference, start: undefined }),
     ...(lab === "map"
       ? selection
@@ -225,6 +227,7 @@ function App() {
     setLab(e.lab);
     setRoad(e.road);
     pin(e.reference);
+    setCrown(e.crown);
     setSelection(mapSettings(e));
     refresh((v) => v + 1);
     pick("");
@@ -370,6 +373,7 @@ function App() {
     frame.current = initial(m, p, {
       rpm: frame.current.heldRpm,
       winding: selection.winding,
+      crown,
     });
     recorder.current.reset(frame.current, p);
     update(frame.current);

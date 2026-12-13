@@ -157,6 +157,9 @@ export function ShareExperiment({
       {e.winding !== undefined && (
         <p>Initial winding temperature · {fmt(e.winding, 1)} °C</p>
       )}
+      {e.crown !== undefined && (
+        <p>Initial temperature for each piston · {fmt(e.crown, 2)} °C</p>
+      )}
       <label>
         Experiment link
         <input readOnly value={url} onFocus={(ev) => ev.target.select()} />
@@ -185,7 +188,7 @@ export function ShareExperiment({
           : e.road
             ? "Restores the road test, initial crown temperature and timed inputs" +
               (e.reference ? " for A and the pinned B trial." : " for run A.")
-            : "Opens paused and muted with the selected controls and angle. Stored heat and history start fresh."}{" "}
+            : "Opens paused and muted with the selected controls and angle. History starts fresh."}{" "}
         Solver {solverRevision}.
       </p>
     </div>
@@ -257,7 +260,7 @@ export function ExperimentMenu({
             a: { ...base.a, p: { ...base.a.p, throttle: 100 } },
             lab: "road",
             road: roadDefaults(
-              available.road ? +frame.body.temp.toFixed(3) : base.a.p.ambient,
+              available.road ? frame.body.temp : base.a.p.ambient,
             ),
           });
         }}

@@ -11,9 +11,15 @@ import {
   quantities,
   type Metric,
 } from "./sim/mapSpec";
-import { mapTable, sensitivity, type OperatingMap } from "./sim/maps";
+import { mapPoint, mapTable, sensitivity, type OperatingMap } from "./sim/maps";
 import { roadDefaults } from "./sim/roadPlan";
-import { roadExplanation, type RoadRun } from "./sim/road";
+import {
+  roadExplanation,
+  roadIndex,
+  roadPoint,
+  type RoadRun,
+  type RoadSample,
+} from "./sim/road";
 import { clamp } from "./sim/common";
 import { Measurements } from "./measurements";
 import { MapPlot, numberText } from "./mapPlot";
@@ -23,15 +29,16 @@ import { Adjustment, csv, fmt } from "./widgets";
 
 export type MapSettings = Pick<
   Experiment,
-  "cell" | "metric" | "projection" | "winding"
+  "cell" | "at" | "metric" | "projection" | "winding"
 >;
 export function mapSettings({
   cell,
+  at,
   metric,
   projection,
   winding,
 }: Experiment): MapSettings {
-  return { cell, metric, projection, winding };
+  return { cell, at, metric, projection, winding };
 }
 type Props = {
   input: Experiment;
@@ -40,12 +47,15 @@ type Props = {
   exit: () => void;
   share: () => void;
 };
-function chosenPoint(input: Experiment): Experiment {
+function chosenPoint(input: Experiment, sample?: RoadSample): Experiment {
   const m = getMachine(input.a.id);
-  const { p, rpm } = mapSetup(m, input.a.p, input.cell);
+  const { p, rpm, crown } = sample
+    ? roadPoint(input.a.p, sample)
+    : { ...mapSetup(m, input.a.p, input.cell), crown: undefined };
   return {
     ...preset(m, p),
     rpm,
+    crown,
     winding: m.kind === "pmsm" ? (input.winding ?? p.ambient) : undefined,
     view: input.view,
     angle: input.angle,
@@ -55,11 +65,11 @@ function chosenPoint(input: Experiment): Experiment {
 
 function DriveSummary({
   run,
-  select,
+  selectTime,
   xMax,
 }: {
   run: RoadRun;
-  select: (index: number) => void;
+  selectTime: (time: number) => void;
   xMax: number;
 }) {
   const bands = useMemo(() => {
@@ -82,7 +92,7 @@ function DriveSummary({
       <h3>Fuel by speed band · {fmt(run.rows.at(-1)!.fuel_g, 2)} g total</h3>
       <p>
         Each interval adds its fuel to the band containing its mean rpm. Select
-        a band to probe a nearby grid point.
+        a band to inspect a drive sample near its center.
       </p>
       {bands.map((fuel, i) => {
         if (fuel === 0) return null;
@@ -98,10 +108,7 @@ function DriveSummary({
                   ? a
                   : b,
               );
-              select(
-                Math.round((nearest.rpm / xMax) * (mapWidth - 1)) +
-                  mapWidth * Math.round(nearest.throttle_pct / 5),
-              );
+              selectTime(nearest.time_s);
             }}
           >
             <span>
@@ -125,58 +132,111 @@ function Inspector({
   metric,
   change,
   open,
+  drive,
+  sample,
 }: Pick<Props, "input" | "change" | "open"> & {
   grid: OperatingMap;
   index: number;
   metric: Metric;
+  drive?: RoadRun;
+  sample?: RoadSample;
 }) {
-  const c = grid.cells[index];
+  const machine = getMachine(input.a.id);
+  const point = chosenPoint(input, sample);
+  const params = point.a.p;
+  const c = sample
+    ? mapPoint(machine, params, sample.rpm, sample.throttle_pct)
+    : grid.cells[index];
   const { x, y } = grid.def;
   const column = index % mapWidth,
     row = Math.floor(index / mapWidth);
   const motor = grid.winding !== undefined;
   const value = c.values[metric];
-  const ambiguous = input.projection && !c.unique;
-  const trial = sensitivity(
-    getMachine(input.a.id),
-    input.a.p,
-    c,
-    metric,
-    grid.winding,
-  );
+  const ambiguous = input.projection && !sample && !c.unique;
+  const trial = sensitivity(machine, params, c, metric, grid.winding);
   return (
     <>
       <section>
+        {drive &&
+          drive.rows.length > 0 &&
+          (sample ? (
+            <>
+              <div className="row">
+                <b>Drive time</b>
+                <output>{fmt(sample.time_s, 3)} s</output>
+              </div>
+              <Range
+                aria-label="Map drive time"
+                aria-valuetext={fmt(sample.time_s, 3) + " s"}
+                min={0}
+                max={drive.rows.length - 1}
+                value={roadIndex(drive, sample.time_s)}
+                onChange={(ev) =>
+                  change({ at: drive.rows[+ev.target.value].time_s })
+                }
+              />
+              <div className="row">
+                Piston crown <b>{fmt(sample.crown_C, 2)} °C</b>
+              </div>
+              <div className="row">
+                Oil film <b>{sample.cooling_W_m2K} W/m²K</b>
+              </div>
+              <button
+                className="text"
+                onClick={() =>
+                  change({
+                    cell: nearestMapCell(machine, params, sample.rpm),
+                    at: undefined,
+                  })
+                }
+              >
+                Nearest grid cell
+              </button>
+            </>
+          ) : (
+            <button
+              className="text"
+              onClick={() => change({ cell: undefined, at: 0 })}
+            >
+              Inspect drive samples
+            </button>
+          ))}
         <div className="row">
           <b>{x.label}</b>
           <output>
             {x.key === "rpm" ? fmt(c.x, 2) + " rpm" : fmt(c.x, 6)}
           </output>
         </div>
-        <Range
-          aria-label="Map speed"
-          aria-valuetext={String(c.x) + " " + x.unit}
-          min={0}
-          max={mapWidth - 1}
-          value={column}
-          onChange={(ev) => change({ cell: row * mapWidth + +ev.target.value })}
-        />
+        {!sample && (
+          <Range
+            aria-label="Map speed"
+            aria-valuetext={String(c.x) + " " + x.unit}
+            min={0}
+            max={mapWidth - 1}
+            value={column}
+            onChange={(ev) =>
+              change({ cell: row * mapWidth + +ev.target.value })
+            }
+          />
+        )}
         <div className="row">
           <b>{y.label}</b>
           <output>
-            {fmt(c.y, 0)} {y.unit}
+            {fmt(c.y, sample ? 3 : 0)} {y.unit}
           </output>
         </div>
-        <Range
-          aria-label={"Map " + y.label}
-          aria-valuetext={String(c.y) + " " + y.unit}
-          min={0}
-          max={mapHeight - 1}
-          value={row}
-          onChange={(ev) =>
-            change({ cell: column + mapWidth * +ev.target.value })
-          }
-        />
+        {!sample && (
+          <Range
+            aria-label={"Map " + y.label}
+            aria-valuetext={String(c.y) + " " + y.unit}
+            min={0}
+            max={mapHeight - 1}
+            value={row}
+            onChange={(ev) =>
+              change({ cell: column + mapWidth * +ev.target.value })
+            }
+          />
+        )}
         <div className="cellResult">
           {quantities[metric].label}
           <strong>
@@ -206,15 +266,17 @@ function Inspector({
               </b>
             </div>
           ))}
-        <button className="primary" onClick={() => open(chosenPoint(input))}>
+        <button className="primary" onClick={() => open(point)}>
           Open point on bench <ArrowUpRight />
         </button>
         <p>
-          {motor
-            ? "The shaft starts at the selected winding temperature. Winding heat evolves when you press Play."
-            : x.key === "mach"
-              ? "Mach and altitude are imposed. Zero flight power at rest can coincide with positive net thrust."
-              : "The selected speed is imposed. The brake has no effect on this map."}
+          {sample
+            ? "The bench holds the recorded rpm and throttle. Each piston starts at the mean crown temperature for this sample."
+            : motor
+              ? "The shaft starts at the selected winding temperature. Winding heat evolves when you press Play."
+              : x.key === "mach"
+                ? "Mach and altitude are imposed. Zero flight power at rest can coincide with positive net thrust."
+                : "The selected speed is imposed. The brake has no effect on this map."}
         </p>
       </section>
       <section>
@@ -253,7 +315,13 @@ export function MapLab({ input, change, open, exit, share }: Props) {
   const metric = input.metric ?? def.metrics[0];
   const index = input.cell ?? nearestMapCell(m, p);
   const torque = input.projection === "torque";
-  const select = (cell: number) => change({ cell });
+  const select = (cell: number) => change({ cell, at: undefined });
+  const selectTime = (at: number) => change({ at, cell: undefined });
+  const drive = result?.drive;
+  const sample =
+    drive && input.at !== undefined
+      ? drive.rows[roadIndex(drive, input.at)]
+      : undefined;
   return (
     <>
       <div className="page trialPage mapPage">
@@ -335,16 +403,20 @@ export function MapLab({ input, change, open, exit, share }: Props) {
                       metric={metric}
                       torque={torque}
                       lines={lines}
-                      drive={result.drive}
+                      drive={drive}
+                      sample={sample}
+                      selectTime={selectTime}
                     />
                     <p>
-                      Pick a sample on the grid, or move the two sliders. Open
-                      the selected point on the bench to inspect it in 3D.
+                      {drive?.rows.length
+                        ? "Pick the white drive trace to inspect a recorded sample, or select a grid cell."
+                        : "Pick a sample on the grid, or move the two sliders."}{" "}
+                      Open the selected point on the bench to inspect it in 3D.
                     </p>
-                    {result.drive && (
+                    {drive && (
                       <DriveSummary
-                        run={result.drive}
-                        select={select}
+                        run={drive}
+                        selectTime={selectTime}
                         xMax={x.max}
                       />
                     )}
@@ -363,7 +435,7 @@ export function MapLab({ input, change, open, exit, share }: Props) {
       </div>
       <aside className="labSide mapSide">
         <div className="panelTitle">
-          <h2>Selected cell</h2>
+          <h2>{sample ? "Drive sample" : "Selected cell"}</h2>
           <button className="text" title="Leave map" onClick={exit}>
             <X />
           </button>
@@ -386,15 +458,28 @@ export function MapLab({ input, change, open, exit, share }: Props) {
               />
             </section>
           )}
-          {result && (
-            <Inspector
-              grid={result.grid}
-              input={input}
-              index={index}
-              metric={metric}
-              change={change}
-              open={open}
-            />
+          {result && drive && !drive.rows.length && input.at !== undefined ? (
+            <section>
+              <p className="notice">
+                No drive sample. {roadExplanation[drive.status]}
+              </p>
+              <button className="primary" onClick={() => select(index)}>
+                Inspect grid
+              </button>
+            </section>
+          ) : (
+            result && (
+              <Inspector
+                grid={result.grid}
+                drive={drive}
+                sample={sample}
+                input={input}
+                index={index}
+                metric={metric}
+                change={change}
+                open={open}
+              />
+            )
           )}
         </div>
         <div className="save">
