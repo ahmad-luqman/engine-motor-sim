@@ -73,9 +73,19 @@ await withChrome(async (browser, base) => {
   await title("Close lighting");
   const oversampled = await capturePNG();
   assert.ok(oversampled.readUInt32BE(16) > economical.readUInt32BE(16));
+  // A section plane hides part of the machine. Reset shows it whole again.
+  await title("Lighting and quality");
+  await title("Cut across the X axis");
+  await page.getByLabel("Section position").fill("-40");
+  await title("Close lighting");
+  const sectioned = await capturePNG();
+  assert.ok(!sectioned.equals(oversampled));
   await title("Lighting and quality");
   await title("Reset lighting");
+  assert.equal(await page.getByLabel("Section position").count(), 0);
   await title("Close lighting");
+  const whole = await capturePNG();
+  assert.ok(!whole.equals(sectioned));
   await title("Studio");
   await title("Axial view");
   await title("Reset camera");

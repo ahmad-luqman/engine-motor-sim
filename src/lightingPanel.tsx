@@ -1,7 +1,13 @@
 import { Range } from "./range";
 import { useEffect, useRef } from "react";
 import { SunMedium, X, RotateCcw } from "lucide-react";
-import { baseLight, lights, qualities, type Lighting } from "./scene/lighting";
+import {
+  baseLight,
+  lights,
+  qualities,
+  sections,
+  type Lighting,
+} from "./scene/lighting";
 type Props = { light: Lighting; set: (v: Lighting) => void; close: () => void };
 export function LightingPanel({ light, set, close }: Props) {
   const area = useRef<HTMLDivElement>(null);
@@ -76,6 +82,37 @@ export function LightingPanel({ light, set, close }: Props) {
           </button>
         ))}
       </div>
+      <span>Section plane</span>
+      <div className="lightChoices">
+        {sections.map((section) => (
+          <button
+            key={section}
+            aria-pressed={section === light.section}
+            title={
+              section === "Off"
+                ? "Show the whole machine"
+                : "Cut across the " + section + " axis"
+            }
+            onClick={() => set({ ...light, section })}
+          >
+            {section}
+          </button>
+        ))}
+      </div>
+      {light.section !== "Off" && (
+        <label>
+          Section position
+          <b>{light.cut}%</b>
+          <Range
+            aria-label="Section position"
+            min={-95}
+            max={95}
+            step={1}
+            value={light.cut}
+            onChange={(e) => set({ ...light, cut: +e.target.value })}
+          />
+        </label>
+      )}
     </div>
   );
 }

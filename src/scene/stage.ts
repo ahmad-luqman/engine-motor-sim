@@ -41,6 +41,8 @@ export class Stage {
   ray = new T.Raycaster();
   dirty = true;
   selected = new Map<T.Mesh, T.Material>();
+  plane = new T.Plane();
+  clip: T.Plane[] = [];
   highlight(name: string, index?: number) {
     for (const [obj, base] of this.selected) {
       if (obj.material instanceof T.Material) obj.material.dispose();
@@ -108,6 +110,9 @@ export class Stage {
       let o: T.Object3D | null =
         this.ray.intersectObject(this.rig.root).find((hit) => {
           if (hit.object instanceof T.Points) return false;
+          // A part hidden by the section plane cannot be picked.
+          if (this.clip.length && this.plane.distanceToPoint(hit.point) < 0)
+            return false;
           let obj: T.Object3D | null = hit.object;
           while (obj) {
             if (!obj.visible) return false;
@@ -131,7 +136,26 @@ export class Stage {
     );
     if (this.renderer.getPixelRatio() !== ratio)
       this.renderer.setPixelRatio(ratio);
+    this.section();
     this.dirty = true;
+  }
+  // The plane keeps the half-space below its position on the chosen axis.
+  // Cut faces stay open: this is a look inside, not a capped solid.
+  section() {
+    const { section, cut } = this.lighting;
+    if (section === "Off" || !this.rig) {
+      this.clip = [];
+      return;
+    }
+    const axis = section === "X" ? "x" : section === "Y" ? "y" : "z";
+    const box = new T.Box3().setFromObject(this.rig.root);
+    const centre = (box.min[axis] + box.max[axis]) / 2,
+      half = (box.max[axis] - box.min[axis]) / 2;
+    this.plane.set(
+      vec(axis === "x" ? -1 : 0, axis === "y" ? -1 : 0, axis === "z" ? -1 : 0),
+      centre + (cut / 100) * half,
+    );
+    this.clip = [this.plane];
   }
   resize() {
     const { clientWidth: w, clientHeight: h } = this.canvas;
@@ -223,6 +247,7 @@ export class Stage {
                     ? vec(1.24, 0.33, 0.55)
                     : vec(0.55, 0.35, 1);
     this.rig.update(frame);
+    this.section();
     if (reset) this.home();
     this.layer.replaceChildren(
       ...[...this.rig.labels.entries()].map(([name, anchor]) => {
@@ -255,6 +280,7 @@ export class Stage {
         o.material.emissiveIntensity = 1;
       }
     }
+    this.renderer.clippingPlanes = this.clip;
     this.finish.draw(this.renderer, this.scene, this.camera);
     if (this.labels) placeLabels(this.rig, this.camera, this.layer);
   }
