@@ -3,7 +3,7 @@ import { compareMeasurements } from "./measurements";
 import type { Metric } from "./mapSpec";
 import { operatingMap } from "./maps";
 import { roadRun } from "./road";
-import type { RoadPlan } from "./roadPlan";
+import { comparisonRatio, type RoadPlan } from "./roadPlan";
 
 export type RoadJob = {
   kind: "road";
@@ -42,7 +42,7 @@ export function runBatch(job: Job) {
       grid: operatingMap(m, job.p, job.winding),
       drive: job.road ? roadRun(m, job.p, job.road) : undefined,
     };
-  const ratio = job.plan.ratio === 8 ? 5 : 8;
+  const ratio = comparisonRatio(job.plan.ratio);
   return {
     kind: job.kind,
     current: roadRun(m, job.p, job.plan),

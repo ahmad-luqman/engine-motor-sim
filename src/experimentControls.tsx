@@ -183,7 +183,8 @@ export function ShareExperiment({
         {e.lab === "map"
           ? "Restores map settings and any road overlay. Imported measurements stay in this browser."
           : e.road
-            ? "Restores the road test, initial crown temperature and timed inputs for run A."
+            ? "Restores the road test, initial crown temperature and timed inputs" +
+              (e.reference ? " for A and the pinned B trial." : " for run A.")
             : "Opens paused and muted with the selected controls and angle. Stored heat and history start fresh."}{" "}
         Solver {solverRevision}.
       </p>

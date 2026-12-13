@@ -186,6 +186,37 @@ test("a full-throttle road command takes percent grade and the same locked gear 
   assert.equal(run("road", "prop").status, 1);
 });
 
+test("road CSV accepts either side of a pinned comparison and derives shaft speed from the gear", () => {
+  const link = run(
+    "link",
+    "i4",
+    "lab=road",
+    "ratio=8",
+    "grade=4",
+    "ref.ratio=5",
+    "ref.throttle=100",
+    "ref.grade=4",
+    "ref.wall=175",
+    "ref.edits=2:95:600",
+  );
+  assert.equal(link.status, 0, link.stderr);
+  const b = run("road", link.stdout.trim(), "side=B");
+  assert.equal(b.status, 0, b.stderr);
+  assert.equal(
+    b.stdout,
+    run("road", "i4", "ratio=5", "grade=4", "wall=175", "edits=2:95:600")
+      .stdout,
+  );
+  const alternate = run("road", "i4", "side=B");
+  assert.equal(alternate.status, 0, alternate.stderr);
+  assert.equal(
+    alternate.stdout,
+    run("road", "#i4?v=1&d=1&throttle=100&rpm=3600", "ratio=8").stdout,
+  );
+  assert.equal(run("road", "i4", "rpm=3600").status, 1);
+  assert.equal(run("road", "i4", "side=C").status, 1);
+});
+
 test("each operating map exports the same cells as individual CLI points", () => {
   for (const [id, index, ...conditions] of [
     ["i4", 60 + 13 * 121],

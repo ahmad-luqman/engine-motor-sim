@@ -313,6 +313,9 @@ await withChrome(async (browser, base) => {
   await button("Fixed trip").click();
   await page.getByText("41.11 g", { exact: true }).waitFor();
   assert.match(await text(".runResults"), /300.0 m.*52.03 g.*300.0 m/s);
+  const original = await download(() => title("Download road CSV").click());
+  const referenceCSV = () =>
+    download(() => title("Download reference CSV").click());
   await button("Pin A as B").click();
   await button("Timed edits (0)").click();
   await button("Add timed edit").click();
@@ -321,7 +324,12 @@ await withChrome(async (browser, base) => {
   const record = JSON.parse(replay);
   assert.equal(record.inputs.wall, 175);
   assert.equal(record.inputs.edits[0].time_s, 2);
+  assert.equal(record.reference.plan.wall, 175);
+  assert.equal(record.reference.plan.edits.length, 0);
+  assert.deepEqual(decodeExperiment(record.link).reference, record.reference);
+  assert.equal(await referenceCSV(), original);
   const after = await download(() => title("Download road CSV").click());
+  assert.notEqual(after, original);
   await page.goto(base + "#i4");
   await button("My setups").click();
   await page.locator(".import input").setInputFiles({
@@ -335,8 +343,17 @@ await withChrome(async (browser, base) => {
     .click();
   await page.locator(".runResults").waitFor();
   assert.equal(await download(() => title("Download road CSV").click()), after);
+  assert.equal(await referenceCSV(), original);
   await page.setViewportSize({ width: 360, height: 812 });
   await check();
+  await button("View map").click();
+  await page.locator(".mapPlot").waitFor();
+  await button("Road load").click();
+  await page.locator(".runResults").waitFor();
+  assert.equal(await referenceCSV(), original);
+  await button("Unpin B").click();
+  await button("Pin A as B").waitFor();
+  assert.notEqual(await referenceCSV(), original);
   await page.getByLabel("Overall ratio").press("End");
   await page.getByText(/exceed rated shaft speed/).waitFor();
   await check();
@@ -350,7 +367,7 @@ await withChrome(async (browser, base) => {
   await page.locator(".telemetry").waitFor();
   await page.setViewportSize({ width: 1024, height: 768 });
   console.log(
-    "Verified rolling pulls, cruise, timed edits, replay import and road limits",
+    "Verified rolling pulls, cruise, edits, pinned A/B replay, map return and road limits",
   );
   // Keep the first worker pending so cancellation is deterministic even on
   // a fast machine. Recalculate fetches the real, built worker.

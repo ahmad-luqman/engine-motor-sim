@@ -110,6 +110,32 @@ test("a replay is independent of frame rate and can branch from one warm piston"
   };
   assert.deepEqual(play(15), play(120));
 });
+test("pinned runs restore independent controls, edits and temperatures on the road and map", () => {
+  const trial = {
+    ...preset(m, { ...p, ambient: 35, boost: 1.2 }),
+    road: { ...roadDefaults(175), ratio: 8, grade: 4 },
+    reference: {
+      initial: { ...defaults(m), cooling: 600, cut: 1 },
+      plan: {
+        ...roadDefaults(125),
+        trip: 300,
+        edits: [
+          { time_s: 2, throttle_pct: 100, cooling_W_m2K: 900 },
+          { time_s: 4.5, throttle_pct: 85, cooling_W_m2K: 460 },
+        ],
+      },
+    },
+  };
+  for (const lab of ["road", "map"] as const) {
+    const e = { ...trial, lab };
+    assert.deepEqual(decodeExperiment(encodeExperiment(e)), e);
+  }
+  const fresh = decodeExperiment("#i4?v=1&d=1&lab=road&ambient=35&ref.ratio=8");
+  assert.equal(fresh.road!.wall, 35);
+  assert.equal(fresh.reference!.plan.wall, defaults(m).ambient);
+  assert.throws(() => encodeExperiment({ ...trial, road: undefined }));
+  assert.throws(() => decodeExperiment("#i4?v=1&d=1&ref.ratio=5"));
+});
 test("a brief fuel lift permits back-driving with nonnegative transmission loss", () => {
   const r = roadRun(m, p, {
     ...roadDefaults(),
@@ -147,6 +173,11 @@ test("reject invalid road inputs, mixed operating modes and unordered records", 
     "rpm=3600",
     "start=1000",
     "wall=NaN",
+    "ref.cooling=740",
+    "ref.ratio=8&ref.ratio=5",
+    "ref.ratio=8&ref.boost=120",
+    "ref.ratio=8&ref.rpm=3000",
+    "ref.ratio=8&ref.edits=2:75:740,1:30:520",
   ])
     assert.throws(() => decodeExperiment(start + key));
   assert.throws(() => decodeExperiment("#i4?v=1&d=1&ratio=3"));

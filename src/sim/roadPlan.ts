@@ -1,3 +1,4 @@
+import type { Params } from "./catalog";
 import { numeric } from "./setup";
 export type RoadEdit = {
   time_s: number;
@@ -11,6 +12,8 @@ export type RoadPlan = {
   wall: number;
   edits: RoadEdit[];
 };
+export type RoadInput = { initial: Params; plan: RoadPlan };
+export const comparisonRatio = (ratio: number) => (ratio === 8 ? 5 : 8);
 export const roadDefaults = (wall = 25): RoadPlan => ({
   ratio: 5,
   grade: 0,
@@ -77,13 +80,13 @@ export function readRoad(query: URLSearchParams, ambient: number) {
   }
   return validateRoad(plan);
 }
-export function writeRoad(query: URLSearchParams, plan: RoadPlan) {
+export function writeRoad(query: URLSearchParams, plan: RoadPlan, prefix = "") {
   validateRoad(plan);
   for (const key of ["ratio", "grade", "trip", "wall"] as const)
-    query.set(key, String(plan[key]));
+    query.set(prefix + key, String(plan[key]));
   if (plan.edits.length)
     query.set(
-      "edits",
+      prefix + "edits",
       plan.edits
         .map((e) => [e.time_s, e.throttle_pct, e.cooling_W_m2K].join(":"))
         .join(","),

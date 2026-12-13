@@ -5,7 +5,7 @@ import {
   mapWidth,
   type Metric,
 } from "./mapSpec";
-import { readRoad, writeRoad, type RoadPlan } from "./roadPlan";
+import { readRoad, writeRoad, type RoadInput, type RoadPlan } from "./roadPlan";
 export { numeric } from "./setup";
 import { defaults, type Machine, type Params } from "./catalog";
 import { defaultsV1 } from "./defaultsV1";
@@ -36,6 +36,7 @@ export type Experiment = {
   metric?: Metric;
   projection?: "torque";
   road?: RoadPlan;
+  reference?: RoadInput;
   rpm?: number; // imposed mean speed
   start?: number; // freely accelerating initial speed
   angle: number;
@@ -112,12 +113,34 @@ export function decodeExperiment(fragment: string): Experiment {
     query.get("lab") === "road" ||
     (query.get("lab") === "map" && query.has("ratio") && experiments(m).road)
   ) {
-    e.road = readRoad(
-      query,
-      query.has("ambient")
-        ? numeric("ambient", query.get("ambient")!)
-        : a.ambient,
-    );
+    const readPlan = (fields: URLSearchParams) =>
+      readRoad(
+        fields,
+        fields.has("ambient")
+          ? numeric("ambient", fields.get("ambient")!)
+          : a.ambient,
+      );
+    e.road = readPlan(query);
+    // A pinned trial is an independent snapshot of the same machine.
+    // Reconstruct it from versioned defaults, never from edited A values.
+    const ref = new URLSearchParams();
+    for (const [key, value] of Array.from(query))
+      if (key.startsWith("ref.")) {
+        ref.set(key.slice(4), value);
+        query.delete(key);
+      }
+    if (ref.size) {
+      if (!ref.has("ratio"))
+        throw Error("A pinned road reference needs ref.ratio.");
+      const plan = readPlan(ref),
+        initial = defaultsV1(m);
+      for (const [key, value] of ref) {
+        if (!Object.hasOwn(initial, key) && key !== "cut")
+          throw Error("Unknown road reference control " + key);
+        initial[key] = numeric("ref." + key, value);
+      }
+      e.reference = { initial: validateParams(m, initial), plan };
+    }
   }
   for (const [key, value] of query) {
     switch (key) {
@@ -242,6 +265,11 @@ export function encodeExperiment(e: Experiment) {
   ] as const)
     if (e[key] !== undefined) query.set(key, String(e[key]));
   if (e.road) writeRoad(query, e.road);
+  if (e.reference) {
+    if (!e.road) throw Error("A pinned reference needs a road test.");
+    write({ id: e.a.id, p: e.reference.initial }, "ref.");
+    writeRoad(query, e.reference.plan, "ref.");
+  }
   const fragment = "#" + e.a.id + "?" + query;
   decodeExperiment(fragment);
   return fragment;

@@ -32,6 +32,7 @@ import {
   type Experiment,
 } from "../src/sim/experiment";
 import { experiments, operatingPoint } from "../src/sim/registry";
+import { comparisonRatio } from "../src/sim/roadPlan";
 import { roadRun, roadExplanation } from "../src/sim/road";
 import { mapTable, operatingMap } from "../src/sim/maps";
 import {
@@ -102,7 +103,20 @@ function main() {
     const e: Experiment = shared ?? preset(machine, p);
     const [id, base] = encodeExperiment(e).split("?");
     const query = new URLSearchParams(base);
+    let side = "A";
+    if (road && !e.b) {
+      // The locked gear determines speed. A saved map or held setup can
+      // supply the engine without importing its cursor or dynamometer.
+      for (const key of ["rpm", "start", "cell", "metric", "projection"])
+        query.delete(key);
+    }
     for (const [key, value] of entries) {
+      if (road && key === "side") {
+        if (value !== "A" && value !== "B")
+          fail("Use side=A or side=B for a road comparison.");
+        side = value;
+        continue;
+      }
       if (key === "v" || key === "d")
         fail("Version fields are assigned by TorqueLab.");
       query.set(key, value);
@@ -112,7 +126,13 @@ function main() {
       query.set("throttle", "100");
     const input = decodeExperiment(id + "?" + query);
     if (road) {
-      const result = roadRun(machine, input.a.p, input.road!);
+      const run = { plan: input.road!, initial: input.a.p };
+      const reference = input.reference ?? {
+        initial: run.initial,
+        plan: { ...run.plan, ratio: comparisonRatio(run.plan.ratio) },
+      };
+      const { plan, initial } = side === "B" ? reference : run;
+      const result = roadRun(machine, initial, plan);
       if (result.status !== "complete") fail(roadExplanation[result.status]);
       return csv(result.rows);
     }

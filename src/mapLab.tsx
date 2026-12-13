@@ -409,6 +409,7 @@ export function MapLab({ input, change, open, exit, share }: Props) {
                   ...preset(m, road ? p : { ...p, throttle: 100 }),
                   lab: "road",
                   road: road ?? roadDefaults(p.ambient),
+                  reference: input.reference,
                 })
               }
             >

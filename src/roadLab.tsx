@@ -17,12 +17,17 @@ import {
   type Experiment,
 } from "./sim/experiment";
 import { roadExplanation, roadIndex, type RoadRun } from "./sim/road";
-import { vehicle, type RoadEdit, type RoadPlan } from "./sim/roadPlan";
+import {
+  vehicle,
+  type RoadInput,
+  type RoadEdit,
+  type RoadPlan,
+} from "./sim/roadPlan";
 import { useBatch } from "./useBatch";
 import { Adjustment, csv, fmt } from "./widgets";
 import { TracePlot, download } from "./tracePlot";
 
-type Trial = { plan: RoadPlan; run: RoadRun; initial: Params };
+type Trial = RoadInput & { run: RoadRun };
 function ResultLine({
   label,
   trial,
@@ -350,6 +355,7 @@ function Schedule({
 }
 
 export function RoadLab({
+  pin,
   input,
   update,
   set,
@@ -358,6 +364,7 @@ export function RoadLab({
   share,
 }: {
   input: Experiment;
+  pin: (trial?: RoadInput) => void;
   update: (plan: RoadPlan) => void;
   set: (p: Params) => void;
   exit: () => void;
@@ -366,7 +373,25 @@ export function RoadLab({
 }) {
   const { id, p } = input.a,
     plan = input.road!;
-  const [pinned, pin] = useState<Trial>();
+  const pinned = input.reference;
+  // Reuse the actual A trace when pinning. On reload only, reconstruct
+  // the frozen reference once in its own worker, independent of A edits.
+  const [frozen, freeze] = useState<RoadRun>();
+  const referenceJob = useMemo(
+    () =>
+      pinned && !frozen
+        ? {
+            kind: "road" as const,
+            id,
+            p: pinned.initial,
+            plan: pinned.plan,
+            compare: false,
+          }
+        : undefined,
+    [id, pinned, frozen],
+  );
+  const restored = useBatch(referenceJob);
+  const fixed = frozen ?? restored.result?.current;
   const [editTime, mark] = useState(2);
   const [editing, edit] = useState(false);
   const job = useMemo(
@@ -375,13 +400,13 @@ export function RoadLab({
   );
   const { result, status } = useBatch(job);
   const a = result && { plan, run: result.current, initial: p };
-  const b =
-    pinned ??
-    (result?.reference && {
-      plan: { ...plan, ratio: result.ratio },
-      run: result.reference,
-      initial: p,
-    });
+  const b = pinned
+    ? fixed && { ...pinned, run: fixed }
+    : result?.reference && {
+        plan: { ...plan, ratio: result.ratio },
+        run: result.reference,
+        initial: p,
+      };
   function replay() {
     const link = encodeExperiment(input);
     download(
@@ -396,6 +421,7 @@ export function RoadLab({
           initial: { speed_kmh: vehicle.start_kmh, crown_C: plan.wall },
           vehicle,
           inputs: plan,
+          reference: pinned,
         },
         null,
         2,
@@ -419,8 +445,15 @@ export function RoadLab({
             disabled={!a?.run.rows.length}
             onClick={() => a && csv(a.run.rows, id + "-road")}
           >
-            <Download />
-            CSV
+            <Download />A CSV
+          </button>
+          <button
+            className="text"
+            title="Download reference CSV"
+            disabled={!b?.run.rows.length}
+            onClick={() => b && csv(b.run.rows, id + "-road-B")}
+          >
+            <Download />B CSV
           </button>
         </div>
         <div className="pageBody">
@@ -435,6 +468,9 @@ export function RoadLab({
               : "Which overall ratio uses less fuel to reach 80 km/h?"}
           </p>
           {status}
+          {referenceJob && restored.status && (
+            <div>Reference B{restored.status}</div>
+          )}
           {a && b && (
             <>
               <div className="runResults">
@@ -467,7 +503,12 @@ export function RoadLab({
                 <button
                   className="text"
                   aria-pressed={!!pinned}
-                  onClick={() => pin(pinned ? undefined : a)}
+                  onClick={() => {
+                    freeze(pinned ? undefined : a.run);
+                    pin(
+                      pinned ? undefined : { initial: a.initial, plan: a.plan },
+                    );
+                  }}
                 >
                   <Pin />
                   {pinned ? "Unpin B" : "Pin A as B"}
@@ -492,8 +533,8 @@ export function RoadLab({
               <p>
                 Model prediction using steady engine points, 0.31 m wheels and
                 93% transmission efficiency. No clutch slip, shifting, wheel
-                inertia or traction limit. The replay includes A and its timed
-                inputs. A pinned reference stays in this view.
+                inertia or traction limit. The replay includes A, its timed
+                inputs and any pinned B trial.
               </p>
             </>
           )}

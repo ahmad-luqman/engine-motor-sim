@@ -115,6 +115,7 @@ function App() {
     mapSettings(startup.experiment),
   );
   const [road, setRoad] = useState(startup.experiment.road);
+  const [reference, pin] = useState(startup.experiment.reference);
   const [lab, setLab] = useState(startup.experiment.lab);
   const [pair, setPair] = useState(() => pairFor(startup.experiment));
   const [reading, setReading] = useState<ShaftReading>();
@@ -182,7 +183,7 @@ function App() {
   const currentExperiment = (state: typeof f): Experiment => ({
     ...snapshotExperiment(m, p, state, view, mode, pair),
     lab,
-    ...(trial && { road, start: undefined }),
+    ...(trial && { road, reference, start: undefined }),
     ...(lab === "map"
       ? selection
       : selection.winding !== undefined
@@ -223,6 +224,7 @@ function App() {
     setPair(pairFor(e));
     setLab(e.lab);
     setRoad(e.road);
+    pin(e.reference);
     setSelection(mapSettings(e));
     refresh((v) => v + 1);
     pick("");
@@ -878,6 +880,7 @@ function App() {
               key={instance}
               input={experiment}
               update={setRoad}
+              pin={pin}
               map={() => navigate({ ...experiment, lab: "map" })}
               set={setParams}
               share={share}
