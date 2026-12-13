@@ -24,7 +24,7 @@ Run `npm ci` and `npm run dev` from the project root. The examples below use Vit
 
 ## Workshop plan
 
-**What comes after the five experiments?** The [roadmap](ROADMAP.md#deeper-physics-in-priority-order) and the [future machine survey](FUTURE-MACHINES.md) list about 55 more experiments. Each becomes a workshop bench. Open the index at [`#lab`](http://localhost:5173/#lab).
+**What comes after the five experiments?** The [roadmap](ROADMAP.md#deeper-physics-in-priority-order) and the [future machine survey](FUTURE-MACHINES.md) list about 55 more experiments. Each is now a workshop bench. Open the index at [`#lab`](http://localhost:5173/#lab).
 
 A bench is one headless module in [`src/sim/workshop/benches`](../src/sim/workshop/benches). It declares its controls and returns readings, up to three plots, an animated cross-section and its own physics checks. The [browser page](../src/workshop.tsx), the [command line](../README.md#reproducible-runs) and the [tests](../tests/workshop.test.ts) all read that one object.
 
@@ -35,14 +35,32 @@ A bench is one headless module in [`src/sim/workshop/benches`](../src/sim/worksh
 | Step | Benches | Status |
 | --- | --- | --- |
 | 1. Framework and first load | Link format, CLI commands, workshop page and browser test. [Centrifugal pump](http://localhost:5173/#lab/centrifugal-pump?v=1&speed=1440&valve=0.168) on the induction motor. | Done |
-| 2. Pumps | External gear, axial piston, peristaltic, Archimedes screw, hydraulic ram | Planned |
-| 3. Water and wind turbines | Pelton, cross-flow, Francis, Kaplan, wind, Wells | Planned |
-| 4. Linkages and piston engines | Extended expansion, variable compression, five-cylinder radial, two-stroke, opposed piston, Stirling linkages, free piston, scroll compressor | Planned |
-| 5. Motors and drives | Universal, capacitor-start, wound-field synchronous, ultrasonic, hydraulic motor, vane air motor, reluctance, stepper, axial-flux, linear, salient PM, air-gap shear | Planned |
-| 6. Propulsion | Propeller test stand, waterjet, cycloidal propeller, rotor sail, flapping wing, electrodynamic tether, satellite in shadow | Planned |
-| 7. Roadmap physics | Boost response, valve timing, governor and mill load, marine propeller load, clearance volume, boiler storage, spool response | Planned |
-| 8. Systems and cycles | Turbine generator, assist and regeneration, combined cycle, recuperated microturbine, thermoacoustic engine, heat pump, cryocooler, energy and exergy, mystery fault | Planned |
-| 9. App features | Embedding and offline use. A movable section plane and dual 3D views wait for profiling. | Planned |
+| 2. Pumps | [External gear](http://localhost:5173/#lab/gear-pump?v=1) · [axial piston](http://localhost:5173/#lab/swashplate-pump?v=1) · [peristaltic](http://localhost:5173/#lab/peristaltic-pump?v=1) · [Archimedes screw](http://localhost:5173/#lab/archimedes-screw?v=1) · [hydraulic ram](http://localhost:5173/#lab/hydraulic-ram?v=1) | Done |
+| 3. Water and wind turbines | [Pelton](http://localhost:5173/#lab/pelton-wheel?v=1) · [cross-flow](http://localhost:5173/#lab/crossflow-turbine?v=1) · [Francis](http://localhost:5173/#lab/francis-turbine?v=1) · [Kaplan](http://localhost:5173/#lab/kaplan-turbine?v=1) · [wind](http://localhost:5173/#lab/wind-turbine?v=1) · [Wells](http://localhost:5173/#lab/wells-turbine?v=1) | Done |
+| 4. Linkages and piston engines | [Extended expansion](http://localhost:5173/#lab/exlink?v=1) · [variable compression](http://localhost:5173/#lab/variable-compression?v=1) · [five-cylinder radial](http://localhost:5173/#lab/radial-engine?v=1) · [two-stroke](http://localhost:5173/#lab/two-stroke?v=1) · [opposed piston](http://localhost:5173/#lab/opposed-piston?v=1) · [Stirling linkages](http://localhost:5173/#lab/stirling-linkages?v=1) · [free piston](http://localhost:5173/#lab/free-piston?v=1) · [scroll compressor](http://localhost:5173/#lab/scroll-compressor?v=1) | Done |
+| 5. Motors and drives | [Universal](http://localhost:5173/#lab/universal-motor?v=1) · [capacitor-start](http://localhost:5173/#lab/capacitor-start-motor?v=1) · [wound-field synchronous](http://localhost:5173/#lab/wound-field-synchronous?v=1) · [ultrasonic](http://localhost:5173/#lab/ultrasonic-motor?v=1) · [hydraulic motor](http://localhost:5173/#lab/hydraulic-motor?v=1) · [vane air motor](http://localhost:5173/#lab/vane-air-motor?v=1) · [reluctance](http://localhost:5173/#lab/switched-reluctance?v=1) · [stepper](http://localhost:5173/#lab/stepper-motor?v=1) · [axial-flux](http://localhost:5173/#lab/axial-flux-motor?v=1) · [linear](http://localhost:5173/#lab/linear-motor?v=1) · [salient PM](http://localhost:5173/#lab/salient-pm-drive?v=1) · [air-gap shear](http://localhost:5173/#lab/airgap-shear?v=1) | Done |
+| 6. Propulsion | [Propeller test stand](http://localhost:5173/#lab/propeller-stand?v=1) · [waterjet](http://localhost:5173/#lab/waterjet?v=1) · [cycloidal propeller](http://localhost:5173/#lab/cycloidal-propeller?v=1) · [rotor sail](http://localhost:5173/#lab/flettner-rotor?v=1) · [flapping wing](http://localhost:5173/#lab/flapping-wing?v=1) · [electrodynamic tether](http://localhost:5173/#lab/electrodynamic-tether?v=1) · [satellite in shadow](http://localhost:5173/#lab/satellite-eclipse?v=1) | Done |
+| 7. Roadmap physics | [Boost response](http://localhost:5173/#lab/boost-response?v=1) · [valve timing](http://localhost:5173/#lab/valve-timing?v=1) · [governor and mill load](http://localhost:5173/#lab/governor-mill-load?v=1) · [marine propeller load](http://localhost:5173/#lab/marine-propeller-load?v=1) · [clearance volume](http://localhost:5173/#lab/clearance-volume?v=1) · [boiler storage](http://localhost:5173/#lab/boiler-storage?v=1) · [spool response](http://localhost:5173/#lab/spool-response?v=1) | Done |
+| 8. Systems and cycles | [Turbine generator](http://localhost:5173/#lab/turbine-generator?v=1) · [assist and regeneration](http://localhost:5173/#lab/hybrid-assist-regen?v=1) · [combined cycle](http://localhost:5173/#lab/combined-cycle?v=1) · [recuperated microturbine](http://localhost:5173/#lab/recuperated-microturbine?v=1) · [thermoacoustic engine](http://localhost:5173/#lab/thermoacoustic-engine?v=1) · [heat pump](http://localhost:5173/#lab/heat-pump?v=1) · [cryocooler](http://localhost:5173/#lab/cryocooler?v=1) · [energy and exergy](http://localhost:5173/#lab/energy-exergy?v=1) · [mystery fault](http://localhost:5173/#lab/mystery-fault?v=1) | Done |
+| 9. App features | Embedding, offline use and a movable section plane. Synchronized dual 3D views are not started. | Done except dual views |
+
+**What a passing check establishes.** Every bench's checks pass at both ends of every control. A check compares two routes through the same model, such as shaft power against itemised losses. It does not compare the model with a real machine. Four benches go further and reproduce fetched public figures.
+
+| Bench | Published figure reproduced |
+| --- | --- |
+| [Propeller test stand](http://localhost:5173/#lab/propeller-stand?v=1) | The survey's [held-out wind-tunnel run](FUTURE-MACHINES.md#predict-a-wind-tunnel-run): 55.32% predicted against 56.6% measured at J = 0.353, and the three root mean square errors. The four [Illinois tables](../src/sim/workshop/data/apc-sf-9x3.8.ts) are stored verbatim. |
+| [Water-vapour heat pump](http://localhost:5173/#lab/heat-pump?v=1) | All ten entries of the recompression table in a [US DOE steam tip sheet](https://www.energy.gov/sites/prod/files/2014/05/f16/steam11_waste_steam.pdf), within 0.15 Btu/lb. |
+| [Archimedes screw](http://localhost:5173/#lab/archimedes-screw?v=1) | Two pocket volumes from the [Caltech report](https://authors.library.caltech.edu/records/y9skc-3z683) the survey links: 0.1703 of the channel and 0.0460 m³. |
+| [Hydraulic ram](http://localhost:5173/#lab/hydraulic-ram?v=1) | The worked example on the [NC State page](https://content.ces.ncsu.edu/hydraulic-ram-pumps): 2,880 gallons a day. Efficiency is an input, so this checks the definition and the units. |
+
+**What stays open.**
+
+- **Synchronized dual 3D views.** The roadmap gates them on profiling. A second live viewport is not started.
+- **Supercritical cycles.** The cryocooler uses ideal-gas helium and warns below 40 K. The repository has no real-gas properties beyond water.
+- **Calibration.** No pump, turbine or motor bench is fitted to a measured record. The [Wilo pump records](FUTURE-MACHINES.md#same-flow-different-pump-power) remain a candidate.
+- **Solver gaps found on the way.** The PM solver applies no voltage limit at negative throttle, so the regeneration bench reduces its own command. The turbofan model has no static sea-level point below about 87% throttle, so the spool bench compares static and cruise thrust at full throttle. Both solvers are unchanged.
+- **A stable solver API, model exports and external integrations** still need their own proposals.
+- **One download for all benches.** The Workshop loads as a single lazy chunk of about 600 kB, or 212 kB compressed. The 3D app does not load it. Splitting it per family would need the index to stop importing every solver.
 
 **Three decisions stay with the maintainer.** Choosing a license, enabling public hosting and claiming a knock limit are outside this plan.
 
@@ -57,10 +75,10 @@ npm run check
 npm run test:framing -- --dist
 ```
 
-`npm run check` includes the [workshop browser test](../tests/workshop.ts). It opens every bench, scrubs and plays its cross-section, moves a control and requires all physics checks to pass. Add `--shots=DIR` to `npm run test:workshop` to save a screenshot of each bench.
+`npm run check` includes the [workshop browser test](../tests/workshop.ts). It opens every bench, scrubs and plays its cross-section, moves a control and requires all physics checks to pass. Add `--shots=DIR` to `npm run test:workshop` to save a screenshot of each bench. The [offline test](../tests/offline.ts) reloads the packaged app with the network off and reopens a preset, a bench and the firing example.
 
 On Linux runners without a GPU, the workflow sets `LIBGL_ALWAYS_SOFTWARE=1` and runs both npm commands under `xvfb-run -a`. This gives Chromium a virtual display and Mesa software rendering. The tests use the same production app, graphics settings and camera checks.
 
 The [browser tests](../tests/experiments.ts) load the packaged app under `/engine-motor-sim/`. They cover keyboard and narrow-screen interactions, links, saved experiments, chart exports, worker cancellation, the two road CSVs after replay and precise map selections. The [CLI tests](../tests/cli.test.ts) check the same reference points without a renderer. The [framing suite](../tests/framing.ts) checks 640 camera positions, including the shared experiments and all 36 presets.
 
-The results above are predictions under the [model assumptions](PHYSICS.md). The [measurement tests](../tests/measurements.test.ts) use synthetic data to check the import, fit and held-out errors. An independent dataset is needed to assess physical accuracy. Public hosting, a distribution license and additional machine families remain separate decisions.
+The results above are predictions under the [model assumptions](PHYSICS.md). The [measurement tests](../tests/measurements.test.ts) use synthetic data to check the import, fit and held-out errors. An independent dataset is needed to assess physical accuracy. Public hosting and a distribution license remain separate decisions.

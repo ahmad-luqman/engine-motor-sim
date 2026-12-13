@@ -2,7 +2,7 @@
 
 **Original proposal · December 2026** · [Current features](../README.md) · [Reproduce the feasibility checks](ROADMAP-CHECKS.md)
 
-**Implementation update** — The first four experiments and PM field weakening are available from **Experiments**. [Open the examples, view screenshots and reproduce the checks](IMPLEMENTATION.md#try-the-experiments). The proposal below records the original priorities and remaining ideas.
+**Implementation update** — The first four experiments and PM field weakening are available from **Experiments**. [Open the examples, view screenshots and reproduce the checks](IMPLEMENTATION.md#try-the-experiments). The deeper physics directions, the later candidates and the 25 surveyed machines are available as [Workshop benches](IMPLEMENTATION.md#workshop-plan), along with offline use, embedding and a section plane. Dual 3D views, a knock limit, a license and public hosting are not done. The proposal below records the original priorities.
 
 **If two engines make exactly the same average torque, can you tell which one fires unevenly?** The first release would let someone share that experiment, predict the answer, listen and use the cutaway to find the cause.
 

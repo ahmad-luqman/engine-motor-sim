@@ -4,7 +4,9 @@
 
 **For the same flow, how much power could you save by slowing a pump instead of partly closing a valve?** Start with a centrifugal pump as a [shaft load](../src/sim/load.ts) on the existing induction motor. The roadmap’s Pelton wheel could use the same flow and head readings to show energy moving in the other direction.
 
-These 25 experiments are proposals. Each machine name links to a technical reference. Choose a starting point based on what you want to show.
+**Implementation update** — All 25 are built as [Workshop benches](IMPLEMENTATION.md#workshop-plan). Open [`#lab`](http://localhost:5173/#lab) and search by name. Each bench runs its first check live. Two rows differ from the text below. The Archimedes screw link leads to a 2024 Caltech report by J. F. Hall, which the bench reproduces. The peristaltic pump has no measured volume, so its check uses the geometric volume and says so.
+
+These 25 experiments were written as proposals. Each machine name links to a technical reference. Choose a starting point based on what you want to show.
 
 - **Follow energy through a system.** Compare [two ways to control pump flow](#same-flow-different-pump-power), then connect an [axial piston pump](#pumps) to a hydraulic motor to make a variable-speed transmission.
 - **Explain an electrical puzzle.** A [universal motor](#motors) shows how current can reverse every half cycle while torque keeps the same sign.
