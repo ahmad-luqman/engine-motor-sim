@@ -99,7 +99,11 @@ export class Finish {
     renderer.setRenderTarget(this.target);
     renderer.render(scene, camera);
     renderer.setRenderTarget(null);
+    // A section plane belongs to the scene, not to the screen quad.
+    const planes = renderer.clippingPlanes;
+    renderer.clippingPlanes = [];
     renderer.render(this.quad, this.view);
+    renderer.clippingPlanes = planes;
   }
   dispose() {
     this.target.dispose();

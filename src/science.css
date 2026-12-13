@@ -618,8 +618,12 @@ aside > .panelTitle {
   padding: 3px;
   background: #13161b;
 }
-.lightingPanel .lightChoices:last-child {
-  margin: 8px 0 0;
+.lightingPanel span + .lightChoices {
+  margin: 8px 0 12px;
+}
+.lightingPanel .lightChoices:last-child,
+.lightingPanel label:last-child {
+  margin-bottom: 0;
 }
 .lightChoices button {
   flex: 1;

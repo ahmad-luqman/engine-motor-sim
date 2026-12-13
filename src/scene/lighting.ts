@@ -2,17 +2,24 @@ import * as T from "three";
 
 export const lights = ["Studio", "Daylight", "Rim light"] as const;
 export const qualities = ["Fast", "High", "Ultra"] as const;
+// A section plane hides everything beyond it along one world axis. The
+// position is a percentage of the machine's half-extent from its centre.
+export const sections = ["Off", "X", "Y", "Z"] as const;
 export type Lighting = {
   preset: (typeof lights)[number];
   quality: (typeof qualities)[number];
   ev: number;
   rotation: number;
+  section: (typeof sections)[number];
+  cut: number;
 };
 export const baseLight: Lighting = {
   preset: "Studio",
   quality: "High",
   ev: 0,
   rotation: 0,
+  section: "Off",
+  cut: 0,
 };
 
 export class LightingRig {
