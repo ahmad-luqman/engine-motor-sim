@@ -1,5 +1,5 @@
 import { pumpMotion } from "./sim/newcomen";
-import { enabled } from "./sim/thermal";
+import { pulseCoefficients } from "./sim/firing";
 import {
   electric,
   turbine,
@@ -98,17 +98,7 @@ export class Sound {
     // Fourier coefficients of the enabled exhaust pulses in one firing sequence.
     const key = m.id + "-" + (p.cut || 0);
     if (combustionEngine(m) && key !== this.pulseKey) {
-      const re = new Float32Array(129),
-        im = new Float32Array(129);
-      m.order.forEach((id, j) => {
-        if (!enabled(p, id - 1)) return;
-        for (let k = 1; k < re.length; k++) {
-          const phase = 2 * Math.PI * k * (j / m.n + 0.75);
-          const decay = Math.exp(-k / (4 * m.n));
-          re[k] += decay * Math.cos(phase);
-          im[k] += decay * Math.sin(phase);
-        }
-      });
+      const { re, im } = pulseCoefficients(m, p);
       if (re.some((x) => !!x))
         this.pulse.setPeriodicWave(c.createPeriodicWave(re, im));
       this.pulseKey = key;

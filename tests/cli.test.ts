@@ -115,3 +115,42 @@ test("controls show every coded choice without truncating the list", () => {
   assert.doesNotMatch(list.stdout, /undefined|more item/);
   assert.match(list.stdout, /3=Hydrogen/);
 });
+
+test("the CLI opens and exports the same two-cut link as the browser", () => {
+  const link = run(
+    "link",
+    "i4",
+    "cut=3",
+    "compare=i4",
+    "b.cut=9",
+    "rpm=3600",
+    "angle=405",
+  ).stdout.trim();
+  assert.match(link, /^#i4\?v=1&d=1&cut=3/);
+  const report = JSON.parse(
+    run("compare", "https://example.org/subpath/" + link).stdout,
+  );
+  assert.deepEqual(report.matchedSweepPoints, { matched: 121, total: 121 });
+  assert.equal(report.results[0].cursor.x, 405);
+  assert.equal(report.results[0].mean_Nm.toFixed(2), "40.81");
+  assert.equal(report.results[1].power_kW.toFixed(2), "15.38");
+  const rows = run("cycle", link).stdout.trim().split("\n");
+  assert.equal(rows.length, 721);
+  assert.match(rows[0], /A_torque_Nm,B_torque_Nm/);
+  assert.equal(
+    run("sweep", "i4", "cut=3").stdout,
+    run("sweep", "i4", "cut=9").stdout,
+  );
+  assert.equal(
+    Number(run("orders", link).stdout.split("\n")[1].split(",")[2]).toFixed(2),
+    "89.39",
+  );
+  assert.equal(JSON.parse(run("point", link).stdout).rpm, 3600);
+  const runData = run("run", link).stdout.trim().split("\n");
+  const rpm = runData.shift()!.split(",").indexOf("rpm");
+  assert.ok(runData.every((row) => +row.split(",")[rpm] === 3600));
+  assert.equal(run("point", "i4", "boost=1.2").status, 0);
+  assert.match(run("point", "i4", "boost=120").stderr, /0–1.5 bar/);
+  assert.equal(run("link", "prop", "rpm=2600").status, 1);
+  assert.equal(run("point", "i4", "cut=1", "cut=2").status, 1);
+});

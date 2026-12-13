@@ -30,9 +30,15 @@ test("a shared firing experiment restores both cuts, the imposed speed and the 3
 import { machines, customMachine, controls } from "../src/sim/catalog";
 import { defaultsV1 } from "../src/sim/defaultsV1";
 import { parseSetup } from "../src/sim/setup";
-import { preset } from "../src/sim/experiment";
+import { firingExample, preset } from "../src/sim/experiment";
 import { experiments, operatingAxis, overlays } from "../src/sim/registry";
 import { advance, initial, holdSpeed, retune } from "../src/sim/bench";
+import {
+  firingRun,
+  firingComparison,
+  firingReport,
+  firingTable,
+} from "../src/sim/firing";
 
 test("all presets, all overlay types and a custom crank round-trip against frozen defaults", () => {
   const custom = customMachine("V", "diesel", [1, 3, 2, 6, 4, 5], 71)!;
@@ -131,4 +137,40 @@ test("a speed hold resists brake changes, preserves heat and releases to the fre
   assert.throws(() =>
     initial(getMachine("prop"), defaults(getMachine("prop")), { rpm: 1000 }),
   );
+});
+
+test("shaft orders come from crank angle and the source pulse train uses its own scale", () => {
+  const m = getMachine("i4");
+  for (const [cut, ...target] of [
+    [0, 106.89, 40.3, 0, 0, 225.51],
+    [2, 73.85, 27.84, 63.21, 55.42, 190.28],
+    [3, 40.81, 15.38, 89.39, 0, 155.06],
+    [9, 40.81, 15.38, 0, 110.85, 155.06],
+  ]) {
+    const { summary: s, rows } = firingRun(
+      { id: m.id, p: { ...defaults(m), cut } },
+      3600,
+    );
+    assert.equal(rows.length, 720);
+    assert.equal(s.orders[0].frequency_Hz, 30);
+    assert.deepEqual(
+      [
+        s.mean_Nm,
+        s.power_kW,
+        ...[0, 1, 3].map((i) => s.orders[i].torquePeak_Nm),
+      ].map((x) => +x.toFixed(2)),
+      target,
+    );
+    assert.ok(
+      s.orders.every((o) => o.pulse_relative >= 0 && o.pulse_relative <= 1),
+    );
+  }
+  const e = decodeExperiment(firingExample);
+  const result = firingComparison(e.a, e.b!, e.rpm!);
+  assert.deepEqual(result.matches, { matched: 121, total: 121 });
+  assert.deepEqual(result.curves[0], result.curves[1]);
+  assert.deepEqual(result.runs[0].summary.gaps_deg.sort(), [180, 540]);
+  assert.deepEqual(result.runs[1].summary.gaps_deg, [360, 360]);
+  assert.equal(firingTable(result).length, 720);
+  assert.equal(firingReport(e, result).results[1].cursor.x, e.angle);
 });
