@@ -1,7 +1,12 @@
 name: Check TorqueLab
 on:
   push:
+    branches: [main]
   pull_request:
+# A new push replaces the run it supersedes.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
