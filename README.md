@@ -2,7 +2,7 @@
 
 Explore 36 machines and propulsion exhibits on a live 3D test bench. Follow steam through three expansion stages, cut fuel to one cylinder, probe a motor’s magnetic field, inspect a turbofan’s bypass stream or measure the force of sunlight on a sail. The browser and command line share the same numerical models.
 
-[Steam engines](docs/STEAM.md) · [Spacecraft and chemistry](docs/SPACE.md) · [Heat and materials](docs/MATERIALS.md) · [Physics and assumptions](docs/PHYSICS.md) · [Roadmap](docs/ROADMAP.md) · [Implementation plan](docs/IMPLEMENTATION.md)
+[Steam engines](docs/STEAM.md) · [Spacecraft and chemistry](docs/SPACE.md) · [Heat and materials](docs/MATERIALS.md) · [Physics and assumptions](docs/PHYSICS.md) · [Roadmap](docs/ROADMAP.md) · [Examples and implementation plan](docs/IMPLEMENTATION.md)
 
 ![Inline-4 cutaway with cycle traces and adjustable operating point](docs/bench.jpg)
 
@@ -47,6 +47,8 @@ The speed selector scales visual motion. The power model, material state and his
 Select a **Speed**, **Torque** or **Power** gauge to inspect the calculation. On a piston engine, click either branch of the pressure–volume loop or use the angle slider. **View angle in 3D** opens the matching phase. Select an exhaust reading in **Physics → Cylinder temperatures** to inspect its blowdown and intake assumptions.
 
 ### Shared experiments
+
+![Two firing patterns sharing a crank-angle cursor, torque chart and cutaway](docs/firing.jpg)
 
 Open **Experiments → Firing patterns** or [try the two-cut lesson](http://localhost:5173/#i4?v=1&d=1&cut=3&compare=i4&b.cut=9&rpm=3600&angle=405&view=Cutaway&overlay=Studio). Both inline-fours make 40.81 N·m and 15.38 kW at 3,600 rpm. Compare the gaps between pulses, predict which fires unevenly, then identify the cold exhaust ports. Try **View B**, **Orders** and **Dyno curves**. Click or drag across the chart or use the arrow keys on its slider. The cutaway follows the same angle. Listening is optional.
 
@@ -192,7 +194,7 @@ npm run preview
 npm run test:browser
 ```
 
-The browser suite starts its own Vite server. It uses installed Google Chrome by default. To use Playwright Chromium, run `npx playwright install chromium` followed by `CHROME_CHANNEL=chromium npm run test:browser`. Run `npm run check` for types, numerical tests, a production build and browser workflows against the packaged app, including direct links under `/engine-motor-sim/`. Use `npm run test:browser -- --dist` to repeat the packaged checks without rebuilding. Run `npm run test:framing` for 624 pixel-boundary checks in Chrome across all presets, assembly views and four viewport sizes, including additional positions of the steam linkages. Use `npm run gallery` to regenerate the guide screenshots. Serve `dist/` over HTTP for a static installation.
+The browser suite starts its own Vite server. It uses installed Google Chrome by default. To use Playwright Chromium, run `npx playwright install chromium` followed by `CHROME_CHANNEL=chromium npm run test:browser`. Run `npm run check` for types, numerical tests, a production build and browser workflows against the packaged app, including direct links under `/engine-motor-sim/`. Use `npm run test:browser -- --dist` to repeat the packaged checks without rebuilding. Run `npm run test:experiments -- --dist --subpath` for the shared experiments alone. Run `npm run test:framing -- --dist` for 640 pixel-boundary checks across all presets, assembly views and four viewport sizes, including steam linkages and shared experiments. Use `npm run gallery -- --dist` to regenerate the guide screenshots. Serve `dist/` over HTTP for a static installation.
 
 See [the physics notes](docs/PHYSICS.md) for equations, units, reference values and limits. See [the materials guide](docs/MATERIALS.md) for property tables and heat-transfer checks. These are educational reduced-order simulations. Parameters and illustrations are generic and have not been calibrated against a particular production machine.
 
@@ -202,6 +204,7 @@ See [the physics notes](docs/PHYSICS.md) for equations, units, reference values 
 - `src/scene/` contains generated Three.js parts, mechanisms, lighting and interaction.
 - `src/main.tsx`, `widgets.tsx`, `builder.tsx`, `instruments.tsx` and `pages.tsx` implement the interface.
 - `src/science.tsx`, `flowLab.tsx`, `fieldLab.tsx`, `steamLab.tsx`, `pumpLab.tsx`, `spaceLab.tsx` and `materialLab.tsx` implement the inspectors, comparisons and probes.
+- `src/experimentControls.tsx` opens the five experiments. `src/firingLab.tsx`, `balanceLab.tsx`, `roadLab.tsx`, `mapLab.tsx` and `driveLab.tsx` provide the controls and plots. `src/sim/registry.ts` describes the operating axes and supported experiments.
 - `src/audio.ts` synthesizes exhaust harmonics, steam pulses, airflow noise and motor tones.
 - `scripts/bench.ts` and `tests/` exercise the models independently of the renderer.
 

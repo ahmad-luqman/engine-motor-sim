@@ -1,8 +1,23 @@
 import { withChrome } from "./chrome";
 import { strict as assert } from "node:assert";
+import { firingExample } from "../src/sim/experiment";
 
 const scenes: [string, string, string?, ...string[]][] = [
   ["bench", "i4"],
+  ["firing", firingExample.slice(1)],
+  [
+    "balance",
+    "custom-inline-petrol-0-1.2.3.4?v=1&d=1&lab=balance&rpm=3600&angle=0",
+  ],
+  ["road", "i4?v=1&d=1&lab=road&throttle=100&wall=175&ratio=5&grade=4"],
+  [
+    "operating-map",
+    "i4?v=1&d=1&lab=map&throttle=100&wall=175&ratio=5&grade=4&trip=300&at=4",
+  ],
+  [
+    "drive",
+    "pmsm?v=1&d=1&lab=drive&rpm=8000&weakening=1&winding=25&overlay=Field",
+  ],
   ["turbofan", "fan", "", "Physics"],
   ["motor", "pmsm", "Field", "Physics"],
   ["thermal", "v8", "Thermal", "Physics"],
@@ -46,8 +61,22 @@ await withChrome(async (browser, base) => {
   for (const [name, id, overlay, ...steps] of scenes) {
     if (selected.length && !selected.includes(name)) continue;
     await page.goto(base + "?preview=" + name + "#" + id);
-    await title("Pause");
-    await title("Restart");
+    if (id.includes("?")) {
+      // Shared experiments start paused. Wait for the batch results as
+      // well as the regular interface before capturing a road run or map.
+      await page
+        .locator(".means,.currentDiagram,.runResults,.mapPlot")
+        .first()
+        .waitFor();
+      if (name === "road") {
+        for (let i = 0; i < 4; i++)
+          await page.getByLabel("Road time").press("PageUp");
+        await page.getByLabel("Road time").blur();
+      }
+    } else {
+      await title("Pause");
+      await title("Restart");
+    }
     if (overlay) await title(overlay);
     for (const text of steps) {
       const context = (await page.locator("dialog").count())

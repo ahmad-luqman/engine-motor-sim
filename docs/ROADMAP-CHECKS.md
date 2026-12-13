@@ -1,4 +1,6 @@
-# What the current solver can tell us
+# Roadmap feasibility checks
+
+For the working experiments, see the [implementation plan and regression checks](IMPLEMENTATION.md). The original calculations below provide the comparison values.
 
 These checks support the [proposed roadmap](ROADMAP.md). They use [TorqueLab at b774135](https://github.com/ahmad-luqman/engine-motor-sim/tree/b7741357c78dd71242222dd68f49740df9adb629) with Node 22.19. The figures are simulation results. The road-load calculation is a separate feasibility study. Run the examples from the repository root after `npm ci`.
 

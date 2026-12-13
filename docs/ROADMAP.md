@@ -1,6 +1,8 @@
 # TorqueLab roadmap
 
-**Proposal · December 2026** · [Current features](../README.md) · [Reproduce the feasibility checks](ROADMAP-CHECKS.md)
+**Original proposal · December 2026** · [Current features](../README.md) · [Reproduce the feasibility checks](ROADMAP-CHECKS.md)
+
+**Implementation update** — The first four experiments and PM field weakening are available from **Experiments**. [Open the examples, view screenshots and reproduce the checks](IMPLEMENTATION.md#try-the-experiments). The proposal below records the original priorities and remaining ideas.
 
 **If two engines make exactly the same average torque, can you tell which one fires unevenly?** The first release would let someone share that experiment, predict the answer, listen and use the cutaway to find the cause.
 
