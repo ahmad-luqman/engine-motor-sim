@@ -211,3 +211,18 @@ Further reading includes NASA Glenn’s [compressor and turbine work balance](ht
 - **Thermal** assigns modeled values to zones. A port represents its gas temperature, a jacket the coolant, a crown the hot surface, and a skirt the bulk piston. Gas colors follow shaft phase. Neutral parts have no assigned reading. The palette saturates outside −40 to 960°C on piston, rotary and Stirling engines, −60 to 1,540°C in jet gas paths, and −20 to 180°C on electric machines. Steam ranges start at 0°C and end at 120°C for the atmospheric pump, 180°C for the beam, 400°C for locomotive and marine cylinders, and 600°C for the turbine. The sunlit panel uses −180 to 420°C. Numerals retain the calculated value beyond those bounds.
 
 Illustrations exaggerate some gaps and thicknesses for visibility. No spatial CFD, 3D stress, contact mechanics or full electromagnetic finite-element solve is performed.
+
+## Rolling road load
+
+The locked-gear model starts at 40 km/h. Let v be road speed in m/s, k the overall ratio divided by the 0.31 m rolling radius, and J the existing base plus material inertia. Use a 1,400 kg car, 93% driveline efficiency, 1.18 kg/m³ air, drag area 0.65 m² and rolling coefficient 0.012. The road angle is arctan(grade percent / 100). These are assumptions for this exercise. For background see [longitudinal vehicle forces](https://www.mathworks.com/help/autoblks/ref/vehiclebody3doflongitudinal.html).
+
+    ω = kv
+    R = mg (0.012 cos α + sin α) + ½ ρ CdA v²
+    a = (ηkτ − R) / (m + ηJk²)
+    Fwheel = ηk (τ − Jka)
+
+At the shaft, opposing torque is R/(ηk) and reflected inertia is m/(ηk²). Use reciprocal efficiency under back-drive so transmission loss stays nonnegative. The shaft work increment τkΔs supplies vehicle and shaft kinetic energy, road work RΔs and transmission loss. The residual is computed independently from these terms. Elevation gain is distance along the slope times sin α.
+
+Use the engine’s steady torque and fuel flow at the midpoint of steps up to 0.02 s. Split steps at timed edits and at the target. Stop if the target exceeds rated speed, if the drive runs out of net force without a future edit, or after 60 s. On a fixed trip, solve for the throttle that holds 80 km/h over the remaining distance. Once cruising, the governor takes over throttle. Cooling edits still apply. A trip too short to reach 80 km/h is flagged.
+
+A replay specifies initial mean piston temperature and timestamped throttle and cooling changes. Integrate the bulk crown temperature with the existing wall model. Heat does not change torque in this model. The display samples the completed trajectory, so playback rate cannot change fuel, work or travel. There is no clutch, shift, tyre slip, wheel inertia or engine transient in this test.

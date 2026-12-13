@@ -71,3 +71,12 @@ export function parseSetup(value: unknown): Setup | undefined {
     return;
   }
 }
+
+export function numeric(key: string, value: string) {
+  if (
+    !/^-?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value) ||
+    !Number.isFinite(+value)
+  )
+    throw Error("Expected a numeric value for " + key);
+  return +value;
+}

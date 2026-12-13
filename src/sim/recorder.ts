@@ -46,6 +46,7 @@ export function sample(f: Frame, p: Params) {
     brake_Nm: f.heldRpm === undefined ? f.load : 0,
     dyno_Nm: f.heldRpm === undefined ? 0 : f.load,
     imposed: Number(f.heldRpm !== undefined),
+    transferred_J: f.shaft?.transferred_J ?? 0,
     command_pct: p.throttle ?? 0,
     load_pct: p.load ?? 0,
     mach: p.mach ?? 0,

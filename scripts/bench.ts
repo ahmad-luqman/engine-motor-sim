@@ -32,6 +32,7 @@ import {
   type Experiment,
 } from "../src/sim/experiment";
 import { experiments, operatingPoint } from "../src/sim/registry";
+import { roadRun, roadExplanation } from "../src/sim/road";
 import { balance } from "../src/sim/balance";
 import {
   firingRun,
@@ -58,7 +59,7 @@ function main() {
   if (command === "list") {
     console.table(machines.map(({ id, name, group }) => ({ id, name, group })));
     console.log(
-      "npm run --silent bench -- point|sweep|cycle|run|flow|soak|field|boiling|molecules|controls|link|orders|compare|balance ID_OR_FILE_OR_LINK [key=value ...]",
+      "npm run --silent bench -- point|sweep|cycle|run|flow|soak|field|boiling|molecules|controls|link|orders|compare|balance|road ID_OR_FILE_OR_LINK [key=value ...]",
     );
     process.exit();
   }
@@ -82,9 +83,11 @@ function main() {
     seen.add(key);
     return [key, value] as const;
   });
+  const road = command === "road";
   // Feed the same fragment through the browser parser, including independently
   // defaulted b.* parameters and the shared crank cursor.
   if (
+    road ||
     command === "link" ||
     command === "compare" ||
     (command === "cycle" && (shared?.b || seen.has("compare")))
@@ -97,7 +100,15 @@ function main() {
         fail("Version fields are assigned by TorqueLab.");
       query.set(key, value);
     }
+    if (road) query.set("lab", "road");
+    if (query.get("lab") === "road" && !setup && !seen.has("throttle"))
+      query.set("throttle", "100");
     const input = decodeExperiment(id + "?" + query);
+    if (road) {
+      const result = roadRun(machine, input.a.p, input.road!);
+      if (result.status !== "complete") fail(roadExplanation[result.status]);
+      return csv(result.rows);
+    }
     if (command === "link") return console.log(encodeExperiment(input));
     if (!input.b || input.rpm === undefined)
       fail("Specify compare=ID and rpm, or use a comparison link.");

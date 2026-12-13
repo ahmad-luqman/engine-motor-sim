@@ -161,3 +161,24 @@ test("balance exports transverse forces, couples and a separate shaft torque", (
   assert.match(rows[0], /primary_My_Nm.*torque_Nm,rpm/);
   assert.equal(run("balance", "prop").status, 1);
 });
+
+test("a full-throttle road command takes percent grade and the same locked gear as a replay link", () => {
+  const road = run("road", "i4", "ratio=8", "grade=4");
+  assert.equal(road.status, 0, road.stderr);
+  const [header, ...rows] = road.stdout.trim().split("\n");
+  const last = rows.at(-1)!.split(",").map(Number);
+  const value = (key: string) => last[header.split(",").indexOf(key)];
+  assert.equal(value("fuel_g").toFixed(2), "28.32");
+  assert.equal(value("time_s").toFixed(2), "6.04");
+  const link = run(
+    "link",
+    "i4",
+    "lab=road",
+    "ratio=8",
+    "grade=4",
+  ).stdout.trim();
+  assert.equal(run("road", link).stdout, road.stdout);
+  assert.match(run("road", "i4", "grade=17", "ratio=3").stderr, /wheel force/);
+  assert.match(run("road", "i4", "ratio=13").stderr, /rated shaft speed/);
+  assert.equal(run("road", "prop").status, 1);
+});

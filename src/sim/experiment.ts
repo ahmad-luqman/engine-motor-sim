@@ -1,3 +1,5 @@
+import { readRoad, writeRoad, type RoadPlan } from "./roadPlan";
+export { numeric } from "./setup";
 import { defaults, type Machine, type Params } from "./catalog";
 import { defaultsV1 } from "./defaultsV1";
 import {
@@ -10,6 +12,7 @@ import {
 } from "./registry";
 import {
   machineById,
+  numeric,
   parseSetup,
   validateParams,
   type Configuration,
@@ -20,7 +23,8 @@ export type Experiment = {
   a: Configuration;
   b?: Configuration;
   active?: "b";
-  lab?: "balance";
+  lab?: "balance" | "road";
+  road?: RoadPlan;
   rpm?: number; // imposed mean speed
   start?: number; // freely accelerating initial speed
   angle: number;
@@ -35,15 +39,6 @@ export function preset(m: Machine, p = defaults(m)): Experiment {
     view: "Cutaway",
     overlay: "Studio",
   };
-}
-
-export function numeric(key: string, value: string) {
-  if (
-    !/^-?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value) ||
-    !Number.isFinite(+value)
-  )
-    throw Error("Expected a numeric value for " + key);
-  return +value;
 }
 
 export function checkSpeed(m: Machine, rpm: number, start = false) {
@@ -100,6 +95,16 @@ export function decodeExperiment(fragment: string): Experiment {
       );
     e.b = { id: other.id, p: b };
   }
+  // Vehicle options belong only to the road experiment. Remove recognized
+  // keys before validating machine controls so stray options fail closed.
+  if (query.get("lab") === "road") {
+    e.road = readRoad(
+      query,
+      query.has("ambient")
+        ? numeric("ambient", query.get("ambient")!)
+        : a.ambient,
+    );
+  }
   for (const [key, value] of query) {
     switch (key) {
       case "v":
@@ -113,11 +118,13 @@ export function decodeExperiment(fragment: string): Experiment {
         break;
       case "lab":
         if (other) throw Error("A comparison cannot open a second experiment.");
-        e.lab = choice(key, value, ["balance"] as const);
-        if (!experiments(m)[e.lab] || !query.has("rpm"))
-          throw Error(
-            "Balance requires a four-stroke bench engine and an imposed rpm.",
-          );
+        e.lab = choice(key, value, ["balance", "road"] as const);
+        if (!experiments(m)[e.lab])
+          throw Error("This machine does not support " + e.lab + ".");
+        if (e.lab === "balance" && !query.has("rpm"))
+          throw Error("Balance requires an imposed rpm.");
+        if (e.lab === "road" && (query.has("rpm") || query.has("start")))
+          throw Error("The road test derives rpm from speed and gear.");
         break;
       case "angle":
         e.angle = numeric(key, value);
@@ -182,6 +189,7 @@ export function encodeExperiment(e: Experiment) {
     "overlay",
   ] as const)
     if (e[key] !== undefined) query.set(key, String(e[key]));
+  if (e.road) writeRoad(query, e.road);
   const fragment = "#" + e.a.id + "?" + query;
   decodeExperiment(fragment);
   return fragment;

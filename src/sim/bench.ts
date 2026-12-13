@@ -16,6 +16,8 @@ import {
   windingCapacity,
   materialInertia,
 } from "./materials";
+import { benchLoad, brake, type ShaftLoad } from "./load";
+export { brake } from "./load";
 import { motor } from "./electric";
 import { combustion, stirling } from "./thermal";
 import { steam, steamWheel } from "./steam";
@@ -74,6 +76,7 @@ export type Frame = {
   temp: number;
   load: number;
   heldRpm?: number;
+  shaft?: ShaftLoad;
   body: BodyState;
   pistons?: BodyState[];
   fieldAngle: number;
@@ -134,28 +137,26 @@ export const initial = (m: Machine, p: Params, point: Start = {}): Frame => {
     angle,
     temp,
     heldRpm: point.rpm,
-    load: shaftLoad(m, p, r, point.rpm),
+    ...shaftState(m, p, r, point.rpm),
   };
 };
-function shaftLoad(m: Machine, p: Params, r: Result, hold?: number) {
-  if (!experiments(m).shaft) return 0;
+function shaftState(
+  m: Machine,
+  p: Params,
+  r: Result,
+  hold?: number,
+  energy = 0,
+) {
+  if (!experiments(m).shaft) return { load: 0, shaft: undefined };
   // A dyno can also motor the shaft through a negative-output point.
-  return hold === undefined ? brake(m, p, r.rpm) : r.torque;
-}
-export function brake(m: Machine, p: Params, rpm: number) {
-  if (m.kind === "newcomen") return 0;
-  const nominal = steamEngine(m)
-    ? { locomotive: 7200, beam: 6500, marine: 8600, steamTurbine: 2250 }[m.kind]
-    : combustionEngine(m)
-      ? displacement(m, p) * (m.kind === "rotary" ? 150 : 90)
-      : m.kind === "stirling"
-        ? 25
-        : m.kind === "induction"
-          ? 40
-          : m.kind === "pmsm"
-            ? 110
-            : 7;
-  return ((nominal * p.load) / 100) * (0.16 + 4.7 * (rpm / m.limit) ** 2);
+  const shaft = benchLoad(
+    m,
+    p,
+    r.rpm,
+    energy,
+    hold === undefined ? undefined : r.torque,
+  );
+  return { load: shaft.opposing_Nm, shaft };
 }
 export function advance(
   m: Machine,
@@ -164,7 +165,8 @@ export function advance(
   seconds: number,
   slow: number,
 ): Frame {
-  let { r, time, angle, temp, load } = frame;
+  let { r, time, angle, temp } = frame;
+  let energy = frame.shaft?.transferred_J ?? 0;
   if (m.kind === "newcomen") {
     r = steam(m, p, p.rate);
     angle += 6 * p.rate * seconds * slow;
@@ -186,6 +188,7 @@ export function advance(
     for (let i = 0; i < steps; i++) {
       r = e ? motor(m, p, speed, temp, r.current, dt) : evaluate(m, p, speed);
       if (frame.heldRpm !== undefined) {
+        energy += r.power * dt;
         angle += speed * 6 * dt * slow;
         if (e) temp += (dt * (r.heat - p.cool * (temp - p.ambient))) / capacity;
         continue;
@@ -219,6 +222,8 @@ export function advance(
           next = (a + b) / 2;
         }
       }
+      const meanSpeed = (speed + next) / 2;
+      energy += brake(m, p, meanSpeed) * meanSpeed * rpmRad * dt;
       angle += (speed + next) * 3 * dt * slow;
       speed = next;
       if (e) temp += (dt * (r.heat - p.cool * (temp - p.ambient))) / capacity;
@@ -235,7 +240,6 @@ export function advance(
         : cycleWheel(m, p, mid);
       angle = wheelAngle(wheel, frame.angle, travel);
     }
-    load = shaftLoad(m, p, r, frame.heldRpm);
     if (speed >= m.limit * 1.2) r.warning = "Bench speed limit";
     else if (speed === 0 && frame.heldRpm === undefined) r.warning = "Stopped";
   }
@@ -253,7 +257,7 @@ export function advance(
     heldRpm: frame.heldRpm,
     r,
     temp,
-    load,
+    ...shaftState(m, p, r, frame.heldRpm, energy),
   };
 }
 
@@ -265,7 +269,7 @@ export function retune(m: Machine, p: Params, f: Frame): Frame {
     ...f,
     r,
     ...solids(m, p, r, f.temp, 0, f),
-    load: shaftLoad(m, p, r, f.heldRpm),
+    ...shaftState(m, p, r, f.heldRpm, f.shaft?.transferred_J),
   };
 }
 export function holdSpeed(m: Machine, p: Params, frame: Frame, rpm?: number) {
