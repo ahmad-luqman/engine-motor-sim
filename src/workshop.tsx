@@ -3,6 +3,7 @@ import {
   ArrowUpRight,
   Box,
   Check as Pass,
+  Code,
   Download,
   FlaskConical,
   Link2,
@@ -243,17 +244,18 @@ function Chart({ plot, file }: { plot: Plot; file: string }) {
 
 function BenchPage({ bench, link }: { bench: Bench; link: LabLink }) {
   const [p, setParams] = useState(link.p);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState("");
   const output = useMemo(() => bench.solve(p), [bench, p]);
   const plots = useMemo(() => bench.plots(p), [bench, p]);
   const checks = useMemo(() => bench.checks(p), [bench, p]);
   const change = (key: string, value: number) => {
     const next = { ...p, [key]: value };
     setParams(next);
-    setCopied(false);
+    setCopied("");
     history.replaceState(null, "", encodeLab(bench, next, link.embed));
   };
   const related = bench.related ? getMachine(bench.related) : undefined;
+  const page = location.href.split("#")[0];
   return (
     <div className="benchPage">
       <div className="benchMain">
@@ -337,13 +339,25 @@ function BenchPage({ bench, link }: { bench: Bench; link: LabLink }) {
           <button
             className="primary"
             onClick={() => {
-              const url = location.href.split("#")[0] + encodeLab(bench, p);
-              void navigator.clipboard?.writeText(url);
-              setCopied(true);
+              void navigator.clipboard?.writeText(page + encodeLab(bench, p));
+              setCopied("Link copied");
             }}
           >
             <Link2 />
             Copy link
+          </button>
+          <button
+            className="text"
+            title="Copy an iframe that shows only this bench"
+            onClick={() => {
+              void navigator.clipboard?.writeText(
+                `<iframe src="${page + encodeLab(bench, p, true)}" title="${bench.name}" width="960" height="720" loading="lazy"></iframe>`,
+              );
+              setCopied("Embed code copied");
+            }}
+          >
+            <Code />
+            Embed
           </button>
           <button
             className="text"
@@ -354,7 +368,7 @@ function BenchPage({ bench, link }: { bench: Bench; link: LabLink }) {
           >
             Reset
           </button>
-          <span role="status">{copied ? "Link copied" : ""}</span>
+          <span role="status">{copied}</span>
         </section>
       </aside>
     </div>

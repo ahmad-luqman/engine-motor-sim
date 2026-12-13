@@ -1301,3 +1301,8 @@ function Root() {
   );
 }
 createRoot(document.getElementById("root")!).render(<Root />);
+// The built app keeps working without a network after one visit.
+if (import.meta.env.PROD && "serviceWorker" in navigator)
+  void navigator.serviceWorker
+    .register(import.meta.env.BASE_URL + "sw.js")
+    .catch(() => undefined);

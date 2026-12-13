@@ -249,8 +249,15 @@
   height: 14px;
 }
 .benchActions {
-  grid-template-columns: auto auto 1fr;
+  grid-template-columns: auto auto auto;
+  justify-content: start;
   align-items: center;
+}
+.benchActions [role="status"] {
+  grid-column: 1 / -1;
+}
+.benchActions [role="status"]:empty {
+  display: none;
 }
 .benchActions [role="status"] {
   font-size: 12px;
