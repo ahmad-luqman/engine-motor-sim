@@ -192,3 +192,15 @@ test("open circuit and impossible commands deliver no shaft drive, and unavailab
   assert.equal(point.qOnly_controlled, 0);
   assert.ok(point.qOnly_torque_Nm < 0);
 });
+
+test("field weakening links require a compatible motor and controlled speed", () => {
+  const example = decodeExperiment(
+    "#pmsm?v=1&d=1&weakening=1&lab=drive&rpm=8000&overlay=Field&winding=90",
+  );
+  assert.equal(example.a.p.weakening, 1);
+  assert.deepEqual(decodeExperiment(encodeExperiment(example)), example);
+  assert.throws(() => decodeExperiment("#pmsm?v=1&d=1&lab=drive"));
+  assert.throws(() =>
+    decodeExperiment("#induction?v=1&d=1&lab=drive&rpm=1200"),
+  );
+});

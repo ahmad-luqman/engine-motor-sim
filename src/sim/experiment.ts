@@ -30,7 +30,7 @@ export type Experiment = {
   a: Configuration;
   b?: Configuration;
   active?: "b";
-  lab?: "balance" | "road" | "map";
+  lab?: "balance" | "road" | "map" | "drive";
   winding?: number;
   cell?: number;
   metric?: Metric;
@@ -132,9 +132,16 @@ export function decodeExperiment(fragment: string): Experiment {
         break;
       case "lab":
         if (other) throw Error("A comparison cannot open a second experiment.");
-        e.lab = choice(key, value, ["balance", "road", "map"] as const);
+        e.lab = choice(key, value, [
+          "balance",
+          "road",
+          "map",
+          "drive",
+        ] as const);
         if (!experiments(m)[e.lab])
           throw Error("This machine does not support " + e.lab + ".");
+        if (e.lab === "drive" && !query.has("rpm"))
+          throw Error("Field weakening requires an imposed rpm.");
         if (e.lab === "balance" && !query.has("rpm"))
           throw Error("Balance requires an imposed rpm.");
         if (e.lab === "map" && (query.has("rpm") || query.has("start")))

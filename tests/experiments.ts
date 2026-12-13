@@ -8,6 +8,7 @@ import {
   firingExample,
   preset,
 } from "../src/sim/experiment";
+import { driveSweep } from "../src/sim/driveSweep";
 import { firingComparison, firingTable } from "../src/sim/firing";
 
 await withChrome(async (browser, base) => {
@@ -399,6 +400,65 @@ await withChrome(async (browser, base) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   console.log(
     "Verified worker cancellation, maps, empty regions, overlay and exact point restoration",
+  );
+  await button("Experiments").click();
+  await page.getByText("Field weakening", { exact: true }).click();
+  await page.locator(".currentDiagram").waitFor();
+  const drive = decodeExperiment(new URL(page.url()).hash);
+  assert.equal(drive.lab, "drive");
+  assert.equal(drive.rpm, 8000);
+  assert.equal(drive.a.p.weakening, 1);
+  assert.equal(await title("Field").getAttribute("aria-pressed"), "true");
+  assert.match(
+    await text(".limitCard"),
+    /5,944 rpm.*-113.4 A.*182.0 A.*68.57 N·m.*230.9 \/ 230.9 V/s,
+  );
+  const table = driveSweep(
+    getMachine("pmsm"),
+    drive.a.p,
+    drive.winding,
+    drive.rpm,
+  );
+  const samples = (await download(() => button("CSV").click()))
+    .split("\n")
+    .slice(1);
+  assert.deepEqual(
+    samples,
+    table.map((row) => Object.values(row).join(",")),
+  );
+  await page.getByLabel("Current control").selectOption("0");
+  assert.match(await text(".limitCard"), /Outside the voltage limit/);
+  await page.getByLabel("Current control").selectOption("1");
+  await button("Current").click();
+  await page.getByLabel("Drive speed").press("Home");
+  assert.match(await text(".dqValues"), /d 0.0 A.*q 182.0 A/s);
+  await page.getByLabel("Drive speed").press("End");
+  assert.match(await text(".status"), /12,500 rpm/);
+  await button("Voltage").click();
+  await page.locator(".tracePlot svg[role=img]").click();
+  await button("Tune motor").click();
+  await page.getByLabel("Initial winding").press("ArrowRight");
+  await page.getByLabel("DC bus voltage").press("ArrowLeft");
+  await button("Current limits").click();
+  await check();
+  await page.setViewportSize({ width: 360, height: 812 });
+  await button("Heat").click();
+  await check();
+  await button("Share").click();
+  const edited = decodeExperiment(
+    new URL(await page.locator(".shareExperiment input").inputValue()).hash,
+  );
+  assert.equal(edited.a.p.voltage, 399);
+  assert.equal(edited.winding, 26);
+  await title("Close").click();
+  await button("Map").click();
+  await page.locator(".mapPlot").waitFor();
+  assert.match(await text(".mapPage"), /26°C windings/);
+  assert.equal(decodeExperiment(new URL(page.url()).hash).a.p.weakening, 1);
+  await check();
+  await page.setViewportSize({ width: 1024, height: 768 });
+  console.log(
+    "Verified drive limits, current vector, speed cursor, CSV, shared edits and motor map",
   );
   for (const m of [...machines, getMachine("custom-V-diesel-66-1.3.2.4")]) {
     await page.goto(base + encodeExperiment(preset(m)));

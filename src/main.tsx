@@ -85,6 +85,8 @@ import {
   ShareExperiment,
   ShaftControl,
 } from "./experimentControls";
+import { DrivePanel, DrivePlot } from "./driveLab";
+import { driveSweep } from "./sim/driveSweep";
 import { MapLab, mapSettings } from "./mapLab";
 import { RoadLab } from "./roadLab";
 import { BalancePanel, BalancePlot } from "./balanceLab";
@@ -158,8 +160,15 @@ function App() {
     );
   }, [m, p, pair, f.heldRpm]);
   const curve = useMemo(
-    () => (comparison ? comparison.curves[Number(pair!.second)] : sweep(m, p)),
-    [m, p, comparison, pair],
+    () =>
+      comparison
+        ? comparison.curves[Number(pair!.second)]
+        : sweep(m, p, selection.winding),
+    [m, p, comparison, pair, selection.winding],
+  );
+  const drive = useMemo(
+    () => (lab === "drive" ? driveSweep(m, p, f.temp, f.heldRpm) : undefined),
+    [lab, m, p, f.temp, f.heldRpm],
   );
   const reactions = useMemo(
     () => (lab === "balance" ? balance(m, p, f.heldRpm!) : undefined),
@@ -236,6 +245,18 @@ function App() {
     update(frame.current);
     stage.current?.draw(frame.current, true);
   }
+  function setWinding(winding: number) {
+    setPlay(false);
+    frame.current = initial(m, p, {
+      rpm: frame.current.heldRpm,
+      winding,
+      angle: frame.current.angle,
+    });
+    recorder.current.reset(frame.current, p);
+    update(frame.current);
+    setSelection({ winding });
+    stage.current?.draw(frame.current, true);
+  }
   function switchRun(second: boolean) {
     if (!pair || second === pair.second) return;
     const item = getMachine(pair.other.id);
@@ -263,6 +284,7 @@ function App() {
       view,
       overlay: mode,
       rpm: f.heldRpm,
+      winding: selection.winding,
     });
   }
   function share() {
@@ -846,6 +868,8 @@ function App() {
               share={share}
               exit={exitExperiment}
             />
+          ) : !page && drive ? (
+            <DrivePlot key={instance} e={experiment} rows={drive} hold={hold} />
           ) : !page && reactions ? (
             <BalancePlot
               key={instance}
@@ -896,7 +920,28 @@ function App() {
             <Learn {...shared} />
           )}
         </div>
-        {separate ? null : !page && reactions ? (
+        {separate ? null : !page && drive ? (
+          <DrivePanel
+            key={instance}
+            m={m}
+            p={p}
+            e={experiment}
+            f={f}
+            rows={drive}
+            hold={hold}
+            set={setParams}
+            winding={setWinding}
+            share={share}
+            map={() =>
+              navigate({
+                ...preset(m, p),
+                lab: "map",
+                winding: Math.max(-30, Math.min(220, Math.round(f.temp))),
+              })
+            }
+            exit={exitExperiment}
+          />
+        ) : !page && reactions ? (
           <BalancePanel
             key={instance}
             m={m}

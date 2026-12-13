@@ -101,6 +101,8 @@ The [worked example](docs/MATERIALS.md) shows how two aluminium pistons at almos
 
 ### Electromagnetism
 
+Open **Experiments → [Field weakening](http://localhost:5173/#pmsm?v=1&d=1&lab=drive&rpm=8000&weakening=1&overlay=Field&winding=25)** and drag the speed through the current command’s base speed. The orange vector moves left as negative d current frees voltage for torque. Compare shaft torque and winding loss against **q-axis only**. In **Tune motor** change the initial winding temperature, voltage or current limit. The [controller model](docs/PHYSICS.md#pm-field-weakening) explains the two circles and when the drive opens.
+
 Choose [PM synchronous](http://localhost:5173/#pmsm) or [AC induction](http://localhost:5173/#induction), turn on **Field**, then open **Physics**. The phase traces share the field angle with the 3D winding colors. Try changing air gap or magnet temperature on a permanent-magnet rotor. On induction, change the AC frequency and compare rotating field speed with shaft speed.
 
 ![Permanent-magnet motor with rotating poles and three-phase waveforms](docs/motor.jpg)
@@ -147,6 +149,8 @@ npm run --silent bench -- compare "$link" > report.json
 npm run --silent bench -- cycle "$link" > comparison.csv
 npm run --silent bench -- point fan mach=0.78 alt=10500
 npm run --silent bench -- sweep pmsm voltage=350 > motor.csv
+npm run --silent bench -- drive pmsm winding=90 > controllers.csv
+npm run --silent bench -- point pmsm rpm=8000 weakening=1 winding=90
 npm run --silent bench -- cycle r2 rpm=4000 > faces.csv
 npm run --silent bench -- run i4 throttle=80 load=60 > startup.csv
 npm run --silent bench -- flow i4 rpm=3600 chamber=2 cut=2 > ports.csv
@@ -162,7 +166,7 @@ npm run --silent bench -- point ion distance=2
 npm run --silent bench -- sweep sail tilt=20 > sail.csv
 ```
 
-Replace an ID with an exported setup file ending in `.json` or a quoted experiment link. The `link` command prints a URL fragment. Version `v=1` uses frozen defaults `d=1` and explicit overrides. Keys use the units and increments in `controls`, so `boost=1.2` means 1.2 bar and `boost=120` exceeds the 1.5 bar limit. A comparison uses the same `rpm` and `angle` for both setups. The `b.` keys override the second machine's own defaults. Single-point commands use run A. The optional `rpm` override applies to shaft `point`, `cycle`, `flow`, `field`, `orders`, `soak` and `run` commands. In `run`, it holds mean speed instead of applying a brake. For aviation, use `mach` and the available governor settings. The `run` command records five seconds starting at the initial operating point. A piston `cut` mask uses bit zero for cylinder 1. For example, `cut=5` disables cylinders 1 and 3.
+Replace an ID with an exported setup file ending in `.json` or a quoted experiment link. The `link` command prints a URL fragment. Version `v=1` uses frozen defaults `d=1` and explicit overrides. Keys use the units and increments in `controls`, so `boost=1.2` means 1.2 bar and `boost=120` exceeds the 1.5 bar limit. A comparison uses the same `rpm` and `angle` for both setups. The `b.` keys override the second machine's own defaults. Single-point commands use run A. The optional `rpm` override applies to shaft `point`, `cycle`, `flow`, `field`, `orders`, `balance`, `drive`, `soak` and `run` commands. The PM-only `drive` sweep includes this speed as an extra sample if needed. In `run`, it holds mean speed instead of applying a brake. For aviation, use `mach` and the available governor settings. The `run` command records five seconds starting at the initial operating point. A piston `cut` mask uses bit zero for cylinder 1. For example, `cut=5` disables cylinders 1 and 3.
 
 - Road CSV uses SI units except for road speed in km/h, fuel in grams, crown temperature in °C and commands in percent. For a preset the road command starts at full throttle. Grade is percent and trip is metres (0 for the rolling pull). Timed edits use seconds, throttle percent and oil-film coefficient in W/m²K. See [the road model](docs/PHYSICS.md#rolling-road-load) for assumptions and energy accounting.
 - Point JSON uses watts, N·m, newtons, kg/s, rpm and fractional efficiency. Gas stations use K and Pa. Component temperatures use °C, growth and clearance use µm, and field strength uses T. Individual detail rows carry their units.

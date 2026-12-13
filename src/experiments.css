@@ -805,3 +805,71 @@
 .testKey {
   color: #fb8be6;
 }
+
+.currentDiagram {
+  background: #13161a;
+  border: 1px solid #303741;
+  border-radius: 8px;
+  padding: 6px 0 10px;
+}
+.currentDiagram svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 182px;
+  font: 11px var(--mono);
+  fill: #c7d0de;
+}
+.currentDiagram div,
+.dqValues {
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  color: #c8d1dd;
+}
+.currentDiagram div {
+  font-size: 11px;
+  color: #62c7ff;
+}
+.currentDiagram span:before {
+  content: "";
+  display: inline-block;
+  width: 14px;
+  margin-right: 5px;
+  vertical-align: middle;
+  border-top: 2px solid currentColor;
+}
+.currentDiagram span:last-child {
+  color: #46dbaa;
+}
+.currentDiagram span:last-child:before {
+  border-top-style: dashed;
+}
+.dqValues {
+  font: 12px var(--mono);
+  gap: 8px;
+}
+.dqValues span {
+  text-align: center;
+  flex: 1;
+  padding: 9px 0;
+  background: #242931;
+  border-radius: 6px;
+}
+.dqValues b {
+  color: #ff925e;
+  font-weight: 540;
+}
+.labSide .limitCard {
+  gap: 10px;
+}
+.driveSide .save button {
+  padding: 0 4px;
+  gap: 5px;
+}
+@media (max-width: 430px) {
+  .traceToolbar .driveTabs button {
+    font-size: 11px;
+    padding: 6px;
+  }
+}

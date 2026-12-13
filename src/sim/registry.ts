@@ -54,6 +54,7 @@ export function experiments(m: Machine) {
     shaft,
     firing,
     balance: firing,
+    drive: m.kind === "pmsm",
     road: firing,
     map:
       firing ||

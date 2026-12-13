@@ -10,6 +10,7 @@ import {
   Save,
   Route,
   Waves,
+  Zap,
 } from "lucide-react";
 import { getMachine, type Machine, type Params } from "./sim/catalog";
 import { experiments, type Overlay, type View } from "./sim/registry";
@@ -140,16 +141,21 @@ export function ShareExperiment({
       </h3>
       <p>
         {e.view} · {e.overlay} · {e.angle}° ·{" "}
-        {e.lab === "map"
-          ? "Operating map"
-          : e.road
-            ? "Road load"
-            : e.rpm !== undefined
-              ? "Imposed speed"
-              : e.start !== undefined
-                ? "Free shaft"
-                : "Prescribed conditions"}
+        {e.lab === "drive"
+          ? "Field weakening"
+          : e.lab === "map"
+            ? "Operating map"
+            : e.road
+              ? "Road load"
+              : e.rpm !== undefined
+                ? "Imposed speed"
+                : e.start !== undefined
+                  ? "Free shaft"
+                  : "Prescribed conditions"}
       </p>
+      {e.winding !== undefined && (
+        <p>Initial winding temperature · {fmt(e.winding, 1)} °C</p>
+      )}
       <label>
         Experiment link
         <input readOnly value={url} onFocus={(ev) => ev.target.select()} />
@@ -280,6 +286,31 @@ export function ExperimentMenu({
           <b>Operating map</b>Explore {available.map ? m.name : "Inline-4"}{" "}
           across 2,541 operating points. Inspect a prediction or open it on the
           bench.
+        </span>
+        <ArrowUpRight />
+      </button>
+      <button
+        className="mission"
+        onClick={() => {
+          const base = available.drive
+            ? preset(m, p)
+            : preset(getMachine("pmsm"));
+          open({
+            ...base,
+            a: { ...base.a, p: { ...base.a.p, weakening: 1 } },
+            lab: "drive",
+            rpm: available.drive ? (frame.heldRpm ?? 8000) : 8000,
+            overlay: "Field",
+            winding: available.drive
+              ? Math.max(-30, Math.min(220, Math.round(frame.temp)))
+              : base.a.p.ambient,
+          });
+        }}
+      >
+        <Zap />
+        <span>
+          <b>Field weakening</b>Drag the PM synchronous motor through its
+          voltage limit. See how much torque remains at high speed.
         </span>
         <ArrowUpRight />
       </button>

@@ -32,6 +32,7 @@ export function TracePlot({
   slider,
   metadata,
   period,
+  marker,
   zeroBaseline = true,
 }: {
   lines: Line[];
@@ -45,6 +46,7 @@ export function TracePlot({
   slider: string;
   metadata?: object;
   period?: number;
+  marker?: { x: number; label: string };
   zeroBaseline?: boolean;
 }) {
   const svg = useRef<SVGSVGElement>(null);
@@ -76,7 +78,7 @@ export function TracePlot({
   const X = (v: number) => 54 + ((v - x0) * w) / dx;
   const Y = (v: number) => 31 + (h * (high - v)) / (high - low);
   const point = lines[0].points[index];
-  const ticks = width < 500 ? 4 : 8;
+  const ticks = marker ? (width < 550 ? 5 : 10) : width < 500 ? 4 : 8;
   const digits = (n: number) => (n < 1 ? 3 : n < 10 ? 2 : n < 100 ? 1 : 0);
   function locate(samples: Line["points"], pos: number) {
     let a = 0,
@@ -192,6 +194,27 @@ export function TracePlot({
             </text>
           </g>
         ))}
+        {marker && marker.x >= x0 && marker.x <= last && (
+          <g>
+            <path
+              d={`M${X(marker.x)} 26v${h + 10}`}
+              stroke="#53daac"
+              strokeWidth="1.2"
+              strokeDasharray="5 4"
+            />
+            <text
+              x={X(marker.x) + (X(marker.x) > width - 64 ? -5 : 5)}
+              y="129"
+              textAnchor={X(marker.x) > width - 64 ? "end" : "start"}
+              fill="#53daac"
+              stroke="#15171c"
+              strokeWidth="3"
+              paintOrder="stroke"
+            >
+              {marker.label}
+            </text>
+          </g>
+        )}
         {low <= 0 && high >= 0 && (
           <path d={`M54 ${Y(0)}h${w}`} stroke="#616875" strokeWidth="1" />
         )}
