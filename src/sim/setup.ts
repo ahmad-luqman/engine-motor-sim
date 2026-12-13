@@ -23,11 +23,19 @@ export function validateParams(m: Machine, p: Params, legacy = false): Params {
       const optional =
         legacy && (s.title === "Materials" || s.title === "Gas exchange");
       const v = optional && !Object.hasOwn(p, c.key) ? c.value : p[c.key];
+      // The 121-sample fan sweep contains exact Mach values between
+      // hundredths. Permit those values when restoring a selected cell.
+      const sample =
+        m.kind === "turbofan" &&
+        c.key === "mach" &&
+        Math.abs((120 * v) / c.max - Math.round((120 * v) / c.max)) < 1e-9;
       if (
         !Number.isFinite(v) ||
         v < c.min ||
         v > c.max ||
-        Math.abs((v - c.min) / c.step - Math.round((v - c.min) / c.step)) > 1e-7
+        (!sample &&
+          Math.abs((v - c.min) / c.step - Math.round((v - c.min) / c.step)) >
+            1e-7)
       )
         throw Error(
           `${c.key}=${v} is invalid. Use ${c.min}–${c.max}${c.unit ? " " + c.unit : ""} in steps of ${c.step}.`,

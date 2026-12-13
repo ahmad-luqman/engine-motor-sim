@@ -36,6 +36,10 @@ export function operatingAxis(m: Machine): Axis {
   return { key, label, unit: key === "mach" ? "Mach" : unit, min, max };
 }
 
+export function sweepAxis(m: Machine) {
+  const { min, max } = operatingAxis(m);
+  return Array.from({ length: 121 }, (_, i) => min + ((max - min) * i) / 120);
+}
 export function operatingPoint(m: Machine, p: Params, rpm: number) {
   if (aviation(m)) return p.mach;
   if (m.kind === "newcomen") return p.rate;

@@ -27,7 +27,7 @@ import { wheelAngle } from "./flywheel";
 import { flight } from "./flight";
 import { inSpace, spaceAxis, spaceColumns } from "./space";
 import {
-  operatingAxis,
+  sweepAxis,
   operatingPoint,
   periodDegrees,
   experiments,
@@ -41,9 +41,7 @@ export function evaluate(m: Machine, p: Params, x: number, temp = p.ambient) {
   return m.kind === "stirling" ? stirling(m, p, x) : combustion(m, p, x);
 }
 export function sweep(m: Machine, p: Params) {
-  const { min, max } = operatingAxis(m);
-  return Array.from({ length: 121 }, (_, i) => {
-    const x = min + ((max - min) * i) / 120;
+  return sweepAxis(m).map((x) => {
     const {
       torque,
       power,

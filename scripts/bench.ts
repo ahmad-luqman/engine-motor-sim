@@ -33,6 +33,9 @@ import {
 } from "../src/sim/experiment";
 import { experiments, operatingPoint } from "../src/sim/registry";
 import { roadRun, roadExplanation } from "../src/sim/road";
+import { mapTable, operatingMap } from "../src/sim/maps";
+import { checkWinding, mapDefinition, mapWidth } from "../src/sim/mapSpec";
+import { sweepAxis } from "../src/sim/registry";
 import { balance } from "../src/sim/balance";
 import {
   firingRun,
@@ -59,7 +62,7 @@ function main() {
   if (command === "list") {
     console.table(machines.map(({ id, name, group }) => ({ id, name, group })));
     console.log(
-      "npm run --silent bench -- point|sweep|cycle|run|flow|soak|field|boiling|molecules|controls|link|orders|compare|balance|road ID_OR_FILE_OR_LINK [key=value ...]",
+      "npm run --silent bench -- point|sweep|cycle|run|flow|soak|field|boiling|molecules|controls|link|orders|compare|balance|road|map ID_OR_FILE_OR_LINK [key=value ...]",
     );
     process.exit();
   }
@@ -129,7 +132,19 @@ function main() {
     );
     process.exit();
   }
+  let winding = shared?.winding;
   let rpm = shared?.rpm;
+  if (
+    shared?.lab === "map" &&
+    shared.cell !== undefined &&
+    command === "point"
+  ) {
+    const { x, y } = mapDefinition(machine);
+    p[y.key] = y.min + y.step * Math.floor(shared.cell / mapWidth);
+    const speed = sweepAxis(machine)[shared.cell % mapWidth];
+    if (x.key === "rpm") rpm = speed;
+    else p[x.key] = speed;
+  }
   let x = rpm ?? shared?.start ?? machine.limit * 0.5;
   let seconds = 180,
     chamber = 1,
@@ -152,6 +167,8 @@ function main() {
       ].includes(command)
     ) {
       x = rpm = checkSpeed(machine, v);
+    } else if (key === "winding" && ["point", "map", "run"].includes(command)) {
+      winding = checkWinding(machine, v);
     } else if (
       command === "flow" &&
       key === "chamber" &&
@@ -191,6 +208,10 @@ function main() {
   validateParams(machine, p);
   x = operatingPoint(machine, p, x);
   switch (command) {
+    case "map": {
+      csv(mapTable(operatingMap(machine, p, winding)));
+      break;
+    }
     case "balance": {
       csv(balance(machine, p, x).rows);
       break;
@@ -232,10 +253,10 @@ function main() {
     }
     case "soak":
     case "point": {
-      const r = evaluate(machine, p, x);
+      const r = evaluate(machine, p, x, winding);
       const { cycle, cylinders, steam, ...point } = r;
       const air = r.stream ? r.stream.ambient - 273.15 : p.ambient;
-      const component = body(machine, p, r, air, 0, air);
+      const component = body(machine, p, r, air, 0, winding ?? air);
       if (command === "soak") {
         csv(
           materialTable(
@@ -297,6 +318,7 @@ function main() {
         rpm,
         start: rpm === undefined ? shared?.start : undefined,
         angle: shared?.angle,
+        winding,
       });
       const rows = [sample(f, p)];
       for (let i = 0; i < 100; i++) {

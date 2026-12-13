@@ -182,3 +182,43 @@ test("a full-throttle road command takes percent grade and the same locked gear 
   assert.match(run("road", "i4", "ratio=13").stderr, /rated shaft speed/);
   assert.equal(run("road", "prop").status, 1);
 });
+
+test("each operating map exports the same cells as individual CLI points", () => {
+  for (const [id, index, ...conditions] of [
+    ["i4", 60 + 13 * 121],
+    ["fan", 61 + 12 * 121],
+    ["marine", 60 + 10 * 121],
+    ["pmsm", 60 + 10 * 121, "winding=90"],
+  ] as const) {
+    const map = run("map", id, ...conditions);
+    assert.equal(map.status, 0, map.stderr);
+    const [header, ...rows] = map.stdout.trim().split("\n");
+    assert.equal(rows.length, 2541);
+    const values = rows[index].split(",");
+    const value = (key: string) =>
+      Number(values[header.split(",").indexOf(key)]);
+    const link = run(
+      "link",
+      id,
+      "lab=map",
+      "cell=" + index,
+      ...conditions,
+    ).stdout.trim();
+    const point = JSON.parse(run("point", link).stdout);
+    if (id === "fan") {
+      assert.equal(point.thrust, value("thrust_N"));
+      assert.equal(point.parameters.mach, value("mach"));
+      assert.equal(point.parameters.alt, value("altitude_m"));
+    } else if (id === "marine") {
+      assert.equal(point.steam.net / 1000, value("net_kW"));
+      assert.equal(point.steam.mass, value("steam_kg_s"));
+    } else if (id === "pmsm") {
+      assert.equal(point.component.temp, value("winding_C"));
+      assert.equal(point.efficiency * 100, value("efficiency_pct"));
+    } else {
+      assert.equal((point.fuel * 3.6e9) / point.power, value("bsfc_g_kWh"));
+      assert.equal(rows.filter((row) => row.split(",")[3] === "").length, 273);
+    }
+  }
+  assert.equal(run("map", "prop").status, 1);
+});

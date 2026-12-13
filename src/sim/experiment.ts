@@ -1,3 +1,10 @@
+import {
+  checkWinding,
+  mapDefinition,
+  mapHeight,
+  mapWidth,
+  type Metric,
+} from "./mapSpec";
 import { readRoad, writeRoad, type RoadPlan } from "./roadPlan";
 export { numeric } from "./setup";
 import { defaults, type Machine, type Params } from "./catalog";
@@ -23,7 +30,11 @@ export type Experiment = {
   a: Configuration;
   b?: Configuration;
   active?: "b";
-  lab?: "balance" | "road";
+  lab?: "balance" | "road" | "map";
+  winding?: number;
+  cell?: number;
+  metric?: Metric;
+  projection?: "torque";
   road?: RoadPlan;
   rpm?: number; // imposed mean speed
   start?: number; // freely accelerating initial speed
@@ -97,7 +108,10 @@ export function decodeExperiment(fragment: string): Experiment {
   }
   // Vehicle options belong only to the road experiment. Remove recognized
   // keys before validating machine controls so stray options fail closed.
-  if (query.get("lab") === "road") {
+  if (
+    query.get("lab") === "road" ||
+    (query.get("lab") === "map" && query.has("ratio") && experiments(m).road)
+  ) {
     e.road = readRoad(
       query,
       query.has("ambient")
@@ -118,14 +132,41 @@ export function decodeExperiment(fragment: string): Experiment {
         break;
       case "lab":
         if (other) throw Error("A comparison cannot open a second experiment.");
-        e.lab = choice(key, value, ["balance", "road"] as const);
+        e.lab = choice(key, value, ["balance", "road", "map"] as const);
         if (!experiments(m)[e.lab])
           throw Error("This machine does not support " + e.lab + ".");
         if (e.lab === "balance" && !query.has("rpm"))
           throw Error("Balance requires an imposed rpm.");
+        if (e.lab === "map" && (query.has("rpm") || query.has("start")))
+          throw Error("Choose a map cell instead of a shaft speed.");
         if (e.lab === "road" && (query.has("rpm") || query.has("start")))
           throw Error("The road test derives rpm from speed and gear.");
         break;
+      case "winding":
+        e.winding = checkWinding(m, numeric(key, value));
+        break;
+      case "metric":
+      case "cell":
+      case "projection": {
+        if (query.get("lab") !== "map") throw Error(key + " requires a map.");
+        const def = mapDefinition(m);
+        if (key === "metric") e.metric = choice(key, value, def.metrics);
+        if (key === "projection") {
+          if (value !== "torque" || !def.projection)
+            throw Error("No torque projection on this map.");
+          e.projection = "torque";
+        }
+        if (key === "cell") {
+          e.cell = numeric(key, value);
+          if (
+            !Number.isInteger(e.cell) ||
+            e.cell < 0 ||
+            e.cell >= mapWidth * mapHeight
+          )
+            throw Error("Invalid map cell.");
+        }
+        break;
+      }
       case "angle":
         e.angle = numeric(key, value);
         if (
@@ -182,6 +223,10 @@ export function encodeExperiment(e: Experiment) {
   for (const key of [
     "active",
     "lab",
+    "cell",
+    "metric",
+    "projection",
+    "winding",
     "rpm",
     "start",
     "angle",
