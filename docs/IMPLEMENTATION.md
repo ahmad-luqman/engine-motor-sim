@@ -24,7 +24,7 @@ Run `npm ci` and `npm run dev` from the project root. The examples below use Vit
 
 ## Workshop plan
 
-**What comes after the five experiments?** The [roadmap](ROADMAP.md#deeper-physics-in-priority-order) and the [future machine survey](FUTURE-MACHINES.md) list about 55 more experiments. Each is now a workshop bench. Open the index at [`#lab`](http://localhost:5173/#lab).
+**What comes after the five experiments?** The [roadmap](ROADMAP.md#deeper-physics-in-priority-order) and the [future machine survey](FUTURE-MACHINES.md) list about 55 more experiments. Each is now a workshop bench, and three more close gaps the first four roadmap sections left open. Open the index at [`#lab`](http://localhost:5173/#lab).
 
 A bench is one headless module in [`src/sim/workshop/benches`](../src/sim/workshop/benches). It declares its controls and returns readings, up to three plots, an animated cross-section and its own physics checks. The [browser page](../src/workshop.tsx), the [command line](../README.md#reproducible-runs) and the [tests](../tests/workshop.test.ts) all read that one object.
 
@@ -42,7 +42,8 @@ A bench is one headless module in [`src/sim/workshop/benches`](../src/sim/worksh
 | 6. Propulsion | [Propeller test stand](http://localhost:5173/#lab/propeller-stand?v=1) · [waterjet](http://localhost:5173/#lab/waterjet?v=1) · [cycloidal propeller](http://localhost:5173/#lab/cycloidal-propeller?v=1) · [rotor sail](http://localhost:5173/#lab/flettner-rotor?v=1) · [flapping wing](http://localhost:5173/#lab/flapping-wing?v=1) · [electrodynamic tether](http://localhost:5173/#lab/electrodynamic-tether?v=1) · [satellite in shadow](http://localhost:5173/#lab/satellite-eclipse?v=1) | Done |
 | 7. Roadmap physics | [Boost response](http://localhost:5173/#lab/boost-response?v=1) · [valve timing](http://localhost:5173/#lab/valve-timing?v=1) · [governor and mill load](http://localhost:5173/#lab/governor-mill-load?v=1) · [marine propeller load](http://localhost:5173/#lab/marine-propeller-load?v=1) · [clearance volume](http://localhost:5173/#lab/clearance-volume?v=1) · [boiler storage](http://localhost:5173/#lab/boiler-storage?v=1) · [spool response](http://localhost:5173/#lab/spool-response?v=1) | Done |
 | 8. Systems and cycles | [Turbine generator](http://localhost:5173/#lab/turbine-generator?v=1) · [assist and regeneration](http://localhost:5173/#lab/hybrid-assist-regen?v=1) · [combined cycle](http://localhost:5173/#lab/combined-cycle?v=1) · [recuperated microturbine](http://localhost:5173/#lab/recuperated-microturbine?v=1) · [thermoacoustic engine](http://localhost:5173/#lab/thermoacoustic-engine?v=1) · [heat pump](http://localhost:5173/#lab/heat-pump?v=1) · [cryocooler](http://localhost:5173/#lab/cryocooler?v=1) · [energy and exergy](http://localhost:5173/#lab/energy-exergy?v=1) · [mystery fault](http://localhost:5173/#lab/mystery-fault?v=1) | Done |
-| 9. App features | Embedding, offline use and a movable section plane. Synchronized dual 3D views are not started. | Done except dual views |
+| 9. Gaps in the first four sections | [Standing start](http://localhost:5173/#lab/standing-start?v=1) with clutch slip, a grip limit and gear changes · [engine block on its mounts](http://localhost:5173/#lab/engine-mounts?v=1) · [economy line](http://localhost:5173/#lab/economy-line?v=1), a constrained least-fuel search | Done |
+| 10. App features | Embedding, offline use and a movable section plane. Synchronized dual 3D views are not started. | Done except dual views |
 
 **What a passing check establishes.** Every bench's checks pass at both ends of every control. Most checks compare two routes through the same model, such as shaft power against itemised losses. A few are identities of the model, and their detail text says so. None compares the model with a real machine. Four benches go further and reproduce fetched public figures.
 
@@ -60,6 +61,8 @@ A bench is one headless module in [`src/sim/workshop/benches`](../src/sim/worksh
 - **Calibration.** No pump, turbine or motor bench is fitted to a measured record. The [Wilo pump records](FUTURE-MACHINES.md#same-flow-different-pump-power) remain a candidate.
 - **Solver gaps found on the way.** The PM solver applies no voltage limit at negative throttle, so the regeneration bench reduces its own command. The turbofan model has no static sea-level point below about 87% throttle, so the spool bench compares static and cruise thrust at full throttle. Both solvers are unchanged.
 - **A stable solver API, model exports and external integrations** still need their own proposals.
+- **Smaller roadmap conditions.** Counterweight effects need a stated mass and eccentricity. Inlet and high-speed flight effects wait for supporting data. The standing start caps wheel force at the grip limit and has no wheelspin, weight transfer or downshifts. The mounts bench leaves out combustion torque roll about the crank axis.
+- **The economy line has no interior optimum.** In the inline-four model, fuel at fixed power rises with speed, so the best point always rests on a constraint. The bench reports which one.
 - **One download for all benches.** The Workshop loads as a single lazy chunk of about 600 kB, or 212 kB compressed. The 3D app does not import it, though the service worker caches it for offline use. Splitting it per family would need the index to stop importing every solver.
 
 **Three decisions stay with the maintainer.** Choosing a license, enabling public hosting and claiming a knock limit are outside this plan.
