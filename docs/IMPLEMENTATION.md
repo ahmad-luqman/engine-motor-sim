@@ -22,6 +22,30 @@ Run `npm ci` and `npm run dev` from the project root. The examples below use Vit
 4. **Operating maps.** Share the grid solver between the CLI and a cancelable worker. Preserve unavailable regions, overlay the drive, restore individual operating points and check measured data separately. Verify the 273 masked inline-four cells and cross-check motor, fan and marine predictions.
 5. **Follow-up physics.** Use the roadmap’s first follow-up, equal-inductance PM field weakening. Check the voltage and current limits, losses and continuity through base speed. Keep illustrative geometry separate from the electrical model.
 
+## Workshop plan
+
+**What comes after the five experiments?** The [roadmap](ROADMAP.md#deeper-physics-in-priority-order) and the [future machine survey](FUTURE-MACHINES.md) list about 55 more experiments. Each becomes a workshop bench. Open the index at [`#lab`](http://localhost:5173/#lab).
+
+A bench is one headless module in [`src/sim/workshop/benches`](../src/sim/workshop/benches). It declares its controls and returns readings, up to three plots, an animated cross-section and its own physics checks. The [browser page](../src/workshop.tsx), the [command line](../README.md#reproducible-runs) and the [tests](../tests/workshop.test.ts) all read that one object.
+
+- **The 36 presets stay as they are.** A bench never joins the 3D catalog. Bench settings live in `#lab/<id>?v=1&…` links, which write every control out. The pinned `d=1` defaults and the reference figures above are unchanged.
+- **The survey's first check becomes a live check.** It is evaluated at the current settings and shown beside the readings. The tests take each control to both ends of its range and require every check to pass.
+- **A cross-section is a diagram.** It shows the mechanism and the direction of flows and forces. Use a 3D preset where the survey calls for one.
+
+| Step | Benches | Status |
+| --- | --- | --- |
+| 1. Framework and first load | Link format, CLI commands, workshop page and browser test. [Centrifugal pump](http://localhost:5173/#lab/centrifugal-pump?v=1&speed=1440&valve=0.168) on the induction motor. | Done |
+| 2. Pumps | External gear, axial piston, peristaltic, Archimedes screw, hydraulic ram | Planned |
+| 3. Water and wind turbines | Pelton, cross-flow, Francis, Kaplan, wind, Wells | Planned |
+| 4. Linkages and piston engines | Extended expansion, variable compression, five-cylinder radial, two-stroke, opposed piston, Stirling linkages, free piston, scroll compressor | Planned |
+| 5. Motors and drives | Universal, capacitor-start, wound-field synchronous, ultrasonic, hydraulic motor, vane air motor, reluctance, stepper, axial-flux, linear, salient PM, air-gap shear | Planned |
+| 6. Propulsion | Propeller test stand, waterjet, cycloidal propeller, rotor sail, flapping wing, electrodynamic tether, satellite in shadow | Planned |
+| 7. Roadmap physics | Boost response, valve timing, governor and mill load, marine propeller load, clearance volume, boiler storage, spool response | Planned |
+| 8. Systems and cycles | Turbine generator, assist and regeneration, combined cycle, recuperated microturbine, thermoacoustic engine, heat pump, cryocooler, energy and exergy, mystery fault | Planned |
+| 9. App features | Embedding and offline use. A movable section plane and dual 3D views wait for profiling. | Planned |
+
+**Three decisions stay with the maintainer.** Choosing a license, enabling public hosting and claiming a knock limit are outside this plan.
+
 ## Reproduce the checks
 
 With Node 22.13 or newer and the dependencies installed, run the same checks as the [CI workflow](../.github/workflows/check.yml).
@@ -32,6 +56,8 @@ export CHROME_CHANNEL=chromium
 npm run check
 npm run test:framing -- --dist
 ```
+
+`npm run check` includes the [workshop browser test](../tests/workshop.ts). It opens every bench, scrubs and plays its cross-section, moves a control and requires all physics checks to pass. Add `--shots=DIR` to `npm run test:workshop` to save a screenshot of each bench.
 
 On Linux runners without a GPU, the workflow sets `LIBGL_ALWAYS_SOFTWARE=1` and runs both npm commands under `xvfb-run -a`. This gives Chromium a virtual display and Mesa software rendering. The tests use the same production app, graphics settings and camera checks.
 

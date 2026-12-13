@@ -58,6 +58,10 @@
   padding: 15px;
   line-height: 1.55;
 }
+a.mission {
+  text-decoration: none;
+  align-items: center;
+}
 .mission:hover {
   background: #242931;
   border-color: #616979;

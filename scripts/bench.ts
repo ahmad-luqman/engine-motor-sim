@@ -48,6 +48,17 @@ import { checkWinding, mapDefinition, mapSetup } from "../src/sim/mapSpec";
 import { driveSweep } from "../src/sim/driveSweep";
 import { balance } from "../src/sim/balance";
 import {
+  benches,
+  benchById,
+  benchReport,
+  decodeLab,
+  encodeLab,
+  isLabLink,
+  plotTable,
+  validateBench,
+} from "../src/sim/workshop";
+import { benchDefaults } from "../src/sim/workshop/types";
+import {
   firingRun,
   firingComparison,
   firingReport,
@@ -67,6 +78,58 @@ function csv(rows: object[]) {
   console.log(Object.keys(rows[0]).join(","));
   for (const row of rows) console.log(Object.values(row).join(","));
 }
+// Workshop benches share the preset commands. A bench has its own controls,
+// so nothing here passes through the machine catalog.
+function workshop(command: string, target: string, args: string[]) {
+  const at = target.indexOf("#");
+  const link = at >= 0 && isLabLink(target.slice(at)) ? target.slice(at) : "";
+  const bench = link ? decodeLab(link).bench : benchById(target);
+  if (!bench) return false;
+  const p = link ? decodeLab(link).p : benchDefaults(bench);
+  let plot = 1;
+  const seen = new Set<string>();
+  for (const arg of args) {
+    const [key, value, extra] = arg.split("=");
+    if (!key || !value || extra !== undefined)
+      fail("Expected a key=value argument");
+    if (seen.has(key)) fail("Duplicate key " + key);
+    seen.add(key);
+    if (key === "plot" && command === "sweep") plot = numeric(key, value);
+    else if (Object.hasOwn(p, key)) p[key] = numeric(key, value);
+    else fail("Unknown parameter " + key);
+  }
+  validateBench(bench, p);
+  switch (command) {
+    case "point":
+      console.log(JSON.stringify(benchReport(bench, p), null, 2));
+      break;
+    case "sweep": {
+      const plots = bench.plots(p);
+      if (!Number.isInteger(plot) || plot < 1 || plot > plots.length)
+        fail("Choose plot=1 to " + plots.length + ".");
+      csv(plotTable(plots[plot - 1]));
+      break;
+    }
+    case "controls":
+      console.table(
+        bench.controls.flatMap((g) =>
+          g.items.map((c) => ({
+            ...c,
+            value: p[c.key],
+            options:
+              c.options?.map((name, i) => i + "=" + name).join(" · ") ?? "",
+          })),
+        ),
+      );
+      break;
+    case "link":
+      console.log(encodeLab(bench, p));
+      break;
+    default:
+      fail("Workshop benches support point, sweep, controls and link.");
+  }
+  return true;
+}
 function main() {
   const [command = "list", target = "i4", ...args] = process.argv.slice(2);
   if (command === "list") {
@@ -74,8 +137,15 @@ function main() {
     console.log(
       "npm run --silent bench -- point|sweep|cycle|run|flow|soak|field|boiling|molecules|controls|link|orders|compare|balance|road|map|validate|drive ID_OR_FILE_OR_LINK [key=value ...]",
     );
+    console.table(
+      benches.map(({ id, name, family }) => ({ id, name, family })),
+    );
+    console.log(
+      "npm run --silent bench -- point|sweep|controls|link WORKSHOP_ID_OR_LINK [key=value ...] [plot=N]",
+    );
     process.exit();
   }
+  if (workshop(command, target, args)) return;
   const saved = target.endsWith(".json")
     ? parseSaved(JSON.parse(readFileSync(target, "utf8")))
     : undefined;
