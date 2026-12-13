@@ -2,11 +2,14 @@
 
 **December 2026** · [Current presets](../README.md#choose-a-machine) · [Roadmap](ROADMAP.md#what-to-add-later)
 
-**To deliver the same flow, how much energy could you save by slowing a pump instead of closing a valve?** Start with a centrifugal pump as a [shaft load](../src/sim/load.ts) on the existing induction motor. The roadmap’s Pelton wheel could use the same flow and head readings to show energy moving in the other direction.
+**For the same flow, how much power could you save by slowing a pump instead of partly closing a valve?** Start with a centrifugal pump as a [shaft load](../src/sim/load.ts) on the existing induction motor. The roadmap’s Pelton wheel could use the same flow and head readings to show energy moving in the other direction.
 
-These 25 ideas are proposals. The linked sources describe the mechanisms or supply data. The experiments and checks are suggestions for TorqueLab. For a first cutaway, try the **external gear pump**. For a new engine, **Honda’s EXlink** gives the piston two different strokes to trace. For a first comparison against measurements, try the **electric propeller test stand**.
+These 25 experiments are proposals. Each machine name links to a technical reference. Choose a starting point based on what you want to show.
 
-[Pumps](#pumps) · [Motors](#motors) · [Heat engines](#heat-engines) · [Propulsion](#propulsion) · [Compressors and turbines](#compressors-and-turbines)
+- **Follow energy through a system.** Compare [two ways to control pump flow](#same-flow-different-pump-power), then connect an [axial piston pump](#pumps) to a hydraulic motor to make a variable-speed transmission.
+- **Explain an electrical puzzle.** A [universal motor](#motors) shows how current can reverse every half cycle while torque keeps the same sign.
+- **Reveal motion inside a machine.** Trace two different piston strokes on [Honda’s EXlink](#heat-engines) or follow a shrinking pocket of air in a [scroll compressor](#compressors-and-turbines).
+- **Test a prediction.** Before connecting a brushless motor to a [propeller](#propulsion), [predict an entire wind-tunnel run](#predict-a-wind-tunnel-run) and inspect the errors.
 
 ## Pumps
 
@@ -56,4 +59,36 @@ These 25 ideas are proposals. The linked sources describe the mechanisms or supp
 | --- | --- | --- |
 | [Scroll air compressor · Atlas Copco](https://www.atlascopco.com/content/dam/atlas-copco/compressor-technique/industrial-air/documents/leaflets/air-and-gas-compressors/oil-free-scroll-compressors/sf-1-6/SF-range-EN.pdf#page=5) | Follow a sealed pocket from the rim to the central outlet as one spiral orbits the other. | Conserve air mass between port openings. Under an isothermal ideal-gas assumption, halving pocket volume doubles absolute pressure. |
 | [Cross-flow water turbine · US DOE](https://www.energy.gov/cmei/water/types-hydropower-turbines) | Track one stream through the runner blades twice. Compare with a Pelton bucket at the same flow and head. | Count inlet flow once. The sum of work from both passes cannot exceed the water’s available energy. |
-| [Wells air turbine · IEA Ocean Energy Systems](https://tethys-engineering.pnnl.gov/sites/default/files/publications/Sullivan-et-al-2010.pdf#page=22) | Let a rising and falling water column push air through the rotor in alternating directions. | With the rotor running below stall, equal and opposite axial flows should give driving torque in the same direction. |
+| [Wells air turbine · IEA Ocean Energy Systems](https://tethys-engineering.pnnl.gov/sites/default/files/publications/Sullivan-et-al-2010.pdf#page=22) | Let a rising and falling water column push air through the rotor in alternating directions. | In the normal generating range at fixed rpm, equal and opposite axial flows should give driving torque in the same direction. |
+
+## Same flow, different pump power
+
+**Throttling the valve dissipates an extra 443 W in this example.** Both settings deliver 6.45 L/s to a tank 4 m higher. The faster pump has to overcome another 7 m of head loss at the valve. Electrical savings would depend on pump, motor and drive losses.
+
+![Illustrative pump and pipe curves at equal delivery. Throttling at 1,440 rpm requires 907 W of hydraulic power. Reducing speed to 1,080 rpm requires 464 W.](pump-curves.svg)
+
+These are synthetic curves for a first test. Use [pump affinity laws](https://www.ksb.com/en-global/centrifugal-pump-lexicon/article/pump-affinity-laws-1117584) to move the pump curve, then intersect it with the [system curve](https://www.ksb.com/en-global/centrifugal-pump-lexicon/article/system-characteristic-curve-1116274) at each speed. Head is energy per unit weight of water, expressed in metres. The static lift stays fixed as speed changes.
+
+- Let `s = rpm / 1440` and `q` be the numerical flow in L/s. Use `H_pump = 16s² − 0.04q²` and `H_system = 4 + kq²` in metres. Set `k = 0.08` with the valve open or `0.248` when throttled.
+- With an ideal check valve, `q = √(max(0, 16s² − 4) / (0.04 + k))`. The open valve gives 10 L/s at 1,440 rpm, 6.45 L/s at 1,080 rpm and no delivery at or below 720 rpm.
+- For water at 1,000 kg/m³, hydraulic power in watts is `1000 × 9.80665 × (q / 1000) × H_pump`. Use unrounded flow. Zero delivery can still cost shaft power.
+
+**Try the motor side today.** At 1,440 rpm with the default 25 °C winding, `npm run --silent bench -- point induction rpm=1440` gives 33.44 N·m. The open-valve point needs 1,177 W in the water, or 11.15 N·m at an assumed 70% pump efficiency. The motor has torque to spare at that imposed speed. A free shaft would accelerate until torques balance or a limit intervenes. Model drag at shutoff and handle standstill before dividing shaft power by angular speed.
+
+**For calibration**, Berkeley Lab publishes [Wilo pump records](https://simulationresearch.lbl.gov/modelica/releases/v11.1.2/help/Buildings_Fluid_Movers_Data_Pumps_Wilo.html#Buildings.Fluid.Movers.Data.Pumps.Wilo.CronolineIL80slash220dash4slash4) digitized from product curves. As a units check, the sixth Cronoline point gives 18.16 L/s at 142.81 kPa, about 2.59 kW in the water. The record labels its 3.44 kW input as total power. Treating it as shaft power and adding motor losses again would double-count losses.
+
+## Predict a wind-tunnel run
+
+**Can two measured speeds predict a third?** The [University of Illinois data](https://m-selig.ae.illinois.edu/props/volume-1/propDB-volume-1.html) for the APC Slow Flyer 9 × 3.8 let us test that idea before coupling a propeller to the brushless motor. This calculation uses the published tables directly. The current [operating maps](MAPS.md#what-each-map-means) would need new axes and units for this test.
+
+1. Use the [4,017 rpm](https://m-selig.ae.illinois.edu/props/volume-1/data/apcsf_9x3.8_2269rd_4017.txt) and [6,018 rpm](https://m-selig.ae.illinois.edu/props/volume-1/data/apcsf_9x3.8_2271rd_6018.txt) runs as references. Reserve the whole [5,010 rpm run](https://m-selig.ae.illinois.edu/props/volume-1/data/apcsf_9x3.8_2270rd_5010.txt) for testing.
+2. At each test advance ratio `J`, linearly interpolate thrust coefficient `CT` and power coefficient `CP` within each reference run. Interpolate those results in rpm. The common interval is `0.154 ≤ J ≤ 0.530`, covering 11 of 17 test rows. Leave the other six blank.
+3. Compute efficiency as `J × CT / CP` and compare with the published `eta` column. Here `J = V / (nD)` for airspeed `V`, revolutions per second `n` and diameter `D`. See [MIT’s propeller coefficient definitions](https://web.mit.edu/16.unified/www/FALL/thermodynamics/notes/node86.html).
+
+| Quantity | Predicted at J = 0.353 | Measured at J = 0.353 | Root mean square error across 11 rows |
+| --- | ---: | ---: | ---: |
+| Thrust coefficient | 0.04835 | 0.0489 | 0.001038 |
+| Power coefficient | 0.03085 | 0.0306 | 0.000212 |
+| Propeller efficiency | 55.32% | 56.6% | 1.73 percentage points |
+
+The largest efficiency error is at the last covered point, `J = 0.517`, where the estimate is 23.46% against 27.5%. Keep that point visible. For zero airspeed, use the separate [static measurements](https://m-selig.ae.illinois.edu/props/volume-1/data/apcsf_9x3.8_static_2553rd.txt). This test evaluates interpolation for one propeller. The aircraft presets would need their own measurements.

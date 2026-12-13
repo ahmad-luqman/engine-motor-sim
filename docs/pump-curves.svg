@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 550" width="1040" height="550" role="img" aria-labelledby="title desc">
+  <title id="title">Delivering 6.45 litres per second through the same lift</title>
+  <desc id="desc">Illustrative pump curves. Throttling at 1440 rpm requires 14.33 metres of head and 907 watts of hydraulic power. Slowing to 1080 rpm with the valve open requires 7.33 metres and 464 watts. The extra 443 watts goes into the valve.</desc>
+  <rect width="1040" height="550" rx="18" fill="#13171e"/>
+  <g font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif" fill="#f5f7fb">
+    <text x="32" y="44" font-size="28" font-weight="650">Same flow, different pump power</text>
+    <text x="32" y="77" font-size="19" fill="#c5d0e0">Illustrative curves for a 4 m lift</text>
+    <g font-size="17">
+      <path d="M34 113H73" stroke="#ffb66d" stroke-width="4"/>
+      <text x="83" y="119">1,440 rpm</text>
+      <path d="M187 113H226" stroke="#61e0c4" stroke-width="4"/>
+      <text x="236" y="119">1,080 rpm</text>
+      <path d="M342 113H381" stroke="#dce6f5" stroke-width="3"/>
+      <text x="391" y="119">Valve open</text>
+      <path d="M510 113H549" stroke="#dce6f5" stroke-width="3" stroke-dasharray="7 5"/>
+      <text x="559" y="119">Throttled</text>
+    </g>
+    <path d="M692 101V498" stroke="#3b4759"/>
+    <!-- Flow q in L/s, head H in m. x = 76 + 48q, y = 470 − 17H. -->
+    <g stroke="#343e4d" fill="none">
+      <path d="M76 198H652M76 266H652M76 334H652M76 402H652M76 470H652"/>
+      <path d="M76 164V470M172 164V470M268 164V470M364 164V470M460 164V470M556 164V470M652 164V470"/>
+    </g>
+    <g fill="#c5d0e0" font-size="17">
+      <text x="36" y="158">Head (m)</text>
+      <g text-anchor="end">
+        <text x="60" y="204">16</text>
+        <text x="60" y="272">12</text>
+        <text x="60" y="340">8</text>
+        <text x="60" y="408">4</text>
+        <text x="60" y="476">0</text>
+      </g>
+      <g text-anchor="middle">
+        <text x="76" y="495">0</text>
+        <text x="172" y="495">2</text>
+        <text x="268" y="495">4</text>
+        <text x="364" y="495">6</text>
+        <text x="460" y="495">8</text>
+        <text x="556" y="495">10</text>
+        <text x="652" y="495">12</text>
+        <text x="364" y="529">Flow (L/s)</text>
+      </g>
+    </g>
+    <g fill="none">
+      <path d="M76 402Q364 402 652 206.16" stroke="#dce6f5" stroke-width="3"/>
+      <path d="M76 402Q256 402 436 164.85" stroke="#dce6f5" stroke-width="3" stroke-dasharray="8 6"/>
+      <path d="M76 198Q364 198 652 295.92" stroke="#ffb66d" stroke-width="4"/>
+      <path d="M76 317Q364 317 652 414.92" stroke="#61e0c4" stroke-width="4"/>
+      <path d="M385.84 226.33V470" stroke="#a8b5ca" stroke-width="2" stroke-dasharray="4 5"/>
+    </g>
+    <g stroke="#13171e" stroke-width="3">
+      <circle cx="385.84" cy="226.33" r="9" fill="#ffb66d"/>
+      <circle cx="385.84" cy="345.33" r="9" fill="#61e0c4"/>
+      <circle cx="556" cy="266" r="6" fill="#dce6f5"/>
+    </g>
+    <g font-size="18" font-weight="600">
+      <text x="402" y="263">7 m</text>
+      <text x="402" y="285" fill="#c5d0e0" font-weight="400">extra head</text>
+      <text x="399" y="458">6.45 L/s</text>
+    </g>
+    <g transform="translate(724 0)">
+      <text y="123" font-weight="600" font-size="21">Hydraulic power</text>
+      <text y="151" fill="#c5d0e0" font-size="18">At 6.45 L/s in both cases</text>
+      <g font-size="18">
+        <text y="203">Throttle at 1,440 rpm</text>
+        <text y="231" font-weight="600" fill="#ffb66d">14.33 m · 907 W</text>
+        <rect y="245" width="272" height="12" rx="3" fill="#ffb66d"/>
+        <text y="307">Slow to 1,080 rpm</text>
+        <text y="335" font-weight="600" fill="#61e0c4">7.33 m · 464 W</text>
+        <rect y="349" width="139.17" height="12" rx="3" fill="#61e0c4"/>
+      </g>
+      <path d="M0 395H272" stroke="#3b4759"/>
+      <text y="443" font-size="32" font-weight="650">443 W</text>
+      <text y="475" font-size="19" fill="#c5d0e0">dissipated at the valve</text>
+    </g>
+  </g>
+</svg>
