@@ -92,6 +92,8 @@ Two attractive visualizations need additional physics.
 
 ## What to add later
 
+The [future machine survey](FUTURE-MACHINES.md) adds 25 experiments to consider alongside these priorities. A centrifugal pump could share the Pelton wheel’s head and flow calculations. A propeller test stand could use wind-tunnel data to check predictions at an unseen speed.
+
 | When ready | Candidate |
 | --- | --- |
 | After shared experiments | Add a mystery fault using existing cut, intake restriction, cooling or condenser controls. Require two pieces of evidence. A warning about clearance or temperature is insufficient evidence of seizure or permanent damage. |

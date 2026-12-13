@@ -32,6 +32,8 @@ Click the machine name in the upper left and filter by family, or search by name
 | Electric | `dc`, `bldc`, `pmsm`, `induction` | Supply, current limit, resistance, inductance, pole pairs, cooling, frequency where applicable |
 | Aviation | `fan`, `jet`, `prop`, `tp`, `ts`, `ram` | High-bypass turbofan, turbojet, piston propeller, turboprop, turboshaft and ramjet |
 
+For possible additions, browse [25 future machine experiments and their sources](docs/FUTURE-MACHINES.md).
+
 **Build engine** in the machine picker creates a custom inline, flat or V engine. Choose ignition, cylinder count, firing order and dimensions. The V layout allows a variable bank angle. Odd and even numbers identify alternating banks. Set each cylinder number once. Independent crank throws permit even firing with arbitrary orders. The builder does not check mechanical interference, balance or manufacturability.
 
 **Save setup** stores parameters and architecture in this browser. Use **My setups** to reload or move a configuration using JSON. A bare URL hash restores the architecture with default controls. Use **Share experiment** to copy a versioned link with tuning, assembly view, overlay and angle, or save that experiment locally. Shared links open paused and muted. History starts fresh. Road trials and selected drive points can carry an initial crown temperature. PM experiments can specify starting winding temperature. Changes to an unsaved setup are discarded when switching machines.
