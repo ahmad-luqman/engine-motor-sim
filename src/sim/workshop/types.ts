@@ -78,11 +78,11 @@ export type Output = {
 
 export const families = [
   "Pumps",
+  "Turbines and compressors",
   "Motors and drives",
-  "Heat engines",
+  "Heat engines and cycles",
   "Propulsion",
-  "Compressors and turbines",
-  "Steam and power systems",
+  "Power systems",
   "Diagnosis",
 ] as const;
 export type Family = (typeof families)[number];
