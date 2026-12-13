@@ -2,10 +2,25 @@ import { mod, rpmRad } from "./common";
 
 // A periodic drive working against its own average torque. Use the
 // endpoint average drive over each sector so the change in kinetic
-// energy integrates to zero over the complete revolution.
-export function flywheel(torque: number[], rpm: number, inertia: number) {
+// energy integrates to zero over the complete angular period.
+export function flywheel(
+  torque: number[],
+  rpm: number,
+  inertia: number,
+  degrees = 360,
+) {
   const n = torque.length;
-  const step = (2 * Math.PI) / n;
+  if (
+    !n ||
+    !(degrees > 0) ||
+    !(inertia > 0) ||
+    rpm < 0 ||
+    !Number.isFinite(rpm + degrees + inertia)
+  )
+    throw Error(
+      "A flywheel requires torque samples, positive inertia and period, and nonnegative rpm.",
+    );
+  const step = (degrees * Math.PI) / 180 / n;
   const mean = torque.reduce((a, b) => a + b, 0) / n;
   let sum = 0;
   const work = torque.map((t, i) => {
@@ -29,7 +44,7 @@ export function flywheel(torque: number[], rpm: number, inertia: number) {
     }
     return time;
   };
-  const target = 60 / rpm;
+  const target = degrees / (6 * rpm);
   const continuous = rpm > 0 && period(0) > target;
   let low = 0,
     high = (rpm * rpmRad) ** 2;
@@ -45,7 +60,7 @@ export function flywheel(torque: number[], rpm: number, inertia: number) {
   const speed = shift.map((v) =>
     continuous ? Math.sqrt(v + high) / rpmRad : rpm,
   );
-  return { torque, mean, swing, work, speed, continuous, rpm };
+  return { torque, mean, swing, work, speed, continuous, rpm, degrees };
 }
 
 // Convert an advance at the integrated mean rpm to actual wheel motion.
@@ -56,10 +71,10 @@ export function wheelAngle(
   start: number,
   advance: number,
 ) {
-  const { speed, continuous, rpm } = wheel;
-  if (!continuous || !advance) return mod(start + advance, 360);
-  const sector = 360 / speed.length;
-  const u = mod(start, 360) / sector;
+  const { speed, continuous, rpm, degrees } = wheel;
+  if (!continuous || !advance) return mod(start + advance, degrees);
+  const sector = degrees / speed.length;
+  const u = mod(start, degrees) / sector;
   const i = Math.floor(u),
     fraction = u - i;
   const times = [0];
@@ -86,5 +101,5 @@ export function wheelAngle(
     speed[lo] +
     (0.5 * (speed[(lo + 1) % speed.length] - speed[lo]) * dt) /
       (times[lo + 1] - times[lo]);
-  return mod(lo * sector + (dt * avg) / rpm, 360);
+  return mod(lo * sector + (dt * avg) / rpm, degrees);
 }

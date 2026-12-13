@@ -1,14 +1,12 @@
 import { type Machine, type Params, piston, offset } from "./catalog";
+import { flywheel } from "./flywheel";
 import { steamTrace } from "./steam";
 import { materialInertia } from "./materials";
 import { type Result, mod, rad, rpmRad } from "./common";
 // Reconstruct the periodic component of flywheel energy from the closed work integral.
 // This overlays cycle ripple on the bench's slower cycle-averaged load response.
-export function cycleTrace(m: Machine, p: Params, r: Result) {
-  if (r.steam?.mine) return [];
-  if (r.steam) return steamTrace(m, p, r.rpm, r.torque);
+export function cycleWheel(m: Machine, p: Params, r: Result) {
   const n = r.cycle.length - 1;
-  if (n < 1) return [];
   const count = m.kind === "rotary" ? m.n * 3 : piston(m) ? m.n : 1;
   const torque = Array.from({ length: n }, (_, a) => {
     let t = 0;
@@ -28,20 +26,21 @@ export function cycleTrace(m: Machine, p: Params, r: Result) {
     return t;
   });
   const mean = torque.reduce((a, b) => a + b, 0) / n;
-  let energy = 0;
-  const variation = torque.map((t) => (energy += (t - mean) * rad));
   const inertia = (p.inertia ?? 0.48) + materialInertia(m, p);
-  const avg = variation.reduce((a, b) => a + b, 0) / n;
-  return torque.map((t, i) => {
-    const rpm = r.rpm
-      ? Math.sqrt(
-          Math.max(
-            0,
-            (r.rpm * rpmRad) ** 2 + (2 * (variation[i] - avg)) / inertia,
-          ),
-        ) / rpmRad
-      : 0;
-    const net = t - mean + r.torque;
+  return flywheel(
+    torque.map((t) => t - mean + r.torque),
+    r.rpm,
+    inertia,
+    n,
+  );
+}
+export function cycleTrace(m: Machine, p: Params, r: Result) {
+  if (r.steam?.mine) return [];
+  if (r.steam) return steamTrace(m, p, r.rpm, r.torque);
+  if (r.cycle.length < 2) return [];
+  const wheel = cycleWheel(m, p, r);
+  return wheel.torque.map((net, i) => {
+    const rpm = wheel.speed[i];
     return {
       x: i,
       rpm,

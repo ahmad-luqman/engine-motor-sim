@@ -20,6 +20,7 @@ import { motor } from "./electric";
 import { combustion, stirling } from "./thermal";
 import { steam, steamWheel } from "./steam";
 import { pumpColumns } from "./newcomen";
+import { cycleWheel } from "./traces";
 import { wheelAngle } from "./flywheel";
 import { flight } from "./flight";
 import { inSpace, spaceAxis, spaceColumns } from "./space";
@@ -225,10 +226,13 @@ export function advance(
     r = e ? motor(m, p, speed, temp, r.current, 0) : evaluate(m, p, speed);
     // Preserve integrated average travel and resolve the nonuniform
     // part of the turn at the midpoint speed of the displayed frame.
-    if (r.steam?.stages.length && seconds * slow > 0) {
+    if ((r.steam?.stages.length || piston(m)) && seconds * slow > 0) {
       const travel = angle - frame.angle;
-      const meanRpm = travel / (6 * seconds * slow);
-      const wheel = steamWheel(m, p, meanRpm, steam(m, p, meanRpm).torque);
+      const meanRpm = frame.heldRpm ?? travel / (6 * seconds * slow);
+      const mid = frame.heldRpm === undefined ? evaluate(m, p, meanRpm) : r;
+      const wheel = mid.steam
+        ? steamWheel(m, p, meanRpm, mid.torque)
+        : cycleWheel(m, p, mid);
       angle = wheelAngle(wheel, frame.angle, travel);
     }
     load = shaftLoad(m, p, r, frame.heldRpm);
