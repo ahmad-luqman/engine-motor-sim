@@ -27,15 +27,15 @@ function offline(): Plugin {
       this.emitFile({
         type: "asset",
         fileName: "sw.js",
-        source: `const cache = "torquelab-${version}";
+        source: `// Cache Storage is shared by a whole origin. The scope keeps two copies
+// hosted under different paths from deleting each other's files.
+const prefix = "torquelab|" + self.registration.scope + "|";
+const cache = prefix + "${version}";
 const files = ${JSON.stringify(files)};
+// A new build waits here until every tab of the old one has closed. An
+// open tab keeps the worker and the cache that hold its lazy chunks.
 self.addEventListener("install", (e) =>
-  e.waitUntil(
-    caches
-      .open(cache)
-      .then((c) => c.addAll(files))
-      .then(() => self.skipWaiting()),
-  ),
+  e.waitUntil(caches.open(cache).then((c) => c.addAll(files))),
 );
 self.addEventListener("activate", (e) =>
   e.waitUntil(
@@ -44,7 +44,7 @@ self.addEventListener("activate", (e) =>
       .then((keys) =>
         Promise.all(
           keys
-            .filter((k) => k.startsWith("torquelab-") && k !== cache)
+            .filter((k) => k.startsWith(prefix) && k !== cache)
             .map((k) => caches.delete(k)),
         ),
       )
@@ -57,10 +57,13 @@ self.addEventListener("fetch", (e) => {
   const request = e.request;
   if (request.method !== "GET" || !request.url.startsWith(self.location.origin))
     return;
+  const own = caches.open(cache);
   e.respondWith(
     request.mode === "navigate"
-      ? fetch(request).catch(() => caches.match("index.html", lookup))
-      : caches.match(request, lookup).then((hit) => hit ?? fetch(request)),
+      ? fetch(request).catch(() => own.then((c) => c.match("index.html", lookup)))
+      : own
+          .then((c) => c.match(request, lookup))
+          .then((hit) => hit ?? fetch(request)),
   );
 });
 `,
