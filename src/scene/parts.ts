@@ -2,7 +2,8 @@ import { finishMetal } from "./finish";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import type { Frame } from "../sim/bench";
-export type View = "Cutaway" | "Assembled" | "Exploded";
+import type { View } from "../sim/registry";
+export type { View };
 export type Rig = {
   root: T.Group;
   moving?: Parent[];

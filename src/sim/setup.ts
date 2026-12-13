@@ -1,5 +1,53 @@
-import { getMachine, controls, piston, type Params } from "./catalog";
-export type Setup = { name: string; id: string; p: Params };
+import {
+  getMachine,
+  controls,
+  piston,
+  type Machine,
+  type Params,
+} from "./catalog";
+export type Configuration = { id: string; p: Params };
+export type Setup = Configuration & { name: string };
+
+export function machineById(id: string) {
+  const m = getMachine(id);
+  if (m.id !== id)
+    throw Error("Unknown machine or invalid firing order: " + id);
+  return m;
+}
+
+// Keep links, portable setups and CLI overrides on the same control grid.
+export function validateParams(m: Machine, p: Params, legacy = false): Params {
+  const valid: Params = {};
+  for (const s of controls(m)) {
+    for (const c of s.items) {
+      const optional =
+        legacy && (s.title === "Materials" || s.title === "Gas exchange");
+      const v = optional && !Object.hasOwn(p, c.key) ? c.value : p[c.key];
+      if (
+        !Number.isFinite(v) ||
+        v < c.min ||
+        v > c.max ||
+        Math.abs((v - c.min) / c.step - Math.round((v - c.min) / c.step)) > 1e-7
+      )
+        throw Error(
+          `${c.key}=${v} is invalid. Use ${c.min}–${c.max}${c.unit ? " " + c.unit : ""} in steps of ${c.step}.`,
+        );
+      valid[c.key] = v;
+    }
+  }
+  if (piston(m) && Object.hasOwn(p, "cut")) {
+    if (!Number.isInteger(p.cut) || p.cut < 0 || p.cut >= 1 << m.n)
+      throw Error(
+        `cut must be an integer mask from 0 to ${(1 << m.n) - 1} for ${m.n} cylinders.`,
+      );
+    valid.cut = p.cut;
+  }
+  for (const key of Object.keys(p))
+    if (!Object.hasOwn(valid, key))
+      throw Error("Unknown parameter " + key + " for " + m.id);
+  return valid;
+}
+
 export function parseSetup(value: unknown): Setup | undefined {
   if (!value || typeof value !== "object") return;
   const { name, id, p } = value as Setup;
@@ -8,29 +56,18 @@ export function parseSetup(value: unknown): Setup | undefined {
     !name.trim() ||
     name.length > 50 ||
     typeof id !== "string" ||
-    !p
+    !p ||
+    typeof p !== "object" ||
+    Array.isArray(p)
   )
     return;
-  const m = getMachine(id);
-  if (id !== m.id) return;
-  const valid: Params = {};
-  for (const s of controls(m))
-    for (const c of s.items) {
-      const legacy = s.title === "Materials" || s.title === "Gas exchange";
-      const v = legacy && p[c.key] === undefined ? c.value : p[c.key],
-        step = (v - c.min) / c.step;
-      if (
-        !Number.isFinite(v) ||
-        v < c.min ||
-        v > c.max ||
-        Math.abs(step - Math.round(step)) > 1e-7
-      )
-        return;
-      valid[c.key] = v;
-    }
-  if (piston(m) && p.cut !== undefined) {
-    if (!Number.isInteger(p.cut) || p.cut < 0 || p.cut >= 1 << m.n) return;
-    valid.cut = p.cut;
+  try {
+    return {
+      name: name.trim(),
+      id,
+      p: validateParams(machineById(id), p, true),
+    };
+  } catch {
+    return;
   }
-  return { name: name.trim(), id, p: valid };
 }

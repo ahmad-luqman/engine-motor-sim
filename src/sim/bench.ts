@@ -23,6 +23,13 @@ import { pumpColumns } from "./newcomen";
 import { wheelAngle } from "./flywheel";
 import { flight } from "./flight";
 import { inSpace, spaceAxis, spaceColumns } from "./space";
+import {
+  operatingAxis,
+  operatingPoint,
+  periodDegrees,
+  experiments,
+} from "./registry";
+import { checkSpeed } from "./experiment";
 export function evaluate(m: Machine, p: Params, x: number, temp = p.ambient) {
   if (steamEngine(m)) return steam(m, p, x);
   if (space(m)) return inSpace(m, p, x);
@@ -31,22 +38,9 @@ export function evaluate(m: Machine, p: Params, x: number, temp = p.ambient) {
   return m.kind === "stirling" ? stirling(m, p, x) : combustion(m, p, x);
 }
 export function sweep(m: Machine, p: Params) {
-  const axis = space(m) ? spaceAxis(m, p) : undefined;
-  const max = aviation(m)
-    ? m.kind === "ramjet"
-      ? 3.5
-      : m.kind === "turbojet"
-        ? 2
-        : m.kind === "turbofan"
-          ? 0.95
-          : 0.65
-    : m.limit;
+  const { min, max } = operatingAxis(m);
   return Array.from({ length: 121 }, (_, i) => {
-    const x = axis
-      ? axis.min + ((axis.max - axis.min) * i) / 120
-      : m.kind === "newcomen"
-        ? 1 + ((max - 1) * i) / 120
-        : (max * i) / 120;
+    const x = min + ((max - min) * i) / 120;
     const {
       torque,
       power,
@@ -78,6 +72,7 @@ export type Frame = {
   angle: number;
   temp: number;
   load: number;
+  heldRpm?: number;
   body: BodyState;
   pistons?: BodyState[];
   fieldAngle: number;
@@ -107,33 +102,45 @@ function solids(
   });
   return { body: mean, pistons };
 }
-export const initial = (m: Machine, p: Params): Frame => {
-  const r = evaluate(
-    m,
-    p,
-    m.kind === "newcomen"
-      ? p.rate
-      : space(m)
-        ? spaceAxis(m, p).value
-        : aviation(m)
-          ? p.mach
-          : m.kind === "induction"
-            ? (p.freq * 50) / p.pairs
-            : m.limit * 0.26,
-  );
+export type Start = {
+  rpm?: number;
+  start?: number;
+  angle?: number;
+  winding?: number;
+};
+export const initial = (m: Machine, p: Params, point: Start = {}): Frame => {
+  if (point.rpm !== undefined && point.start !== undefined)
+    throw Error("Choose either a free start or imposed rpm.");
+  if (point.rpm !== undefined) checkSpeed(m, point.rpm);
+  if (point.start !== undefined) checkSpeed(m, point.start, true);
+  const rpm =
+    point.rpm ??
+    point.start ??
+    (m.kind === "induction" ? (p.freq * 50) / p.pairs : m.limit * 0.26);
+  const temp = point.winding ?? p.ambient ?? 25;
+  const r = evaluate(m, p, operatingPoint(m, p, rpm), temp);
+  const angle =
+    point.angle ?? (m.kind === "newcomen" ? 246 : 438) % periodDegrees(m);
   return {
     r,
-    ...solids(m, p, r, p.ambient, 0),
+    ...solids(m, p, r, temp, 0),
     fieldAngle:
-      electric(m) && m.kind !== "dc" && m.kind !== "induction" ? 78 : 0,
+      electric(m) && m.kind !== "dc" && m.kind !== "induction"
+        ? mod(angle, 360)
+        : 0,
     time: 0,
     flow: 0,
-    angle: m.kind === "newcomen" ? 246 : 438,
-    temp: p.ambient ?? 25,
-    load:
-      aviation(m) || space(m) || m.kind === "newcomen" ? 0 : brake(m, p, r.rpm),
+    angle,
+    temp,
+    heldRpm: point.rpm,
+    load: shaftLoad(m, p, r, point.rpm),
   };
 };
+function shaftLoad(m: Machine, p: Params, r: Result, hold?: number) {
+  if (!experiments(m).shaft) return 0;
+  // A dyno can also motor the shaft through a negative-output point.
+  return hold === undefined ? brake(m, p, r.rpm) : r.torque;
+}
 export function brake(m: Machine, p: Params, rpm: number) {
   if (m.kind === "newcomen") return 0;
   const nominal = steamEngine(m)
@@ -167,13 +174,21 @@ export function advance(
     angle += r.rpm * 6 * seconds * slow;
   } else {
     const e = electric(m),
-      steps = Math.max(1, Math.ceil(seconds * (e ? 2000 : 160))),
+      steps =
+        !e && frame.heldRpm !== undefined
+          ? 1
+          : Math.max(1, Math.ceil(seconds * (e ? 2000 : 160))),
       dt = seconds / steps;
     let speed = r.rpm;
     const inertia = p.inertia + materialInertia(m, p);
     const capacity = e ? windingCapacity(m, p) : 1;
     for (let i = 0; i < steps; i++) {
       r = e ? motor(m, p, speed, temp, r.current, dt) : evaluate(m, p, speed);
+      if (frame.heldRpm !== undefined) {
+        angle += speed * 6 * dt * slow;
+        if (e) temp += (dt * (r.heat - p.cool * (temp - p.ambient))) / capacity;
+        continue;
+      }
       const J = inertia * rpmRad;
       // The starter tapers out near idle. A fully disabled bank can coast to rest.
       function net(rpm: number, tau: number) {
@@ -216,9 +231,9 @@ export function advance(
       const wheel = steamWheel(m, p, meanRpm, steam(m, p, meanRpm).torque);
       angle = wheelAngle(wheel, frame.angle, travel);
     }
-    load = brake(m, p, speed);
+    load = shaftLoad(m, p, r, frame.heldRpm);
     if (speed >= m.limit * 1.2) r.warning = "Bench speed limit";
-    else if (speed === 0) r.warning = "Stopped";
+    else if (speed === 0 && frame.heldRpm === undefined) r.warning = "Stopped";
   }
   return {
     ...solids(m, p, r, temp, seconds, frame),
@@ -230,7 +245,8 @@ export function advance(
           : mod(angle, 360),
     time: time + seconds,
     flow: frame.flow + seconds * slow,
-    angle: mod(angle, steamEngine(m) ? 360 : m.kind === "rotary" ? 1080 : 720),
+    angle: mod(angle, periodDegrees(m)),
+    heldRpm: frame.heldRpm,
     r,
     temp,
     load,
@@ -240,25 +256,17 @@ export function advance(
 // Parameter edits at rest change the operating point and heat flux, while
 // preserving stored energy in the thermal node and its elapsed time.
 export function retune(m: Machine, p: Params, f: Frame): Frame {
-  const r = evaluate(
-    m,
-    p,
-    m.kind === "newcomen"
-      ? p.rate
-      : space(m)
-        ? spaceAxis(m, p).value
-        : aviation(m)
-          ? p.mach
-          : f.r.rpm,
-    f.temp,
-  );
+  const r = evaluate(m, p, operatingPoint(m, p, f.heldRpm ?? f.r.rpm), f.temp);
   return {
     ...f,
     r,
     ...solids(m, p, r, f.temp, 0, f),
-    load:
-      aviation(m) || space(m) || m.kind === "newcomen" ? 0 : brake(m, p, r.rpm),
+    load: shaftLoad(m, p, r, f.heldRpm),
   };
+}
+export function holdSpeed(m: Machine, p: Params, frame: Frame, rpm?: number) {
+  if (rpm !== undefined) checkSpeed(m, rpm);
+  return retune(m, p, { ...frame, heldRpm: rpm });
 }
 export function scrub(m: Machine, frame: Frame, angle: number): Frame {
   // A manual shaft adjustment leaves the AC supply phase unchanged.

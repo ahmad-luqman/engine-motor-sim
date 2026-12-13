@@ -1,3 +1,4 @@
+import { overlays } from "./sim/registry";
 import {
   ChevronDown,
   ArrowDownLeft,
@@ -613,19 +614,7 @@ export function Maps({
     gas = f.r.stream,
     jet = turbine(m);
   const orbit = f.r.space;
-  const names: Overlay[] = [
-    "Studio",
-    f.r.steam
-      ? "Steam flow"
-      : orbit
-        ? "Particles"
-        : field
-          ? "Field"
-          : gas
-            ? "Airflow"
-            : "Gas flow",
-    "Thermal",
-  ];
+  const names = overlays(m);
   const range = thermalRange(m);
   const values = f.r.steam
     ? [

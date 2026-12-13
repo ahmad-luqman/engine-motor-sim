@@ -16,14 +16,8 @@ import { vec, dispose, tau, type Parent, type View } from "./parts";
 import { particles } from "./spaceParticles";
 import { thermal } from "./thermal";
 
-export type Overlay =
-  | "Studio"
-  | "Airflow"
-  | "Gas flow"
-  | "Field"
-  | "Particles"
-  | "Steam flow"
-  | "Thermal";
+import type { Overlay } from "../sim/registry";
+export type { Overlay };
 export type Effect = {
   update: (f: Frame, p: Params) => void;
   dispose: () => void;

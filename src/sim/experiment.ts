@@ -1,0 +1,202 @@
+import { defaults, type Machine, type Params } from "./catalog";
+import { defaultsV1 } from "./defaultsV1";
+import {
+  experiments,
+  overlays,
+  periodDegrees,
+  views,
+  type View,
+  type Overlay,
+} from "./registry";
+import {
+  machineById,
+  parseSetup,
+  validateParams,
+  type Configuration,
+} from "./setup";
+
+export const solverRevision = "torquelab-1";
+export type Experiment = {
+  a: Configuration;
+  b?: Configuration;
+  active?: "b";
+  rpm?: number; // imposed mean speed
+  start?: number; // freely accelerating initial speed
+  angle: number;
+  view: View;
+  overlay: Overlay;
+};
+
+export function preset(m: Machine, p = defaults(m)): Experiment {
+  return {
+    a: { id: m.id, p },
+    angle: (m.kind === "newcomen" ? 246 : 438) % periodDegrees(m),
+    view: "Cutaway",
+    overlay: "Studio",
+  };
+}
+
+export function numeric(key: string, value: string) {
+  if (
+    !/^-?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value) ||
+    !Number.isFinite(+value)
+  )
+    throw Error("Expected a numeric value for " + key);
+  return +value;
+}
+
+export function checkSpeed(m: Machine, rpm: number, start = false) {
+  if (!experiments(m).shaft)
+    throw Error(m.name + " does not use an imposed shaft speed.");
+  const max = m.limit * (start ? 1.2 : 1);
+  if (!Number.isFinite(rpm) || rpm < 0 || rpm > max)
+    throw Error(`Speed for ${m.name} must be 0–${max} rpm.`);
+  return rpm;
+}
+
+function choice<T extends string>(
+  key: string,
+  value: string,
+  options: readonly T[],
+): T {
+  const option = options.find((v) => value === v);
+  if (!option) throw Error(`Invalid ${key}. Choose ${options.join(", ")}.`);
+  return option;
+}
+
+// Keep the URL fragment local. The server only sees the application path.
+export function decodeExperiment(fragment: string): Experiment {
+  const hash = fragment.replace(/^#/, "");
+  if (hash.length > 4096) throw Error("Experiment link is too long.");
+  const at = hash.indexOf("?");
+  if (at < 0) return preset(machineById(hash || "i4"));
+  const m = machineById(hash.slice(0, at));
+  const query = new URLSearchParams(hash.slice(at + 1));
+  const keys = new Set<string>();
+  for (const [key, value] of query) {
+    if (keys.has(key)) throw Error("Duplicate key " + key);
+    if (!key || !value) throw Error("Missing experiment key or value.");
+    keys.add(key);
+  }
+  if (query.get("v") !== "1")
+    throw Error("Unsupported or missing experiment version.");
+  if (query.get("d") !== "1")
+    throw Error("Unsupported or missing defaults version.");
+  const other = query.has("compare")
+    ? machineById(query.get("compare")!)
+    : undefined;
+  const a = defaultsV1(m),
+    b = other && defaultsV1(other);
+  const e = preset(m, a);
+  if (other && b) {
+    if (
+      !experiments(m).firing ||
+      !experiments(other).firing ||
+      !query.has("rpm")
+    )
+      throw Error(
+        "Firing comparisons require two four-stroke bench engines and an imposed rpm.",
+      );
+    e.b = { id: other.id, p: b };
+  }
+  for (const [key, value] of query) {
+    switch (key) {
+      case "v":
+      case "d":
+      case "compare":
+        break;
+      case "active":
+        if (!b || value !== "b")
+          throw Error("Select B only with a comparison.");
+        e.active = "b";
+        break;
+      case "angle":
+        e.angle = numeric(key, value);
+        if (
+          !Number.isInteger(e.angle) ||
+          e.angle < 0 ||
+          e.angle >= periodDegrees(m)
+        )
+          throw Error(
+            `Angle must be a whole degree from 0 to ${periodDegrees(m) - 1}°.`,
+          );
+        break;
+      case "view":
+        e.view = choice(key, value, views);
+        break;
+      case "overlay":
+        e.overlay = choice(key, value, overlays(m));
+        break;
+      case "rpm":
+        e.rpm = checkSpeed(m, numeric(key, value));
+        if (other) checkSpeed(other, e.rpm);
+        break;
+      case "start":
+        if (query.has("rpm"))
+          throw Error("Choose either a free start or imposed rpm.");
+        e.start = checkSpeed(m, numeric(key, value), true);
+        break;
+      default: {
+        const target = key.startsWith("b.") ? b : a;
+        const name = key.startsWith("b.") ? key.slice(2) : key;
+        if (!target || (!Object.hasOwn(target, name) && name !== "cut"))
+          throw Error("Unknown parameter " + key);
+        target[name] = numeric(key, value);
+      }
+    }
+  }
+  validateParams(m, a);
+  if (other && b) validateParams(other, b);
+  return e;
+}
+
+export function encodeExperiment(e: Experiment) {
+  const query = new URLSearchParams({ v: "1", d: "1" });
+  function write({ id, p }: Configuration, prefix = "") {
+    const m = machineById(id);
+    const base: Params = defaultsV1(m);
+    for (const [key, value] of Object.entries(validateParams(m, p)))
+      if (value !== base[key]) query.set(prefix + key, String(value));
+  }
+  write(e.a);
+  if (e.b) {
+    query.set("compare", e.b.id);
+    write(e.b, "b.");
+  }
+  for (const key of [
+    "active",
+    "rpm",
+    "start",
+    "angle",
+    "view",
+    "overlay",
+  ] as const)
+    if (e[key] !== undefined) query.set(key, String(e[key]));
+  const fragment = "#" + e.a.id + "?" + query;
+  decodeExperiment(fragment);
+  return fragment;
+}
+
+export const firingExample =
+  "#i4?v=1&d=1&cut=3&compare=i4&b.cut=9&rpm=3600&angle=405&view=Cutaway&overlay=Studio";
+
+export type SavedExperiment = import("./setup").Setup & { link?: string };
+export function parseSaved(value: unknown): SavedExperiment | undefined {
+  const setup = parseSetup(value);
+  if (!setup) return;
+  const { link } = value as SavedExperiment;
+  if (link === undefined) return setup;
+  if (typeof link !== "string" || !link.startsWith("#") || !link.includes("?"))
+    return;
+  try {
+    const { a } = decodeExperiment(link);
+    if (
+      setup.id !== a.id ||
+      Object.keys({ ...setup.p, ...a.p }).some((k) => setup.p[k] !== a.p[k])
+    )
+      return;
+    return { ...setup, link };
+  } catch {
+    return;
+  }
+}
