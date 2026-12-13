@@ -32,6 +32,7 @@ export function TracePlot({
   slider,
   metadata,
   period,
+  zeroBaseline = true,
 }: {
   lines: Line[];
   index: number;
@@ -44,6 +45,7 @@ export function TracePlot({
   slider: string;
   metadata?: object;
   period?: number;
+  zeroBaseline?: boolean;
 }) {
   const svg = useRef<SVGSVGElement>(null);
   const [width, resize] = useState(660);
@@ -58,14 +60,17 @@ export function TracePlot({
   const x0 = Math.min(...lines.map((l) => l.points[0].x));
   const last = period ?? Math.max(...lines.map((l) => l.points.at(-1)!.x));
   const dx = Math.max(last - x0, 1e-6);
-  let high = 0,
-    low = 0;
+  let high = zeroBaseline ? 0 : -Infinity,
+    low = zeroBaseline ? 0 : Infinity;
   for (const line of lines)
     for (const { y } of line.points) {
       high = Math.max(high, y);
       low = Math.min(low, y);
     }
-  if (high === low) high = 1;
+  if (high === low) {
+    high += 1;
+    low -= 1;
+  }
   const h = 106,
     w = width - 78;
   const X = (v: number) => 54 + ((v - x0) * w) / dx;
@@ -169,7 +174,9 @@ export function TracePlot({
             </text>
           </g>
         ))}
-        <path d={`M54 ${Y(0)}h${w}`} stroke="#616875" strokeWidth="1" />
+        {low <= 0 && high >= 0 && (
+          <path d={`M54 ${Y(0)}h${w}`} stroke="#616875" strokeWidth="1" />
+        )}
         {lines.map((l, i) => (
           <polyline
             key={l.label}

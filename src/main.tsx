@@ -85,6 +85,8 @@ import {
   ShareExperiment,
   ShaftControl,
 } from "./experimentControls";
+import { BalancePanel, BalancePlot } from "./balanceLab";
+import { balance } from "./sim/balance";
 import { firingComparison } from "./sim/firing";
 import { FiringPanel, FiringPlot } from "./firingLab";
 const storage = "torquelab.setups.1";
@@ -103,6 +105,7 @@ function App() {
     getMachine(activeRun(startup.experiment).id),
   );
   const [p, assignParams] = useState(() => activeRun(startup.experiment).p);
+  const [lab, setLab] = useState(startup.experiment.lab);
   const [pair, setPair] = useState(() => pairFor(startup.experiment));
   const [fragment, freezeLink] = useState("");
   const [instance, refresh] = useState(0);
@@ -132,7 +135,7 @@ function App() {
     // lesson from there must reveal its heading, not the old scroll offset.
     window.scrollTo(0, 0);
     work.current?.querySelector(".page")?.scrollTo(0, 0);
-  }, [page, m.id, instance]);
+  }, [page, instance]);
   const canvas = useRef<HTMLCanvasElement>(null),
     layer = useRef<HTMLDivElement>(null),
     stage = useRef<Stage | null>(null),
@@ -152,7 +155,11 @@ function App() {
     () => (comparison ? comparison.curves[Number(pair!.second)] : sweep(m, p)),
     [m, p, comparison, pair],
   );
-  const experiment = snapshotExperiment(m, p, f, view, mode, pair);
+  const reactions = useMemo(
+    () => (lab === "balance" ? balance(m, p, f.heldRpm!) : undefined),
+    [lab, m, p, f.heldRpm],
+  );
+  const experiment = { ...snapshotExperiment(m, p, f, view, mode, pair), lab };
   const close = () => {
     show("");
     warn("");
@@ -180,6 +187,7 @@ function App() {
     assignParams(q);
     update(frame.current);
     setPair(pairFor(e));
+    setLab(e.lab);
     refresh((v) => v + 1);
     pick("");
     close();
@@ -222,11 +230,27 @@ function App() {
     update(frame.current);
     pick("");
   }
+  function alterCrank(item: Machine) {
+    frame.current = retune(item, p, frame.current);
+    setMachine(item);
+    update(frame.current);
+    recorder.current.reset(frame.current, p);
+  }
+  function exitExperiment() {
+    navigate({
+      ...preset(m, p),
+      angle: Math.floor(f.angle),
+      view,
+      overlay: mode,
+      rpm: f.heldRpm,
+    });
+  }
   function share() {
     freezeLink(
-      encodeExperiment(
-        snapshotExperiment(m, p, frame.current, view, mode, pair),
-      ),
+      encodeExperiment({
+        ...snapshotExperiment(m, p, frame.current, view, mode, pair),
+        lab,
+      }),
     );
     warn("");
     show("Share experiment");
@@ -765,7 +789,14 @@ function App() {
             </span>
             <ChevronDown />
           </button>
-          {page === 0 && comparison ? (
+          {!page && reactions ? (
+            <BalancePlot
+              key={instance}
+              data={reactions}
+              e={experiment}
+              select={step}
+            />
+          ) : page === 0 && comparison ? (
             <FiringPlot
               key={instance}
               data={comparison}
@@ -808,7 +839,20 @@ function App() {
             <Learn {...shared} />
           )}
         </div>
-        {!page && comparison ? (
+        {!page && reactions ? (
+          <BalancePanel
+            key={instance}
+            m={m}
+            p={p}
+            data={reactions}
+            e={experiment}
+            alter={alterCrank}
+            set={setParams}
+            hold={hold}
+            share={share}
+            exit={exitExperiment}
+          />
+        ) : !page && comparison ? (
           <FiringPanel
             key={instance}
             data={comparison}
@@ -823,20 +867,13 @@ function App() {
               setMode("Thermal");
               setPlay(false);
             }}
-            exit={() =>
-              navigate({
-                ...preset(m, p),
-                angle: Math.floor(f.angle),
-                view,
-                overlay: mode,
-                rpm: f.heldRpm,
-              })
-            }
+            exit={exitExperiment}
           />
         ) : (
           <Parameters
             speedControl={
               !pair &&
+              !lab &&
               experiments(m).shaft && (
                 <ShaftControl
                   m={m}

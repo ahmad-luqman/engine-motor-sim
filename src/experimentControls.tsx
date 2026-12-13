@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
   ArrowUpRight,
+  Axis3d,
   Check,
   Copy,
   Gauge,
@@ -13,6 +14,7 @@ import { experiments, type Overlay, type View } from "./sim/registry";
 import {
   decodeExperiment,
   firingExample,
+  preset,
   solverRevision,
   type Experiment,
   type SavedExperiment,
@@ -205,6 +207,25 @@ export function ExperimentMenu({
         <span>
           <b>Firing patterns</b>Which engine fires unevenly? Compare two
           inline-fours with identical dyno curves at 3,600 rpm.
+        </span>
+        <ArrowUpRight />
+      </button>
+      <button
+        className="mission"
+        onClick={() =>
+          open({
+            ...(available.balance ? preset(m, p) : preset(getMachine("i4"))),
+            lab: "balance",
+            rpm: available.balance ? (frame.heldRpm ?? 3600) : 3600,
+            angle: 0,
+          })
+        }
+      >
+        <Axis3d />
+        <span>
+          <b>Engine balance</b>Inspect shaking forces and rocking moments on{" "}
+          {available.balance ? m.name : "Inline-4"}. Change the firing order and
+          crank layout.
         </span>
         <ArrowUpRight />
       </button>

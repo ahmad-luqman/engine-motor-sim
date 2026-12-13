@@ -323,3 +323,48 @@
     max-width: 66px;
   }
 }
+
+.vectorPlots {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--muted);
+}
+.vectorPlots svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 180px;
+  margin: auto;
+  font: 10px var(--mono);
+  stroke-width: 1;
+}
+.vectorPlots strong,
+.vectorPlots small {
+  display: block;
+  margin: 5px 0;
+  font: 12px var(--mono);
+  color: #e6ecf2;
+}
+.vectorPlots small {
+  font-size: 10px;
+  color: #9da9b8;
+}
+.crankOrder {
+  font: 13px/1.6 var(--mono);
+  color: #ff9967;
+}
+.editOrder {
+  display: grid;
+  gap: 9px;
+  font-size: 12px;
+}
+.editOrder input {
+  font: 12px var(--mono);
+  background: #111419;
+  border-radius: 7px;
+  border: 1px solid #444b55;
+  padding: 9px;
+}

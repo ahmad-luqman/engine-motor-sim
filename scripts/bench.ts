@@ -32,6 +32,7 @@ import {
   type Experiment,
 } from "../src/sim/experiment";
 import { experiments, operatingPoint } from "../src/sim/registry";
+import { balance } from "../src/sim/balance";
 import {
   firingRun,
   firingComparison,
@@ -57,7 +58,7 @@ function main() {
   if (command === "list") {
     console.table(machines.map(({ id, name, group }) => ({ id, name, group })));
     console.log(
-      "npm run --silent bench -- point|sweep|cycle|run|flow|soak|field|boiling|molecules|controls|link|orders|compare ID_OR_FILE_OR_LINK [key=value ...]",
+      "npm run --silent bench -- point|sweep|cycle|run|flow|soak|field|boiling|molecules|controls|link|orders|compare|balance ID_OR_FILE_OR_LINK [key=value ...]",
     );
     process.exit();
   }
@@ -128,9 +129,16 @@ function main() {
     if (
       key === "rpm" &&
       experiments(machine).shaft &&
-      ["point", "cycle", "soak", "flow", "orders", "run", "field"].includes(
-        command,
-      )
+      [
+        "point",
+        "cycle",
+        "soak",
+        "flow",
+        "orders",
+        "run",
+        "field",
+        "balance",
+      ].includes(command)
     ) {
       x = rpm = checkSpeed(machine, v);
     } else if (
@@ -172,6 +180,10 @@ function main() {
   validateParams(machine, p);
   x = operatingPoint(machine, p, x);
   switch (command) {
+    case "balance": {
+      csv(balance(machine, p, x).rows);
+      break;
+    }
     case "orders": {
       csv(firingRun({ id: machine.id, p }, x).summary.orders);
       break;

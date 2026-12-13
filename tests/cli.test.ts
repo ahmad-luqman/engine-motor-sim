@@ -154,3 +154,10 @@ test("the CLI opens and exports the same two-cut link as the browser", () => {
   assert.equal(run("link", "prop", "rpm=2600").status, 1);
   assert.equal(run("point", "i4", "cut=1", "cut=2").status, 1);
 });
+
+test("balance exports transverse forces, couples and a separate shaft torque", () => {
+  const rows = run("balance", "i4", "rpm=3600").stdout.trim().split("\n");
+  assert.equal(rows.length, 721);
+  assert.match(rows[0], /primary_My_Nm.*torque_Nm,rpm/);
+  assert.equal(run("balance", "prop").status, 1);
+});

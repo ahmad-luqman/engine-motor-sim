@@ -20,6 +20,7 @@ export type Experiment = {
   a: Configuration;
   b?: Configuration;
   active?: "b";
+  lab?: "balance";
   rpm?: number; // imposed mean speed
   start?: number; // freely accelerating initial speed
   angle: number;
@@ -110,6 +111,14 @@ export function decodeExperiment(fragment: string): Experiment {
           throw Error("Select B only with a comparison.");
         e.active = "b";
         break;
+      case "lab":
+        if (other) throw Error("A comparison cannot open a second experiment.");
+        e.lab = choice(key, value, ["balance"] as const);
+        if (!experiments(m)[e.lab] || !query.has("rpm"))
+          throw Error(
+            "Balance requires a four-stroke bench engine and an imposed rpm.",
+          );
+        break;
       case "angle":
         e.angle = numeric(key, value);
         if (
@@ -165,6 +174,7 @@ export function encodeExperiment(e: Experiment) {
   }
   for (const key of [
     "active",
+    "lab",
     "rpm",
     "start",
     "angle",

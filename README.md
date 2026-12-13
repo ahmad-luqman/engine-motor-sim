@@ -50,6 +50,8 @@ Open **Experiments → Firing patterns** or [try the two-cut lesson](http://loca
 
 On a shaft machine, **Free shaft** lets the brake and inertia determine acceleration. **Hold speed** replaces the brake with a dynamometer. Click the speed value to type an exact rpm. Changing throttle now changes mean torque at that speed. Use **Experiments → Compare your own cuts** to keep a second four-stroke setup at the same speed. The **Report** contains both sets of inputs, solver revision, angle, orders, port temperatures and mean readings. Export either plot as SVG or CSV.
 
+In [Engine balance](http://localhost:5173/#i4?v=1&d=1&rpm=3600&angle=0&lab=balance), switch between the two firing orders. The torque curves agree, yet the second crank has a primary rocking moment of 406.98 N·m. **Tune crank** changes the firing sequence, rod length, speed and V angle where applicable. Try a custom layout from **Build engine**. **Ripple** follows the flywheel over two revolutions.
+
 ### From atmospheric pumps to steam turbines
 
 ![Locomotive cutaway with a working cylinder, steam supply and exhaust](docs/locomotive.jpg)
@@ -130,6 +132,7 @@ The UI and CLI import the same TypeScript solver. Use `--silent` for machine-rea
 npm run --silent bench -- list
 npm run --silent bench -- controls i4
 npm run --silent bench -- point i4 rpm=3600
+npm run --silent bench -- balance i4 rpm=3600 > balance.csv
 npm run --silent bench -- orders i4 rpm=3600 cut=3
 link=$(npm run --silent bench -- link i4 rpm=3600 cut=3 compare=i4 b.cut=9 angle=405)
 npm run --silent bench -- compare "$link" > report.json

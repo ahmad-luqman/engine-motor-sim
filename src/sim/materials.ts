@@ -282,6 +282,8 @@ export function body(
     tau,
   };
 }
+export const reciprocatingMass = (m: Machine, p: Params) =>
+  stock(m, p).rho * Math.PI * (p.bore * 0.0005) ** 2 * p.bore * 0.00024;
 export function materialInertia(m: Machine, p: Params) {
   if (!combustionEngine(m) || m.kind === "prop") return 0;
   const density = stock(m, p).rho;
@@ -296,7 +298,7 @@ export function materialInertia(m: Machine, p: Params) {
       ((p.ecc * 0.001) ** 2 + (0.4 * (p.radius * 0.001) ** 2) / 9)
     );
   // Equivalent mean inertia of reciprocating mass, first harmonic.
-  const mass = density * Math.PI * (p.bore * 0.0005) ** 2 * p.bore * 0.00024;
+  const mass = reciprocatingMass(m, p);
   return 0.5 * m.n * mass * (p.stroke * 0.0005) ** 2;
 }
 export const currentMultiplier = (p: Params) =>

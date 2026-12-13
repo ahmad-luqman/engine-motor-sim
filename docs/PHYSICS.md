@@ -70,6 +70,12 @@ The one-degree loop splits adiabatic compression or expansion around an isochori
 
 See [NASA Glenn on Otto-cycle thermodynamics](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/engine-thermodynamic-analysis/) for the ideal-cycle background. TorqueLab adds finite burn duration, pumping and empirical losses.
 
+### Reciprocating balance
+
+For a constant mean angular velocity, take the first two cosine coefficients of the slider displacement above using 360 samples per revolution. Multiply the kth coefficient by −k²ω² and the equal reciprocating mass per cylinder to get its reaction amplitude. This retains the actual rod ratio in the second harmonic. Each force acts along the bank axis (0, cos β, sin β) with the firing offset for that cylinder. Sum the forces and the transverse moments (0, −xFz, xFy) about the crank midpoint separately. See [NPTEL on unbalanced inertial forces, section 9.13.2](https://archive.nptel.ac.in/content/storage2/courses/105108069/mod09/lec09.pdf#page=39).
+
+Use the piston mass estimate from shaft inertia, cylinder pitch of bore + 17.63 mm and bank stagger of 0.37 pitch in split layouts. X runs along the crankshaft. The plot samples vector magnitudes and components every degree. It excludes higher harmonics, angular acceleration, rotating masses, counterweights, mount stiffness and damping. The rocking components do not contribute to torque about X. At 3,600 rpm both default inline-four layouts give 2,382.72 N of peak secondary force. The 1 → 2 → 3 → 4 order also produces a primary moment of 2mrω² times pitch.
+
 ### Intake, blowdown and port flow
 
 For normalized command c and speed u, let B equal commanded boost in Pa times c. Loss coefficients L and E are the intake and exhaust settings converted from kPa to Pa. The fraction cooled by the intercooler is ε. The assumed compressor efficiency is 0.74.
