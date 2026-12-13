@@ -4,17 +4,14 @@ import { getMachine } from "./sim/catalog";
 import { preset, type Experiment } from "./sim/experiment";
 import {
   mapHeight,
+  mapSetup,
+  nearestMapCell,
   mapWidth,
   mapDefinition,
   quantities,
   type Metric,
 } from "./sim/mapSpec";
-import {
-  mapTable,
-  sensitivity,
-  type MapCell,
-  type OperatingMap,
-} from "./sim/maps";
+import { mapTable, sensitivity, type OperatingMap } from "./sim/maps";
 import { roadDefaults } from "./sim/roadPlan";
 import { roadExplanation, type RoadRun } from "./sim/road";
 import { clamp } from "./sim/common";
@@ -43,19 +40,13 @@ type Props = {
   exit: () => void;
   share: () => void;
 };
-function chosenPoint(
-  input: Experiment,
-  grid: OperatingMap,
-  c: MapCell,
-): Experiment {
-  const m = getMachine(input.a.id),
-    { x, y } = grid.def;
-  const p = { ...input.a.p, [y.key]: c.y };
-  if (x.key !== "rpm") p[x.key] = c.x;
+function chosenPoint(input: Experiment): Experiment {
+  const m = getMachine(input.a.id);
+  const { p, rpm } = mapSetup(m, input.a.p, input.cell);
   return {
     ...preset(m, p),
-    rpm: x.key === "rpm" ? c.x : undefined,
-    winding: grid.winding,
+    rpm,
+    winding: m.kind === "pmsm" ? (input.winding ?? p.ambient) : undefined,
     view: input.view,
     angle: input.angle,
     overlay: input.overlay,
@@ -215,10 +206,7 @@ function Inspector({
               </b>
             </div>
           ))}
-        <button
-          className="primary"
-          onClick={() => open(chosenPoint(input, grid, c))}
-        >
+        <button className="primary" onClick={() => open(chosenPoint(input))}>
           Open point on bench <ArrowUpRight />
         </button>
         <p>
@@ -263,11 +251,7 @@ export function MapLab({ input, change, open, exit, share }: Props) {
   const def = mapDefinition(m),
     { x, y } = def;
   const metric = input.metric ?? def.metrics[0];
-  const index =
-    input.cell ??
-    Math.round((x.key === "rpm" ? 0.5 : p.mach / x.max) * (mapWidth - 1)) +
-      mapWidth *
-        clamp(Math.round((p[y.key] - y.min) / y.step), 0, mapHeight - 1);
+  const index = input.cell ?? nearestMapCell(m, p);
   const torque = input.projection === "torque";
   const select = (cell: number) => change({ cell });
   return (

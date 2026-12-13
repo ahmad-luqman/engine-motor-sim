@@ -1,5 +1,6 @@
-import type { Machine } from "./catalog";
-import { experiments, operatingAxis } from "./registry";
+import { clamp } from "./common";
+import type { Machine, Params } from "./catalog";
+import { experiments, operatingAxis, sweepAxis, sweepPoints } from "./registry";
 export const quantities = {
   bsfc_g_kWh: { label: "Specific fuel consumption", unit: "g/kWh" },
   efficiency_pct: { label: "Efficiency", unit: "%" },
@@ -10,7 +11,7 @@ export const quantities = {
   pump_kW: { label: "Feed pump", unit: "kW" },
 };
 export type Metric = keyof typeof quantities;
-export const mapWidth = 121,
+export const mapWidth = sweepPoints,
   mapHeight = 21;
 export function mapDefinition(m: Machine) {
   if (!experiments(m).map)
@@ -60,6 +61,29 @@ export function mapDefinition(m: Machine) {
   };
 }
 
+// Default views use the nearest sample even when an axis (e.g. cut-off)
+// sits between rows. An explicit cursor always wins over a default.
+export function nearestMapCell(m: Machine, p: Params, rpm = m.limit / 2) {
+  const { x, y } = mapDefinition(m);
+  const speed = x.key === "rpm" ? rpm : p[x.key];
+  const col = Math.round(
+    clamp((speed - x.min) / (x.max - x.min)) * (mapWidth - 1),
+  );
+  const row = clamp(Math.round((p[y.key] - y.min) / y.step), 0, mapHeight - 1);
+  return row * mapWidth + col;
+}
+export function mapSetup(m: Machine, p: Params, cell = nearestMapCell(m, p)) {
+  if (!Number.isInteger(cell) || cell < 0 || cell >= mapWidth * mapHeight)
+    throw Error("Invalid map cell.");
+  const { x, y } = mapDefinition(m);
+  const q: Params = {
+    ...p,
+    [y.key]: y.min + y.step * Math.floor(cell / mapWidth),
+  };
+  const speed = sweepAxis(m)[cell % mapWidth];
+  if (x.key !== "rpm") q[x.key] = speed;
+  return { p: q, rpm: x.key === "rpm" ? speed : undefined };
+}
 export function checkWinding(m: Machine, value: number) {
   if (m.kind !== "pmsm" || !(value >= -30 && value <= 220))
     throw Error("A PM synchronous winding temperature must be −30 to 220 °C.");

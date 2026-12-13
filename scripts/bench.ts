@@ -38,8 +38,7 @@ import {
   compareMeasurements,
   maxMeasurementBytes,
 } from "../src/sim/measurements";
-import { checkWinding, mapDefinition, mapWidth } from "../src/sim/mapSpec";
-import { sweepAxis } from "../src/sim/registry";
+import { checkWinding, mapDefinition, mapSetup } from "../src/sim/mapSpec";
 import { driveSweep } from "../src/sim/driveSweep";
 import { balance } from "../src/sim/balance";
 import {
@@ -141,16 +140,10 @@ function main() {
   let metric: string | undefined = shared?.metric;
   let winding = shared?.winding;
   let rpm = shared?.rpm;
-  if (
-    shared?.lab === "map" &&
-    shared.cell !== undefined &&
-    command === "point"
-  ) {
-    const { x, y } = mapDefinition(machine);
-    p[y.key] = y.min + y.step * Math.floor(shared.cell / mapWidth);
-    const speed = sweepAxis(machine)[shared.cell % mapWidth];
-    if (x.key === "rpm") rpm = speed;
-    else p[x.key] = speed;
+  if (shared?.lab === "map" && command === "point") {
+    const selected = mapSetup(machine, p, shared.cell);
+    Object.assign(p, selected.p);
+    rpm = selected.rpm;
   }
   let x = rpm ?? shared?.start ?? machine.limit * 0.5;
   let seconds = 180,

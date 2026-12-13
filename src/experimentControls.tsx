@@ -22,6 +22,7 @@ import {
   type Experiment,
   type SavedExperiment,
 } from "./sim/experiment";
+import { nearestMapCell } from "./sim/mapSpec";
 import { roadDefaults } from "./sim/roadPlan";
 import type { Frame } from "./sim/bench";
 import type { Configuration } from "./sim/setup";
@@ -274,6 +275,9 @@ export function ExperimentMenu({
           open({
             ...base,
             lab: "map",
+            cell: available.map
+              ? nearestMapCell(m, p, frame.heldRpm)
+              : undefined,
             winding:
               m.kind === "pmsm"
                 ? Math.max(-30, Math.min(220, Math.round(frame.temp)))

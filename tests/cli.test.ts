@@ -271,3 +271,11 @@ test("drive compares field weakening with the q-axis baseline at the requested w
   assert.equal(col("qOnly_controlled"), 0);
   assert.equal(run("drive", "bldc").status, 1);
 });
+
+test("map links without explicit cells open the same nearest sample as the inspector", () => {
+  const fan = JSON.parse(run("point", "#fan?v=1&d=1&lab=map").stdout);
+  assert.equal(fan.parameters.mach, (0.95 * 99) / 120);
+  assert.equal(fan.parameters.alt, 10400);
+  const marine = JSON.parse(run("point", "#marine?v=1&d=1&lab=map").stdout);
+  assert.equal(marine.parameters.cutoff, 53);
+});

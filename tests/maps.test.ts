@@ -3,7 +3,7 @@ import { strict as assert } from "node:assert";
 import test from "node:test";
 import { defaults, getMachine } from "../src/sim/catalog";
 import { operatingMap, mapTable, sensitivity } from "../src/sim/maps";
-import { mapWidth } from "../src/sim/mapSpec";
+import { mapWidth, nearestMapCell, mapSetup } from "../src/sim/mapSpec";
 import {
   decodeExperiment,
   encodeExperiment,
@@ -104,4 +104,23 @@ test("contours stop before empty cells and never join opposite sides of a hole",
   ]);
   assert.equal(contours([0, 2, 2, 0], 2, 1).length, 2);
   assert.deepEqual(contours([null, null, null, null], 2, 0), []);
+});
+
+test("default and explicit map cursors select exactly the same points as the grid", () => {
+  for (const id of ["fan", "marine", "pmsm", "i4"]) {
+    const m = getMachine(id),
+      p = defaults(m);
+    const grid = operatingMap(m, p),
+      { x, y } = grid.def;
+    const index = nearestMapCell(m, p);
+    assert.deepEqual(mapSetup(m, p), mapSetup(m, p, index));
+    for (const i of [0, index, 1332, 2540]) {
+      const c = grid.cells[i],
+        s = mapSetup(m, p, i);
+      assert.equal(s.rpm ?? s.p[x.key], c.x);
+      assert.equal(s.p[y.key], c.y);
+      assert.equal(nearestMapCell(m, s.p, s.rpm), i);
+    }
+    assert.deepEqual(p, defaults(m));
+  }
 });

@@ -450,6 +450,13 @@ await withChrome(async (browser, base) => {
   assert.equal(selected.rpm, 7200);
   assert.equal(selected.a.p.throttle, 100);
   assert.match(await text(".status"), /7,200 rpm/);
+  await page.goBack();
+  await page.locator(".mapPlot").waitFor();
+  assert.equal(await page.getByLabel("Map speed").inputValue(), "120");
+  assert.equal(
+    await button("Torque axis").getAttribute("aria-pressed"),
+    "true",
+  );
   await page.goto(base + "#i4?v=1&d=1&lab=road&throttle=100&grade=4&trip=300");
   await button("View map").click();
   await page.locator(".fuelBands").waitFor();

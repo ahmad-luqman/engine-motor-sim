@@ -87,6 +87,7 @@ import {
   ShaftControl,
 } from "./experimentControls";
 import { DrivePanel, DrivePlot } from "./driveLab";
+import { nearestMapCell } from "./sim/mapSpec";
 import { driveSweep } from "./sim/driveSweep";
 import { MapLab, mapSettings } from "./mapLab";
 import { RoadLab } from "./roadLab";
@@ -240,6 +241,12 @@ function App() {
     }
   }
   function navigate(e: Experiment, hash = encodeExperiment(e)) {
+    // Going back from a point or overlay should restore the actual trial
+    // that led there, including an edited cursor or vehicle plan.
+    if (lab && hash !== location.hash) {
+      const current = encodeExperiment(currentExperiment(frame.current));
+      if (current !== location.hash) history.replaceState(null, "", current);
+    }
     if (hash !== location.hash) history.pushState(null, "", hash);
     load(e, hash.includes("?"));
   }
@@ -948,6 +955,7 @@ function App() {
               navigate({
                 ...preset(m, p),
                 lab: "map",
+                cell: nearestMapCell(m, p, f.heldRpm),
                 winding: Math.max(-30, Math.min(220, Math.round(f.temp))),
               })
             }
