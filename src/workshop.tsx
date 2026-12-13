@@ -1,0 +1,498 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  ArrowUpRight,
+  Box,
+  Check as Pass,
+  Download,
+  FlaskConical,
+  Link2,
+  Pause,
+  Play,
+  TriangleAlert,
+  X as Fail,
+} from "lucide-react";
+import { getMachine } from "./sim/catalog";
+import {
+  benches,
+  decodeLab,
+  encodeLab,
+  isLabLink,
+  labPrefix,
+  plotTable,
+  type LabLink,
+} from "./sim/workshop";
+import {
+  benchDefaults,
+  families,
+  type Bench,
+  type Params,
+  type Plot,
+  type Shape,
+  type Tone,
+  type Vec,
+} from "./sim/workshop/types";
+import { Adjustment, csv, fmt } from "./widgets";
+import { Range } from "./range";
+import { TracePlot } from "./tracePlot";
+import "./workshop.css";
+
+const tones: Record<Tone, string> = {
+  metal: "#aeb6c4",
+  dark: "#2a2f38",
+  accent: "#ff713e",
+  hot: "#ff5a4f",
+  cool: "#4fc3ff",
+  fluid: "#3fa9f5",
+  gas: "#b191ff",
+  force: "#ffd166",
+  field: "#43d7a0",
+  good: "#43d7a0",
+  muted: "#8b93a3",
+};
+
+const at = ([x, y]: Vec) => x.toFixed(2) + "," + (-y).toFixed(2);
+
+function Drawn({ shape: s }: { shape: Shape }) {
+  if (s.type === "circle")
+    return (
+      <circle
+        cx={s.at[0]}
+        cy={-s.at[1]}
+        r={Math.max(0, s.r)}
+        fill={s.fill ? tones[s.fill] : "none"}
+        stroke={s.stroke ? tones[s.stroke] : "none"}
+        strokeWidth={s.width ?? 1}
+        opacity={s.opacity}
+      />
+    );
+  if (s.type === "text")
+    return (
+      <text
+        x={s.at[0]}
+        y={-s.at[1]}
+        fontSize={s.size ?? 5}
+        textAnchor={s.anchor ?? "middle"}
+        fill={tones[s.tone ?? "muted"]}
+      >
+        {s.text}
+      </text>
+    );
+  if (s.type === "arrow") {
+    const [x1, y1] = s.from,
+      [x2, y2] = s.to;
+    const length = Math.hypot(x2 - x1, y2 - y1);
+    const color = tones[s.tone ?? "force"];
+    if (length < 0.5) return null;
+    const ux = (x2 - x1) / length,
+      uy = (y2 - y1) / length;
+    const head = Math.min(4, length * 0.45);
+    const base: Vec = [x2 - ux * head, y2 - uy * head];
+    return (
+      <g>
+        <path
+          d={`M${at(s.from)}L${at(base)}`}
+          stroke={color}
+          strokeWidth={1.3}
+        />
+        <polygon
+          fill={color}
+          points={[
+            s.to,
+            [base[0] - uy * head * 0.45, base[1] + ux * head * 0.45] as Vec,
+            [base[0] + uy * head * 0.45, base[1] - ux * head * 0.45] as Vec,
+          ]
+            .map(at)
+            .join(" ")}
+        />
+        {s.label && (
+          <text
+            x={x2 + ux * 3 - uy * 3}
+            y={-(y2 + uy * 3 + ux * 3)}
+            fontSize={4.5}
+            textAnchor="middle"
+            fill={color}
+          >
+            {s.label}
+          </text>
+        )}
+      </g>
+    );
+  }
+  return (
+    <path
+      d={"M" + s.points.map(at).join("L") + (s.closed ? "Z" : "")}
+      fill={s.fill ? tones[s.fill] : "none"}
+      stroke={s.stroke ? tones[s.stroke] : "none"}
+      strokeWidth={s.width ?? 1}
+      strokeDasharray={s.dash ? "3 2.4" : undefined}
+      strokeLinejoin="round"
+      strokeLinecap="round"
+      opacity={s.opacity}
+    />
+  );
+}
+
+function Schematic({
+  bench,
+  p,
+  paused,
+}: {
+  bench: Bench;
+  p: Params;
+  paused: boolean;
+}) {
+  const [phase, setPhase] = useState(0);
+  const [play, setPlay] = useState(!paused);
+  useEffect(() => {
+    if (!play) return;
+    let frame = 0,
+      last = performance.now();
+    const period = bench.period_s ?? 4;
+    const tick = (now: number) => {
+      const elapsed = Math.min(0.1, (now - last) / 1000);
+      last = now;
+      setPhase((v) => (v + elapsed / period) % 1);
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [play, bench]);
+  const shapes = useMemo(() => bench.draw(p, phase), [bench, p, phase]);
+  return (
+    <section className="schematic">
+      <svg
+        viewBox="-100 -60 200 120"
+        role="img"
+        aria-label={bench.name + " cross-section"}
+        fontFamily="monospace"
+      >
+        <rect x={-100} y={-60} width={200} height={120} fill="#15171c" />
+        {shapes.map((s, i) => (
+          <Drawn key={i} shape={s} />
+        ))}
+      </svg>
+      <div className="cycle">
+        <button
+          title={play ? "Pause animation" : "Play animation"}
+          onClick={() => setPlay(!play)}
+        >
+          {play ? <Pause /> : <Play />}
+        </button>
+        <Range
+          aria-label="Cycle phase"
+          min={0}
+          max={0.999}
+          step={0.001}
+          value={phase}
+          onChange={(e) => {
+            setPlay(false);
+            setPhase(+e.target.value);
+          }}
+        />
+        <output>{fmt(phase * 100, 0)}%</output>
+      </div>
+    </section>
+  );
+}
+
+function nearest(plot: Plot) {
+  const points = plot.lines[0].points;
+  if (!plot.marker) return points.length >> 1;
+  let best = 0;
+  points.forEach((v, i) => {
+    if (
+      Math.abs(v.x - plot.marker!.x) < Math.abs(points[best].x - plot.marker!.x)
+    )
+      best = i;
+  });
+  return best;
+}
+
+function Chart({ plot, file }: { plot: Plot; file: string }) {
+  // The cursor follows the operating point until the learner moves it.
+  const [picked, pick] = useState<number>();
+  const count = plot.lines[0].points.length;
+  const index = Math.min(count - 1, picked ?? nearest(plot));
+  return (
+    <TracePlot
+      lines={plot.lines}
+      index={index}
+      select={pick}
+      axis={plot.axis}
+      unit={plot.unit}
+      title={plot.title}
+      file={file}
+      slider={plot.title + " cursor"}
+      marker={plot.marker}
+      controls={
+        <>
+          <h2>{plot.title}</h2>
+          <button
+            className="text"
+            title={"Download " + plot.title + " as CSV"}
+            onClick={() => csv(plotTable(plot), file)}
+          >
+            <Download />
+            CSV
+          </button>
+        </>
+      }
+    />
+  );
+}
+
+function BenchPage({ bench, link }: { bench: Bench; link: LabLink }) {
+  const [p, setParams] = useState(link.p);
+  const [copied, setCopied] = useState(false);
+  const output = useMemo(() => bench.solve(p), [bench, p]);
+  const plots = useMemo(() => bench.plots(p), [bench, p]);
+  const checks = useMemo(() => bench.checks(p), [bench, p]);
+  const change = (key: string, value: number) => {
+    const next = { ...p, [key]: value };
+    setParams(next);
+    setCopied(false);
+    history.replaceState(null, "", encodeLab(bench, next, link.embed));
+  };
+  const related = bench.related ? getMachine(bench.related) : undefined;
+  return (
+    <div className="benchPage">
+      <div className="benchMain">
+        <div className="benchTitle">
+          <span>{bench.family}</span>
+          <h1>{bench.name}</h1>
+          <p className="question">{bench.question}</p>
+          <p>{bench.summary}</p>
+        </div>
+        {output.warning && (
+          <div className="benchWarning" role="status">
+            <TriangleAlert />
+            {output.warning}
+          </div>
+        )}
+        <Schematic bench={bench} p={p} paused={location.hash.includes("?")} />
+        {plots.map((plot, i) => (
+          <Chart key={plot.title} plot={plot} file={bench.id + "-" + (i + 1)} />
+        ))}
+      </div>
+      <aside className="benchSide">
+        {bench.controls.map((section) => (
+          <section key={section.title}>
+            <h3>{section.title}</h3>
+            {section.items.map((c) => (
+              <Adjustment
+                key={c.key}
+                c={c}
+                v={p[c.key]}
+                change={(v) => change(c.key, v)}
+              />
+            ))}
+          </section>
+        ))}
+        <section>
+          <h3>Readings</h3>
+          <dl className="benchReadings">
+            {output.readings.map((r) => (
+              <div key={r.label}>
+                <dt>{r.label}</dt>
+                <dd>
+                  {fmt(r.value, r.digits ?? 1)} <span>{r.unit}</span>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+        <section>
+          <h3>Physics checks</h3>
+          <ul className="benchChecks">
+            {checks.map((c) => (
+              <li key={c.claim} className={c.pass ? "pass" : "fail"}>
+                {c.pass ? <Pass /> : <Fail />}
+                <span>
+                  <b>{c.claim}</b>
+                  {c.detail}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section>
+          <h3>What the model leaves out</h3>
+          <ul className="benchLimits">
+            {bench.limits.map((s) => (
+              <li key={s}>{s}</li>
+            ))}
+          </ul>
+          <a href={bench.source.url} target="_blank" rel="noreferrer">
+            {bench.source.label}
+            <ArrowUpRight />
+          </a>
+          {related && (
+            <a href={"#" + related.id}>
+              Open {related.name} on the 3D bench
+              <ArrowUpRight />
+            </a>
+          )}
+        </section>
+        <section className="benchActions">
+          <button
+            className="primary"
+            onClick={() => {
+              const url = location.href.split("#")[0] + encodeLab(bench, p);
+              void navigator.clipboard?.writeText(url);
+              setCopied(true);
+            }}
+          >
+            <Link2 />
+            Copy link
+          </button>
+          <button
+            className="text"
+            onClick={() => {
+              setParams(benchDefaults(bench));
+              history.replaceState(null, "", labPrefix + "/" + bench.id);
+            }}
+          >
+            Reset
+          </button>
+          <span role="status">{copied ? "Link copied" : ""}</span>
+        </section>
+      </aside>
+    </div>
+  );
+}
+
+function Index({ current }: { current?: Bench }) {
+  const [query, search] = useState("");
+  const shown = benches.filter((b) =>
+    (b.name + " " + b.question + " " + b.family)
+      .toLowerCase()
+      .includes(query.trim().toLowerCase()),
+  );
+  return (
+    <div className={"benchIndex" + (current ? " compact" : "")}>
+      <input
+        type="search"
+        aria-label="Search benches"
+        placeholder={"Search " + benches.length + " benches"}
+        value={query}
+        onChange={(e) => search(e.target.value)}
+      />
+      {families.map((family) => {
+        const items = shown.filter((b) => b.family === family);
+        if (!items.length) return null;
+        return (
+          <section key={family}>
+            <h3>{family}</h3>
+            <div>
+              {items.map((b) => (
+                <a
+                  key={b.id}
+                  href={labPrefix + "/" + b.id}
+                  className={b === current ? "active" : ""}
+                  aria-current={b === current ? "page" : undefined}
+                >
+                  <b>{b.name}</b>
+                  <span>{b.question}</span>
+                </a>
+              ))}
+            </div>
+          </section>
+        );
+      })}
+      {!shown.length && <p>No bench matches “{query}”.</p>}
+    </div>
+  );
+}
+
+function read(): { link: LabLink; error?: string } {
+  try {
+    return { link: decodeLab(location.hash) };
+  } catch (e) {
+    return {
+      link: { p: {}, embed: false },
+      error: e instanceof Error ? e.message : String(e),
+    };
+  }
+}
+
+export default function Workshop() {
+  const [state, setState] = useState(read);
+  // A hash change is an outside navigation, even to the same bench with
+  // other settings. Slider edits replace the URL without firing it.
+  const [visit, revisit] = useState(0);
+  const top = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const restore = () => {
+      if (!isLabLink(location.hash)) return;
+      setState(read());
+      revisit((v) => v + 1);
+      top.current?.scrollTo(0, 0);
+    };
+    window.addEventListener("hashchange", restore);
+    return () => window.removeEventListener("hashchange", restore);
+  }, []);
+  const { link, error } = state;
+  const { bench } = link;
+  useEffect(() => {
+    document.title = (bench ? bench.name + " · " : "") + "TorqueLab workshop";
+    return () => {
+      document.title = "TorqueLab — Engine & Motor Simulator";
+    };
+  }, [bench]);
+  if (bench && link.embed)
+    return (
+      <div className="workshop embed" ref={top}>
+        <BenchPage key={visit} bench={bench} link={link} />
+      </div>
+    );
+  return (
+    <div className="app workshop">
+      <header>
+        <div className="logo">
+          <img src={import.meta.env.BASE_URL + "mark.svg"} alt="" />
+          TorqueLab
+        </div>
+        <nav>
+          <button onClick={() => (location.hash = "#i4")}>
+            <Box />
+            Simulator
+          </button>
+          <button
+            className="active"
+            onClick={() => (location.hash = labPrefix)}
+          >
+            <FlaskConical />
+            Workshop
+          </button>
+        </nav>
+        <div className="actions" />
+      </header>
+      <div className="workshopBody" ref={top}>
+        {error && (
+          <div className="benchWarning" role="alert">
+            <TriangleAlert />
+            Unable to open this workshop link. {error}
+          </div>
+        )}
+        {bench ? (
+          <>
+            <Index current={bench} />
+            <BenchPage key={visit} bench={bench} link={link} />
+          </>
+        ) : (
+          <>
+            <div className="benchTitle intro">
+              <h1>Workshop</h1>
+              <p>
+                {benches.length} bench experiments beyond the 3D presets. Each
+                one runs a small model, draws a moving cross-section and checks
+                its own physics as you change the controls.
+              </p>
+            </div>
+            <Index />
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

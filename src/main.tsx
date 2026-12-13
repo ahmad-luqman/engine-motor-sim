@@ -1,7 +1,16 @@
 import type { ShaftReading } from "./readingGuide";
 import { Range } from "./range";
 import { createRoot } from "react-dom/client";
-import { useEffect, useLayoutEffect, useState, useRef, useMemo } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useState,
+  useRef,
+  useMemo,
+} from "react";
+import { isLabLink } from "./sim/workshop/link";
 import {
   BookOpen,
   Box,
@@ -319,6 +328,7 @@ function App() {
   }
   useEffect(() => {
     const restore = () => {
+      if (isLabLink(location.hash)) return;
       const result = readLocation();
       if (result.error) {
         warn(result.error);
@@ -1273,4 +1283,21 @@ function App() {
     </div>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+// Workshop benches have their own page and never load the 3D stage state.
+const Workshop = lazy(() => import("./workshop"));
+function Root() {
+  const [lab, setLab] = useState(() => isLabLink(location.hash));
+  useEffect(() => {
+    const route = () => setLab(isLabLink(location.hash));
+    window.addEventListener("hashchange", route);
+    return () => window.removeEventListener("hashchange", route);
+  }, []);
+  return lab ? (
+    <Suspense fallback={null}>
+      <Workshop />
+    </Suspense>
+  ) : (
+    <App />
+  );
+}
+createRoot(document.getElementById("root")!).render(<Root />);

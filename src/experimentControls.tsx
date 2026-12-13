@@ -4,6 +4,7 @@ import {
   Axis3d,
   Check,
   Copy,
+  FlaskConical,
   Gauge,
   Grid3x3,
   Link2,
@@ -24,6 +25,7 @@ import {
 } from "./sim/experiment";
 import { nearestMapCell } from "./sim/mapSpec";
 import { roadDefaults } from "./sim/roadPlan";
+import { labPrefix } from "./sim/workshop/link";
 import type { Frame } from "./sim/bench";
 import type { Configuration } from "./sim/setup";
 import { Adjustment, fmt } from "./widgets";
@@ -322,6 +324,14 @@ export function ExperimentMenu({
         </span>
         <ArrowUpRight />
       </button>
+      <a className="mission" href={labPrefix}>
+        <FlaskConical />
+        <span>
+          <b>Workshop</b>Try bench experiments beyond the 3D presets, from pumps
+          and linkages to drives and power cycles.
+        </span>
+        <ArrowUpRight />
+      </a>
       {available.firing && (
         <div className="pairBuilder">
           <h3>Compare your own cuts</h3>
