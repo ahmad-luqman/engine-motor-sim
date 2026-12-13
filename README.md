@@ -2,7 +2,7 @@
 
 Explore 36 machines and propulsion exhibits on a live 3D test bench. Follow steam through three expansion stages, cut fuel to one cylinder, probe a motor’s magnetic field, inspect a turbofan’s bypass stream or measure the force of sunlight on a sail. The browser and command line share the same numerical models.
 
-[Steam engines](docs/STEAM.md) · [Spacecraft and chemistry](docs/SPACE.md) · [Heat and materials](docs/MATERIALS.md) · [Physics and assumptions](docs/PHYSICS.md)
+[Steam engines](docs/STEAM.md) · [Spacecraft and chemistry](docs/SPACE.md) · [Heat and materials](docs/MATERIALS.md) · [Physics and assumptions](docs/PHYSICS.md) · [Proposed roadmap](docs/ROADMAP.md)
 
 ![Inline-4 cutaway with cycle traces and adjustable operating point](docs/bench.jpg)
 
@@ -103,6 +103,7 @@ In **Explore field**, drag the white probe around the [air gap map](docs/field.j
 4. **Find synchronous speed.** Select AC induction. Set 50 Hz and two pole pairs. On the dyno the electromagnetic torque changes sign at 1,500 rpm. Mechanical drag shifts the zero of net torque slightly.
 5. **Inspect the gas path.** Choose the turbofan. Open **Details** to compare station pressures and temperatures. Increase the bypass ratio, then observe the remaining core expansion. Try the ramjet at Mach zero and Mach two.
 6. **Compare fuel chemistry.** Switch the Inline-4 between gasoline, ethanol and hydrogen. Move λ across one. The ideal exhaust table reports wet mass fractions, including excess oxygen or residual fuel.
+7. **Find what the dyno misses.** Pause the Inline-4 and press **Restart**. Under **Firing order**, disable cylinders 1 and 2. Inspect **Details → Torque**, then save the setup. Re-enable 2 and disable 4. Check the torque pulses again. In **Dyno**, compare the saved setup with the current one. The two curves overlap at every speed. [See why the pulses differ](docs/ROADMAP-CHECKS.md#two-cuts-on-one-engine).
 
 ### Shortcuts
 
