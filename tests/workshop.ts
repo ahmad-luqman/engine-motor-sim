@@ -149,6 +149,16 @@ await withChrome(async (browser, base) => {
   assert.match(await text(".benchWarning"), /No delivery/);
   assert.match(await text(".benchReadings"), /Delivery\s+0\.00 L\/s/);
 
+  // The embed button copies an iframe for the current settings.
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.getByRole("button", { name: "Embed", exact: true }).click();
+  assert.equal(await text(".benchActions [role=status]"), "Embed code copied");
+  const frame = await page.evaluate(() => navigator.clipboard.readText());
+  assert.match(
+    frame,
+    /^<iframe src="[^"]+#lab\/centrifugal-pump\?v=1&[^"]*speed=700[^"]*&embed=1" title="Centrifugal pump"/,
+  );
+
   // Embedding drops the header and the index.
   await page.goto(base + "#lab/centrifugal-pump?v=1&embed=1");
   await page.locator(".schematic > svg").waitFor();
