@@ -368,3 +368,243 @@
   border: 1px solid #444b55;
   padding: 9px;
 }
+
+.work.trialWorkspace {
+  grid-column: 1/-1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(306px, 24vw, 382px);
+}
+.trialPage .pageBody {
+  padding: 22px 28px 34px;
+  max-width: 1100px;
+}
+.trialPage p {
+  font-size: 12px;
+  line-height: 1.6;
+  color: #b1bacb;
+  margin: 9px 0 14px;
+}
+.trialPage .pageTop {
+  gap: 10px;
+}
+.trialPage .pageTop .text {
+  color: #c6cfde;
+}
+.runResults {
+  padding: 5px 14px 8px;
+  border: 1px solid #353b46;
+  border-radius: 10px;
+  background: #181b21;
+}
+.runLine {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr 1fr 1fr 1fr;
+  align-items: center;
+  width: 100%;
+  padding: 11px 0;
+  gap: 5px;
+  text-align: right;
+  border-bottom: 1px solid var(--stroke);
+  font: 13px var(--mono);
+}
+.runLine:last-child {
+  border-bottom: 0;
+}
+.runLine :first-child {
+  text-align: left;
+}
+.runLine:first-child {
+  font:
+    12px "Inter Variable",
+    sans-serif;
+  color: var(--muted);
+}
+.runLine b {
+  font-weight: 560;
+  color: var(--hot);
+}
+.runLine:last-child b {
+  color: #69ccff;
+}
+.runLine .failed {
+  grid-column: 2/-1;
+  color: #fcb07f;
+  font:
+    12px/1.45 "Inter Variable",
+    sans-serif;
+}
+.roadNote,
+.roadPlayback,
+.batchStatus {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  justify-content: space-between;
+  padding: 9px 0;
+}
+.roadNote .text {
+  white-space: nowrap;
+}
+.roadNote p {
+  margin: 0;
+}
+.roadPlayback {
+  justify-content: start;
+}
+.roadPlayback output {
+  margin-left: auto;
+  font: 12px var(--mono);
+  color: #d3dae5;
+}
+.roadPlayback select,
+.trialPage select,
+.labSide select,
+.roadSide input[type="number"] {
+  font-size: 12px;
+  color: #d0d5df;
+  background: #1d2129;
+  border: 1px solid #363d47;
+  padding: 7px;
+  border-radius: 6px;
+  max-width: 118px;
+}
+.roadPlayback .primary {
+  width: auto;
+  height: 32px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+.roadPlayback svg {
+  width: 14px;
+}
+.batchStatus {
+  min-height: 115px;
+  justify-content: center;
+  text-align: center;
+  color: #c5cddb;
+}
+.trialPage .tracePlot {
+  border: 1px solid #343b47;
+  border-radius: 9px;
+  margin: 6px 0 14px;
+  padding: 8px 13px 16px;
+}
+.trialPage .tracePlot > svg {
+  height: auto;
+  min-height: 144px;
+}
+.roadReadout {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  row-gap: 14px;
+  margin: 20px 1px 9px;
+}
+.roadReadout > div {
+  display: grid;
+  gap: 5px;
+  color: #eff3f9;
+  font: 14px var(--mono);
+}
+.roadReadout small {
+  color: #9da9bb;
+  font:
+    12px "Inter Variable",
+    sans-serif;
+}
+.roadWork {
+  padding: 0;
+  border-block: 1px solid #303642;
+  margin-top: 13px;
+}
+.roadWork summary:after {
+  content: "+";
+}
+.roadWork[open] summary:after {
+  content: "−";
+}
+.roadWork .readings {
+  margin-top: 0;
+}
+.roadSide section {
+  gap: 15px;
+}
+.labSide .notice,
+.trialPage .notice {
+  color: #ffb488;
+}
+@media (max-width: 1040px) {
+  .trialPage .pageBody {
+    padding: 17px;
+  }
+  .trialPage .pageTop {
+    padding-right: 10px;
+    gap: 4px;
+  }
+  .trialPage .pageTop .text {
+    font-size: 0;
+  }
+  .trialPage .pageTop .text svg {
+    width: 19px;
+    height: 19px;
+  }
+  .runLine {
+    font-size: 11px;
+  }
+  .roadReadout > div {
+    font-size: 12px;
+  }
+}
+@media (max-width: 780px) {
+  .work.trialWorkspace {
+    display: block;
+  }
+  .trialPage .pageBody {
+    padding: 15px 12px;
+  }
+  .trialPage .pageTop {
+    gap: 15px;
+  }
+  .trialPage .pageTop .text {
+    padding: 7px 5px;
+  }
+  .runResults {
+    padding-inline: 8px;
+  }
+  .runLine {
+    font-size: clamp(9px, 2.6vw, 12px);
+    gap: 1px;
+  }
+  .runLine:first-child {
+    font-size: 10px;
+  }
+  .roadReadout {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .roadPlayback {
+    gap: 7px;
+  }
+  .roadPlayback output {
+    font-size: 10px;
+  }
+  .trialPage .tracePlot {
+    padding-inline: 7px;
+  }
+  .trialPage .traceToolbar .pills {
+    gap: 3px;
+  }
+  .trialPage .traceToolbar .pills button {
+    font-size: 10px;
+    padding: 8px 5px;
+  }
+}
+@media (max-width: 1040px) {
+  .trialPage .pageTop .text {
+    font-size: 11px;
+  }
+  .trialPage .pageTop .text svg {
+    display: none;
+  }
+  .trialPage .pageTop {
+    gap: 6px;
+  }
+}

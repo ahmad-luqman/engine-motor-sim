@@ -152,3 +152,11 @@ test("reject invalid road inputs, mixed operating modes and unordered records", 
   assert.throws(() => decodeExperiment("#i4?v=1&d=1&ratio=3"));
   assert.throws(() => decodeExperiment("#fan?v=1&d=1&lab=road"));
 });
+test("a road simulation also checks its reflected mass against direct longitudinal forces", () => {
+  const r = roadRun(m, p, roadDefaults());
+  const s = r.rows[0];
+  const k = 5 / 0.31;
+  near(s.reflected_kg_m2, 1400 / (k * k * 0.93), 1e-10);
+  near(s.opposing_Nm, s.road_N / (k * 0.93), 1e-9);
+  near(s.speed_rad_s, (k * 40) / 3.6, 1e-10);
+});

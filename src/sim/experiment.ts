@@ -198,11 +198,15 @@ export function encodeExperiment(e: Experiment) {
 export const firingExample =
   "#i4?v=1&d=1&cut=3&compare=i4&b.cut=9&rpm=3600&angle=405&view=Cutaway&overlay=Studio";
 
-export type SavedExperiment = import("./setup").Setup & { link?: string };
+export type SavedExperiment = import("./setup").Setup & {
+  link?: string;
+  solver?: string;
+};
 export function parseSaved(value: unknown): SavedExperiment | undefined {
   const setup = parseSetup(value);
   if (!setup) return;
-  const { link } = value as SavedExperiment;
+  const { link, solver } = value as SavedExperiment;
+  if (solver !== undefined && solver !== solverRevision) return;
   if (link === undefined) return setup;
   if (typeof link !== "string" || !link.startsWith("#") || !link.includes("?"))
     return;
@@ -213,7 +217,7 @@ export function parseSaved(value: unknown): SavedExperiment | undefined {
       Object.keys({ ...setup.p, ...a.p }).some((k) => setup.p[k] !== a.p[k])
     )
       return;
-    return { ...setup, link };
+    return { ...setup, link, ...(solver && { solver }) };
   } catch {
     return;
   }

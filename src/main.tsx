@@ -85,6 +85,7 @@ import {
   ShareExperiment,
   ShaftControl,
 } from "./experimentControls";
+import { RoadLab } from "./roadLab";
 import { BalancePanel, BalancePlot } from "./balanceLab";
 import { balance } from "./sim/balance";
 import { firingComparison } from "./sim/firing";
@@ -105,6 +106,7 @@ function App() {
     getMachine(activeRun(startup.experiment).id),
   );
   const [p, assignParams] = useState(() => activeRun(startup.experiment).p);
+  const [road, setRoad] = useState(startup.experiment.road);
   const [lab, setLab] = useState(startup.experiment.lab);
   const [pair, setPair] = useState(() => pairFor(startup.experiment));
   const [fragment, freezeLink] = useState("");
@@ -159,7 +161,13 @@ function App() {
     () => (lab === "balance" ? balance(m, p, f.heldRpm!) : undefined),
     [lab, m, p, f.heldRpm],
   );
-  const experiment = { ...snapshotExperiment(m, p, f, view, mode, pair), lab };
+  const separate = lab === "road" && !page;
+  const currentExperiment = (state: typeof f): Experiment => ({
+    ...snapshotExperiment(m, p, state, view, mode, pair),
+    lab,
+    ...(lab === "road" && { road, start: undefined }),
+  });
+  const experiment = currentExperiment(f);
   const close = () => {
     show("");
     warn("");
@@ -188,6 +196,7 @@ function App() {
     update(frame.current);
     setPair(pairFor(e));
     setLab(e.lab);
+    setRoad(e.road);
     refresh((v) => v + 1);
     pick("");
     close();
@@ -246,12 +255,7 @@ function App() {
     });
   }
   function share() {
-    freezeLink(
-      encodeExperiment({
-        ...snapshotExperiment(m, p, frame.current, view, mode, pair),
-        lab,
-      }),
-    );
+    freezeLink(encodeExperiment(currentExperiment(frame.current)));
     warn("");
     show("Share experiment");
   }
@@ -391,6 +395,7 @@ function App() {
     const listener = (e: KeyboardEvent) => {
       if (
         modal ||
+        separate ||
         e.target instanceof HTMLInputElement ||
         e.target instanceof HTMLSelectElement
       )
@@ -416,6 +421,10 @@ function App() {
     return () => window.removeEventListener("keydown", listener);
   });
   useEffect(() => {
+    if (separate) {
+      sound.current?.mute();
+      return;
+    }
     if (stage.current) stage.current.params = p;
     if (!play) {
       update(frame.current);
@@ -445,7 +454,7 @@ function App() {
     };
     id = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(id);
-  }, [m, p, play, rate, audio, page, pair, f.heldRpm, instance]);
+  }, [m, p, play, rate, audio, page, pair, f.heldRpm, instance, separate]);
   function screenshot() {
     if (stage.current) {
       stage.current.draw(frame.current, true);
@@ -501,28 +510,35 @@ function App() {
             return (
               <button
                 key={v}
-                className={page === i ? "active" : ""}
-                onClick={() => setPage(i)}
+                className={page === i && !separate ? "active" : ""}
+                onClick={() =>
+                  !i && lab === "road" ? exitExperiment() : setPage(i)
+                }
               >
                 <Icon />
                 {space(m) && i === 1 ? "Lab" : v}
               </button>
             );
           })}
-          <button onClick={() => show("Experiments")}>
+          <button
+            className={separate ? "active" : ""}
+            onClick={() => show("Experiments")}
+          >
             <FlaskConical />
             Experiments
           </button>
         </nav>
         <div className="actions">
           <button
-            disabled={space(m)}
+            disabled={space(m) || separate}
             title={
-              space(m)
-                ? "Vacuum · no external sound"
-                : audio
-                  ? "Mute sound"
-                  : "Enable sound"
+              separate
+                ? "Sound unavailable during a batch experiment"
+                : space(m)
+                  ? "Vacuum · no external sound"
+                  : audio
+                    ? "Mute sound"
+                    : "Enable sound"
             }
             className={audio && !space(m) ? "on" : ""}
             onClick={listen}
@@ -557,8 +573,8 @@ function App() {
         </div>
       </header>
       <main>
-        <div className="work" ref={work}>
-          <div className={"stageArea " + (page ? "hidden" : "")}>
+        <div className={separate ? "work trialWorkspace" : "work"} ref={work}>
+          <div className={"stageArea " + (page || separate ? "hidden" : "")}>
             <div
               className={
                 space(m)
@@ -789,7 +805,16 @@ function App() {
             </span>
             <ChevronDown />
           </button>
-          {!page && reactions ? (
+          {separate ? (
+            <RoadLab
+              key={instance}
+              input={experiment}
+              update={setRoad}
+              set={setParams}
+              share={share}
+              exit={exitExperiment}
+            />
+          ) : !page && reactions ? (
             <BalancePlot
               key={instance}
               data={reactions}
@@ -839,7 +864,7 @@ function App() {
             <Learn {...shared} />
           )}
         </div>
-        {!page && reactions ? (
+        {separate ? null : !page && reactions ? (
           <BalancePanel
             key={instance}
             m={m}

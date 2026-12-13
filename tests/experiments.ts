@@ -198,6 +198,73 @@ await withChrome(async (browser, base) => {
   await check();
   await page.setViewportSize({ width: 1024, height: 768 });
   console.log("Verified balance plots, bank angle and custom crank links");
+  await page.goto(base + "#i4?v=1&d=1&lab=road&throttle=100&wall=175");
+  await page.locator(".runResults").waitFor();
+  assert.match(await text(".runResults"), /7.33 s.*21.92 g.*5.05 s.*23.62 g/s);
+  await button("4% uphill").click();
+  await page.getByText("28.32 g", { exact: true }).waitFor();
+  assert.match(await text(".runResults"), /9.76 s.*29.22 g.*6.04 s.*28.32 g/s);
+  const roadCsv = await download(() => title("Download road CSV").click());
+  const roadRows = roadCsv.split("\n"),
+    keys = roadRows[0].split(",");
+  const last = roadRows.at(-1)!.split(",").map(Number);
+  assert.ok(Math.abs(last[keys.indexOf("residual_J")]) < 1e-6);
+  assert.equal(last[keys.indexOf("time_s")].toFixed(2), "9.76");
+  assert.equal(last[keys.indexOf("fuel_g")].toFixed(2), "29.22");
+  await page.getByLabel("Replay rate").selectOption("4");
+  await button("Play replay").click();
+  await page
+    .getByLabel("Road time")
+    .and(page.locator(':not([value="0"])'))
+    .waitFor();
+  await page.getByLabel("Road time").press("End");
+  await button("Forces").click();
+  await page.getByText("Energy balance · A", { exact: true }).click();
+  await check();
+  await button("Fixed trip").click();
+  await page.getByText("41.11 g", { exact: true }).waitFor();
+  assert.match(await text(".runResults"), /300.0 m.*52.03 g.*300.0 m/s);
+  await button("Pin A as B").click();
+  await button("Timed edits (0)").click();
+  await button("Add timed edit").click();
+  await page.locator(".runResults").waitFor();
+  const replay = await download(() => title("Export road replay").click());
+  const record = JSON.parse(replay);
+  assert.equal(record.inputs.wall, 175);
+  assert.equal(record.inputs.edits[0].time_s, 2);
+  const after = await download(() => title("Download road CSV").click());
+  await page.goto(base + "#i4");
+  await button("My setups").click();
+  await page
+    .locator(".import input")
+    .setInputFiles({
+      name: "replay.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(replay),
+    });
+  await page
+    .locator(".savedList")
+    .getByText(/Road replay/)
+    .click();
+  await page.locator(".runResults").waitFor();
+  assert.equal(await download(() => title("Download road CSV").click()), after);
+  await page.setViewportSize({ width: 360, height: 812 });
+  await check();
+  await page.getByLabel("Overall ratio").press("End");
+  await page.getByText(/exceed rated shaft speed/).waitFor();
+  await check();
+  await button("Ratio 5").click();
+  await page.getByLabel("Initial throttle").press("Home");
+  await page.goto(base + "#i4?v=1&d=1&lab=road&cut=15");
+  await page.locator(".failed").first().waitFor();
+  assert.match(await text(".runResults"), /cannot overcome/);
+  await check();
+  await button("Simulator").click();
+  await page.locator(".telemetry").waitFor();
+  await page.setViewportSize({ width: 1024, height: 768 });
+  console.log(
+    "Verified rolling pulls, cruise, timed edits, replay import and road limits",
+  );
   for (const m of [...machines, getMachine("custom-V-diesel-66-1.3.2.4")]) {
     await page.goto(base + encodeExperiment(preset(m)));
     await page.locator(".machine").filter({ hasText: m.name }).waitFor();

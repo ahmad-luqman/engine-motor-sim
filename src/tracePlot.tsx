@@ -78,10 +78,7 @@ export function TracePlot({
   const point = lines[0].points[index];
   const ticks = width < 500 ? 4 : 8;
   const digits = (n: number) => (n < 1 ? 3 : n < 10 ? 2 : n < 100 ? 1 : 0);
-  function seek(x: number) {
-    const pos =
-      x0 + clamp((x - svg.current!.getBoundingClientRect().left - 54) / w) * dx;
-    const samples = lines[0].points;
+  function locate(samples: Line["points"], pos: number) {
     let a = 0,
       b = samples.length - 1;
     while (b - a > 1) {
@@ -89,6 +86,27 @@ export function TracePlot({
       if (samples[mid].x < pos) a = mid;
       else b = mid;
     }
+    return [a, b];
+  }
+  // Timed runs can have different final samples and different edit times.
+  // Interpolate at the common cursor only inside each trace's own domain.
+  const markers = lines.map(({ points }) => {
+    if (points[index]?.x === point.x) return points[index];
+    if (point.x < points[0].x || point.x > points.at(-1)!.x) return;
+    const [i, j] = locate(points, point.x);
+    const a = points[i],
+      b = points[j];
+    if (a.x === b.x) return a;
+    return {
+      x: point.x,
+      y: a.y + ((b.y - a.y) * (point.x - a.x)) / (b.x - a.x),
+    };
+  });
+  function seek(x: number) {
+    const pos =
+      x0 + clamp((x - svg.current!.getBoundingClientRect().left - 54) / w) * dx;
+    const samples = lines[0].points;
+    const [a, b] = locate(samples, pos);
     select(
       Math.abs(samples[a].x - pos) <= Math.abs(samples[b].x - pos) ? a : b,
     );
@@ -149,7 +167,7 @@ export function TracePlot({
             y={16}
             fill={l.color ?? colors[i]}
           >
-            {l.label} {l.points[index] ? fmt(l.points[index].y, 1) : "—"}
+            {l.label} {markers[i] ? fmt(markers[i].y, 1) : "—"}
           </text>
         ))}
         {Array.from({ length: 5 }, (_, i) => (
@@ -201,11 +219,11 @@ export function TracePlot({
         />
         {lines.map(
           (l, i) =>
-            l.points[index] && (
+            markers[i] && (
               <circle
                 key={l.label}
-                cx={X(l.points[index].x)}
-                cy={Y(l.points[index].y)}
+                cx={X(markers[i].x)}
+                cy={Y(markers[i].y)}
                 r={4}
                 stroke="#16171a"
                 fill={l.color ?? colors[i]}

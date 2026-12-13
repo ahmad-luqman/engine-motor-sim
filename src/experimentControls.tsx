@@ -7,6 +7,7 @@ import {
   Gauge,
   Link2,
   Save,
+  Route,
   Waves,
 } from "lucide-react";
 import { getMachine, type Machine, type Params } from "./sim/catalog";
@@ -19,6 +20,7 @@ import {
   type Experiment,
   type SavedExperiment,
 } from "./sim/experiment";
+import { roadDefaults } from "./sim/roadPlan";
 import type { Frame } from "./sim/bench";
 import type { Configuration } from "./sim/setup";
 import { Adjustment, fmt } from "./widgets";
@@ -137,11 +139,13 @@ export function ShareExperiment({
       </h3>
       <p>
         {e.view} · {e.overlay} · {e.angle}° ·{" "}
-        {e.rpm !== undefined
-          ? "Imposed speed"
-          : e.start !== undefined
-            ? "Free shaft"
-            : "Prescribed conditions"}
+        {e.road
+          ? "Road load"
+          : e.rpm !== undefined
+            ? "Imposed speed"
+            : e.start !== undefined
+              ? "Free shaft"
+              : "Prescribed conditions"}
       </p>
       <label>
         Experiment link
@@ -166,8 +170,10 @@ export function ShareExperiment({
         Save experiment locally
       </button>
       <p>
-        Opens paused and muted with the selected controls and angle. Stored heat
-        and history start fresh. Solver {solverRevision}.
+        {e.road
+          ? "Restores the road test, initial crown temperature and timed inputs for run A."
+          : "Opens paused and muted with the selected controls and angle. Stored heat and history start fresh."}{" "}
+        Solver {solverRevision}.
       </p>
     </div>
   );
@@ -226,6 +232,27 @@ export function ExperimentMenu({
           <b>Engine balance</b>Inspect shaking forces and rocking moments on{" "}
           {available.balance ? m.name : "Inline-4"}. Change the firing order and
           crank layout.
+        </span>
+        <ArrowUpRight />
+      </button>
+      <button
+        className="mission"
+        onClick={() => {
+          const base = available.road ? preset(m, p) : preset(getMachine("i4"));
+          open({
+            ...base,
+            a: { ...base.a, p: { ...base.a.p, throttle: 100 } },
+            lab: "road",
+            road: roadDefaults(
+              available.road ? +frame.body.temp.toFixed(3) : base.a.p.ambient,
+            ),
+          });
+        }}
+      >
+        <Route />
+        <span>
+          <b>Road load</b>Run {available.road ? m.name : "Inline-4"} from 40 to
+          80 km/h. Compare two locked gears on the flat and uphill.
         </span>
         <ArrowUpRight />
       </button>

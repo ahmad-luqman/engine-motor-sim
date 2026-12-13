@@ -52,6 +52,8 @@ On a shaft machine, **Free shaft** lets the brake and inertia determine accelera
 
 In [Engine balance](http://localhost:5173/#i4?v=1&d=1&rpm=3600&angle=0&lab=balance), switch between the two firing orders. The torque curves agree, yet the second crank has a primary rocking moment of 406.98 N·m. **Tune crank** changes the firing sequence, rod length, speed and V angle where applicable. Try a custom layout from **Build engine**. **Ripple** follows the flywheel over two revolutions.
 
+In [Road load](http://localhost:5173/#i4?v=1&d=1&lab=road&throttle=100&ratio=5&grade=4), compare ratios 5 and 8 over a 40–80 km/h pull. Pick **Fixed trip** to hold 80 km/h until both runs travel the same distance. **Pin A as B** freezes a reference while you change the gear, grade or cooling. Start this experiment from a running piston engine to capture its mean crown temperature. Add timestamped changes with **Timed edits**. Import the replay JSON through **My setups** or pass it directly to the CLI. It contains the initial state and commands for A. Each replay calculates the same trajectory before display.
+
 ### From atmospheric pumps to steam turbines
 
 ![Locomotive cutaway with a working cylinder, steam supply and exhaust](docs/locomotive.jpg)
@@ -132,6 +134,8 @@ The UI and CLI import the same TypeScript solver. Use `--silent` for machine-rea
 npm run --silent bench -- list
 npm run --silent bench -- controls i4
 npm run --silent bench -- point i4 rpm=3600
+npm run --silent bench -- road i4 ratio=8 grade=4 > uphill.csv
+npm run --silent bench -- road i4 ratio=5 grade=4 trip=300 wall=175 edits=2:75:640,4:100:900 > trip.csv
 npm run --silent bench -- balance i4 rpm=3600 > balance.csv
 npm run --silent bench -- orders i4 rpm=3600 cut=3
 link=$(npm run --silent bench -- link i4 rpm=3600 cut=3 compare=i4 b.cut=9 angle=405)
@@ -156,6 +160,7 @@ npm run --silent bench -- sweep sail tilt=20 > sail.csv
 
 Replace an ID with an exported setup file ending in `.json` or a quoted experiment link. The `link` command prints a URL fragment. Version `v=1` uses frozen defaults `d=1` and explicit overrides. Keys use the units and increments in `controls`, so `boost=1.2` means 1.2 bar and `boost=120` exceeds the 1.5 bar limit. A comparison uses the same `rpm` and `angle` for both setups. The `b.` keys override the second machine's own defaults. Single-point commands use run A. The optional `rpm` override applies to shaft `point`, `cycle`, `flow`, `field`, `orders`, `soak` and `run` commands. In `run`, it holds mean speed instead of applying a brake. For aviation, use `mach` and the available governor settings. The `run` command records five seconds starting at the initial operating point. A piston `cut` mask uses bit zero for cylinder 1. For example, `cut=5` disables cylinders 1 and 3.
 
+- Road CSV uses SI units except for road speed in km/h, fuel in grams, crown temperature in °C and commands in percent. For a preset the road command starts at full throttle. Grade is percent and trip is metres (0 for the rolling pull). Timed edits use seconds, throttle percent and oil-film coefficient in W/m²K. See [the road model](docs/PHYSICS.md#rolling-road-load) for assumptions and energy accounting.
 - Point JSON uses watts, N·m, newtons, kg/s, rpm and fractional efficiency. Gas stations use K and Pa. Component temperatures use °C, growth and clearance use µm, and field strength uses T. Individual detail rows carry their units.
 - Shaft and aviation sweep CSV uses rpm or Mach for x, N·m, kW, percent, kg/h, newtons and rpm. Setup 0 in browser comparison exports is the current configuration.
 - Rotating cycle CSV uses shaft degrees for x, rpm, N·m, kW, bar, K and cm³. The closing duplicate of the first angle is omitted.
