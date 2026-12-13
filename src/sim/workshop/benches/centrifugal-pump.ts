@@ -403,7 +403,7 @@ export const centrifugalPump: Bench = {
             ],
         { stroke: point.flow > 0 ? "good" : "hot", width: 1.6 },
       ),
-      text([31, -14], "check valve", "muted", 4, "start"),
+      text([22, Math.max(5, top + 17)], "check valve", "muted", 4),
       // Static lift between the two free surfaces.
       line(
         [

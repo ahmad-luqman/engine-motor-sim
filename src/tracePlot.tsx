@@ -113,12 +113,13 @@ export function TracePlot({
   );
   // The plot font is monospace, so a character count gives each entry's
   // width closely enough to wrap the legend without measuring text.
-  let column = 55,
+  const first = Math.max(55, unit.length * 6.7 + 12);
+  let column = first,
     row = 0;
   const places = entries.map((entry, i) => {
     if (!axisBelow) return { x: 55 + i * (w / lines.length), y: 16 };
     const size = entry.length * 6.7 + 16;
-    if (column > 55 && column + size > width) {
+    if (column > first && column + size > width) {
       column = 55;
       row++;
     }
