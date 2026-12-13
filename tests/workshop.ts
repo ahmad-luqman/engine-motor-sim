@@ -2,12 +2,21 @@ import { strict as assert } from "node:assert";
 import { mkdir, readFile } from "node:fs/promises";
 import { actionTimeout, withChrome } from "../scripts/chrome";
 import { benches, encodeLab, plotTable } from "../src/sim/workshop";
-import { benchDefaults } from "../src/sim/workshop/types";
+import { benchDefaults, type Bench } from "../src/sim/workshop/types";
 
 // Pass --shots=DIR to keep a screenshot of every bench for review.
 const shots = process.argv
   .find((a) => a.startsWith("--shots="))
   ?.slice("--shots=".length);
+
+// Pass --only=id,id to check a few benches while others are in progress.
+const only = process.argv
+  .find((a) => a.startsWith("--only="))
+  ?.slice("--only=".length)
+  .split(",");
+const selected = only ? benches.filter((b) => only.includes(b.id)) : benches;
+if (only && selected.length !== only.length)
+  throw Error("Unknown bench in --only. Is it listed in its slice file?");
 
 await withChrome(async (browser, base) => {
   if (shots) await mkdir(shots, { recursive: true });
@@ -39,16 +48,7 @@ await withChrome(async (browser, base) => {
     assert.ok(Math.max(...overflow) <= 1, where + " overflow " + overflow);
   };
 
-  // The index lists every bench and filters by name.
-  await page.goto(base + "#lab");
-  await page.locator(".benchIndex a").first().waitFor();
-  assert.equal(await page.locator(".benchIndex a").count(), benches.length);
-  await page.getByLabel("Search benches").fill("centrifugal");
-  assert.equal(await page.locator(".benchIndex a").count(), 1);
-  await page.getByLabel("Search benches").fill("");
-  await check("index");
-
-  for (const b of benches) {
+  async function visit(b: Bench) {
     await page.goto(base + encodeLab(b, benchDefaults(b)));
     await page.locator(".schematic > svg").waitFor();
     assert.equal(await text(".benchTitle h1"), b.name);
@@ -95,6 +95,19 @@ await withChrome(async (browser, base) => {
     assert.equal(await page.locator(".benchChecks .fail").count(), 0, b.id);
     await check(b.id + " edited");
   }
+  for (const b of only ? selected : []) await visit(b);
+  if (only) return console.log("Verified " + only.join(", "));
+
+  // The index lists every bench and filters by name.
+  await page.goto(base + "#lab");
+  await page.locator(".benchIndex a").first().waitFor();
+  assert.equal(await page.locator(".benchIndex a").count(), benches.length);
+  await page.getByLabel("Search benches").fill("centrifugal");
+  assert.equal(await page.locator(".benchIndex a").count(), 1);
+  await page.getByLabel("Search benches").fill("");
+  await check("index");
+
+  for (const b of benches) await visit(b);
 
   // Phone layout: one column, no sideways scrolling.
   await page.setViewportSize({ width: 390, height: 845 });

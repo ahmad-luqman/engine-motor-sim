@@ -1,36 +1,34 @@
 import { numeric } from "../setup";
-import { centrifugalPump } from "./benches/centrifugal-pump";
 import { isLabLink, labPrefix } from "./link";
-import { benchDefaults, type Bench, type Params, type Plot } from "./types";
+import { validateBench } from "./report";
+import { pumps } from "./slices/pumps";
+import { turbines } from "./slices/turbines";
+import { linkages } from "./slices/linkages";
+import { motors } from "./slices/motors";
+import { drives } from "./slices/drives";
+import { propulsion } from "./slices/propulsion";
+import { physics } from "./slices/physics";
+import { systems } from "./slices/systems";
+import { benchDefaults, type Bench, type Params } from "./types";
+export { validateBench, plotTable, benchReport } from "./report";
 
-export const benches: Bench[] = [centrifugalPump];
+// One slice per commit in docs/IMPLEMENTATION.md. Order sets the index.
+export const benches: Bench[] = [
+  ...pumps,
+  ...turbines,
+  ...linkages,
+  ...motors,
+  ...drives,
+  ...propulsion,
+  ...physics,
+  ...systems,
+];
 
 export const benchById = (id: string) => benches.find((b) => b.id === id);
 
 // Every control is written into a link, so a later change to a default
 // cannot alter a shared experiment.
 export { labPrefix, isLabLink };
-
-export function validateBench(b: Bench, p: Params): Params {
-  const valid: Params = {};
-  for (const c of b.controls.flatMap((s) => s.items)) {
-    const v = p[c.key];
-    if (
-      !Number.isFinite(v) ||
-      v < c.min ||
-      v > c.max ||
-      Math.abs((v - c.min) / c.step - Math.round((v - c.min) / c.step)) > 1e-7
-    )
-      throw Error(
-        `${c.key}=${v} is invalid. Use ${c.min}–${c.max}${c.unit ? " " + c.unit : ""} in steps of ${c.step}.`,
-      );
-    valid[c.key] = v;
-  }
-  for (const key of Object.keys(p))
-    if (!Object.hasOwn(valid, key))
-      throw Error("Unknown parameter " + key + " for " + b.id);
-  return valid;
-}
 
 export type LabLink = { bench?: Bench; p: Params; embed: boolean };
 
@@ -70,30 +68,4 @@ export function encodeLab(b: Bench, p: Params, embed = false) {
     query.set(key, String(value));
   if (embed) query.set("embed", "1");
   return `${labPrefix}/${b.id}?${query}`;
-}
-
-// One row per x sample. Lines of a plot share their x grid.
-export function plotTable(plot: Plot) {
-  return plot.lines[0].points.map(({ x }, i) => ({
-    [plot.axis]: x,
-    ...Object.fromEntries(
-      plot.lines.map((l) => [`${l.label} (${plot.unit})`, l.points[i].y]),
-    ),
-  }));
-}
-
-export function benchReport(b: Bench, p: Params) {
-  const { readings, warning } = b.solve(p);
-  return {
-    id: b.id,
-    name: b.name,
-    parameters: p,
-    readings: Object.fromEntries(
-      readings.map((r) => [`${r.label} (${r.unit})`, r.value]),
-    ),
-    warning: warning ?? "",
-    checks: b.checks(p),
-    limits: b.limits,
-    source: b.source.url,
-  };
 }
