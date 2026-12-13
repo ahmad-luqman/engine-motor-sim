@@ -21,6 +21,7 @@ if (only && selected.length !== only.length)
 await withChrome(async (browser, base) => {
   if (shots) await mkdir(shots, { recursive: true });
   const page = await browser.newPage({
+    serviceWorkers: "block",
     viewport: { width: 1280, height: 820 },
   });
   const errors: string[] = [];

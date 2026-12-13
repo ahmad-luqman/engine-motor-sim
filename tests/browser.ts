@@ -4,6 +4,7 @@ import { strict as assert } from "node:assert";
 import { machines, space, steamEngine } from "../src/sim/catalog";
 await withChrome(async (browser, base) => {
   const page = await browser.newPage({
+    serviceWorkers: "block",
     viewport: { width: 1366, height: 820 },
   });
   const errors: string[] = [];
