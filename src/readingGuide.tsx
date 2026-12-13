@@ -48,6 +48,18 @@ function torqueBasis(m: Machine, p: Params, r: Result) {
         </p>
       </>
     );
+  if (m.kind === "turboshaft")
+    return (
+      <>
+        <b>Free turbine shaft power ÷ angular speed</b>
+        <p>
+          The turbine extracts {p.extract}% of available expansion through the
+          modeled turbine efficiency and mechanical loss. Throttle sets a
+          representative spool speed. The model omits a separately governed
+          output shaft.
+        </p>
+      </>
+    );
   if (r.steam)
     return (
       <>
@@ -88,7 +100,9 @@ export function ShaftGuide({
     held = f.heldRpm !== undefined;
   const speed = focus === "Speed",
     power = focus === "Power";
-  const source = speed && (held || f.time === 0) ? "Prescribed" : "Calculated";
+  const spool = m.kind === "turboshaft";
+  const source =
+    speed && !spool && (held || f.time === 0) ? "Prescribed" : "Calculated";
   return (
     <section className="readingGuide">
       <h3>
@@ -102,9 +116,11 @@ export function ShaftGuide({
       </h3>
       {speed ? (
         <p>
-          {held
-            ? "The dynamometer imposes mean shaft speed and supplies or absorbs the required torque. The brake is disconnected."
-            : "The free shaft starts at the initial speed. Shaft torque, opposing brake torque and rotating inertia determine its acceleration."}{" "}
+          {spool
+            ? "The steady model estimates spool speed from the square root of throttle. The shaft has no bench brake."
+            : held
+              ? "The dynamometer imposes mean shaft speed and supplies or absorbs the required torque. The brake is disconnected."
+              : "The free shaft starts at the initial speed. Shaft torque, opposing brake torque and rotating inertia determine its acceleration."}{" "}
           Playback rate changes the animation. Heating uses elapsed operating
           time.
         </p>
@@ -125,8 +141,8 @@ export function ShaftGuide({
             torqueBasis(m, p, r)
           )}
           <small>
-            {held ? "Imposed" : "Free"} speed · {fmt(r.rpm, 2)} rpm ·{" "}
-            {fmt(r.rpm * rpmRad, 2)} rad/s
+            {spool ? "Spool" : held ? "Imposed" : "Free"} speed ·{" "}
+            {fmt(r.rpm, 2)} rpm · {fmt(r.rpm * rpmRad, 2)} rad/s
           </small>
         </>
       )}

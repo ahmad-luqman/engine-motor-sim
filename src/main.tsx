@@ -278,7 +278,9 @@ function App() {
     pick("");
   }
   function alterCrank(item: Machine) {
-    frame.current = retune(item, p, frame.current);
+    // A stock V6 or V12 can run faster than the custom layout replacing it.
+    const rpm = Math.min(item.limit, frame.current.heldRpm!);
+    frame.current = holdSpeed(item, p, frame.current, rpm);
     setMachine(item);
     update(frame.current);
     recorder.current.reset(frame.current, p);

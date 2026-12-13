@@ -306,7 +306,7 @@
   color: #ccd9e6;
   font-weight: 530;
 }
-@media (min-width: 941px) and (max-width: 1240px) {
+@media (min-width: 941px) {
   .status:has(b) {
     display: grid;
     grid-template-columns: 7px auto;
@@ -324,6 +324,26 @@
   }
 }
 
+@media (min-width: 1241px) {
+  .status:has(b):not(:has(span)) {
+    display: flex;
+    bottom: 36px;
+  }
+}
+@media (min-width: 781px) and (max-width: 1030px) {
+  .playback .scrub {
+    width: 104px;
+    gap: 6px;
+  }
+  .playback .scrub input[type="range"] {
+    width: 62px;
+  }
+}
+@media (max-width: 350px) {
+  .playback .divider {
+    display: none;
+  }
+}
 .vectorPlots {
   display: grid;
   grid-template-columns: 1fr 1fr;

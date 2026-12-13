@@ -202,6 +202,7 @@ function LayoutControls({
   const [order, edit] = useState(m.order.join(" "));
   const kind = m.kind === "diesel" ? "diesel" : "petrol";
   const angle = Math.abs(bank(m, 0)) * 2;
+  const customLimit = customMachine(m.layout, kind, m.order, angle)!.limit;
   const candidate = customMachine(
     m.layout,
     kind,
@@ -230,6 +231,12 @@ function LayoutControls({
         change={hold}
       />
       <Adjustment c={rod} v={p.rod} change={(rod) => set({ ...p, rod })} />
+      {rpm > customLimit && (
+        <p className="notice">
+          Changing the layout will lower speed to the custom crank limit of{" "}
+          {fmt(customLimit, 0)} rpm.
+        </p>
+      )}
       {m.layout === "V" && (
         <Adjustment
           c={{
@@ -253,7 +260,7 @@ function LayoutControls({
           onChange={(e) => edit(e.target.value)}
         />
       </label>
-      {candidate ? (
+      {candidate?.n === m.n ? (
         <button
           className="primary"
           disabled={candidate.order.join() === m.order.join()}

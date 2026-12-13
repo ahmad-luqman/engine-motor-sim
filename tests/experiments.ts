@@ -46,6 +46,22 @@ await withChrome(async (browser, base) => {
     );
     assert.ok(Math.max(...overflow) <= 1, "overflow " + overflow);
   };
+  const clearPlayback = async (width: number, height: number) => {
+    await page.setViewportSize({ width, height });
+    const overlaps = await page.evaluate(() => {
+      const a = document.querySelector(".playback")!.getBoundingClientRect();
+      return Array.from(document.querySelectorAll(".tools,.status,.liveProbe"))
+        .filter((el) => {
+          const b = el.getBoundingClientRect();
+          return (
+            Math.min(a.right, b.right) > Math.max(a.left, b.left) + 1 &&
+            Math.min(a.bottom, b.bottom) > Math.max(a.top, b.top) + 1
+          );
+        })
+        .map((el) => el.className);
+    });
+    assert.deepEqual(overlaps, [], "Playback overlaps at " + width);
+  };
   await page.goto(base + firingExample);
   await page.locator(".means").waitFor();
   assert.equal(await page.locator("canvas").count(), 1);
@@ -249,6 +265,21 @@ await withChrome(async (browser, base) => {
   assert.match(csvBalance, /primary_My_Nm/);
   await page.setViewportSize({ width: 360, height: 812 });
   await check();
+  await page.goto(base + "#v12?v=1&d=1&lab=balance&rpm=7800");
+  await button("Tune crank").click();
+  await page.getByLabel("Balance firing order").fill("1 2");
+  assert.match(await text(".labSide"), /Use each number from 1 to 12 once/);
+  assert.equal(await button("Apply order").count(), 0);
+  assert.match(await text(".labSide"), /lower speed.*7,200 rpm/s);
+  await page.getByLabel("Bank angle").press("ArrowRight");
+  assert.match(await text(".status"), /7,200 rpm/);
+  await button("Share").click();
+  const customV12 = decodeExperiment(
+    new URL(await page.locator(".shareExperiment input").inputValue()).hash,
+  );
+  assert.equal(customV12.rpm, 7200);
+  assert.equal(getMachine(customV12.a.id).n, 12);
+  await title("Close").click();
   await page.goto(base + "#v6?v=1&d=1&lab=balance&rpm=3400");
   await button("Tune crank").click();
   await page.getByLabel("Bank angle").press("ArrowRight");
@@ -483,6 +514,11 @@ await withChrome(async (browser, base) => {
     samples,
     table.map((row) => Object.values(row).join(",")),
   );
+  await clearPlayback(320, 720);
+  await clearPlayback(781, 660);
+  await clearPlayback(820, 850);
+  await clearPlayback(942, 690);
+  await page.setViewportSize({ width: 1024, height: 768 });
   await page.getByLabel("Current control").selectOption("0");
   assert.match(await text(".limitCard"), /Outside the voltage limit/);
   await page.getByLabel("Current control").selectOption("1");

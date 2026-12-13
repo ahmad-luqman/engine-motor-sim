@@ -1,4 +1,5 @@
 import { strict as assert } from "node:assert";
+import { firingExample } from "../src/sim/experiment";
 import { machines } from "../src/sim/catalog";
 import { withChrome } from "../scripts/chrome";
 
@@ -20,6 +21,55 @@ await withChrome(async (browser, base) => {
   });
   await page.goto(base);
   await page.locator('[title="Pause"]').click();
+  const capture = () =>
+    page.evaluate(async () => {
+      await new Promise<void>((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => done())),
+      );
+      const source = document.querySelector("canvas")!;
+      const rect = source.getBoundingClientRect();
+      const surface = document.createElement("canvas");
+      const w = (surface.width = Math.round(rect.width)),
+        h = (surface.height = Math.round(rect.height));
+      const ctx = surface.getContext("2d")!;
+      ctx.drawImage(source, 0, 0, w, h);
+      const pixels = ctx.getImageData(0, 0, w, h).data;
+      const controls = [
+        ...document.querySelectorAll<HTMLElement>(
+          ".machine,.mapButtons,.liveProbe,.views,.tools,.status,.playback",
+        ),
+      ]
+        .filter((el) => el.offsetWidth)
+        .map((el) => ({
+          name: el.className,
+          bounds: el.getBoundingClientRect(),
+          hits: 0,
+        }));
+      let count = 0,
+        margin = Infinity;
+      for (let i = 0; i < w * h; i += 2) {
+        if (pixels[i * 4 + 3] < 80) continue;
+        const x = i % w,
+          y = Math.floor(i / w);
+        count++;
+        margin = Math.min(margin, x, y, w - x - 1, h - y - 1);
+        for (const c of controls) {
+          const { left, right, top, bottom } = c.bounds;
+          if (
+            rect.x + x >= left &&
+            rect.x + x <= right &&
+            rect.y + y >= top &&
+            rect.y + y <= bottom
+          )
+            c.hits++;
+        }
+      }
+      return {
+        count,
+        margin,
+        overlap: controls.filter((c) => c.hits > 3).map((c) => c.name),
+      };
+    });
   const failures: string[] = [];
   let tests = 0;
   for (const [width, height] of [
@@ -55,54 +105,7 @@ await withChrome(async (browser, base) => {
                 setter.call(el, String(angle));
                 el.dispatchEvent(new Event("input", { bubbles: true }));
               }, angle);
-          const stats = await page.evaluate(async () => {
-            await new Promise<void>((done) =>
-              requestAnimationFrame(() => requestAnimationFrame(() => done())),
-            );
-            const source = document.querySelector("canvas")!;
-            const rect = source.getBoundingClientRect();
-            const surface = document.createElement("canvas");
-            const w = (surface.width = Math.round(rect.width)),
-              h = (surface.height = Math.round(rect.height));
-            const ctx = surface.getContext("2d")!;
-            ctx.drawImage(source, 0, 0, w, h);
-            const pixels = ctx.getImageData(0, 0, w, h).data;
-            const controls = [
-              ...document.querySelectorAll<HTMLElement>(
-                ".machine,.mapButtons,.liveProbe,.views,.tools,.status,.playback",
-              ),
-            ]
-              .filter((el) => el.offsetWidth)
-              .map((el) => ({
-                name: el.className,
-                bounds: el.getBoundingClientRect(),
-                hits: 0,
-              }));
-            let count = 0,
-              margin = Infinity;
-            for (let i = 0; i < w * h; i += 2) {
-              if (pixels[i * 4 + 3] < 80) continue;
-              const x = i % w,
-                y = Math.floor(i / w);
-              count++;
-              margin = Math.min(margin, x, y, w - x - 1, h - y - 1);
-              for (const c of controls) {
-                const { left, right, top, bottom } = c.bounds;
-                if (
-                  rect.x + x >= left &&
-                  rect.x + x <= right &&
-                  rect.y + y >= top &&
-                  rect.y + y <= bottom
-                )
-                  c.hits++;
-              }
-            }
-            return {
-              count,
-              margin,
-              overlap: controls.filter((c) => c.hits > 3).map((c) => c.name),
-            };
-          });
+          const stats = await capture();
           tests++;
           if (stats.overlap.length || stats.count < 100 || stats.margin < 3)
             failures.push(
@@ -112,6 +115,21 @@ await withChrome(async (browser, base) => {
             );
         }
       }
+    }
+    // Experiments reserve space for a different chart, imposed speed
+    // and overlay controls. Exercise actual shared starting conditions.
+    for (const link of [
+      firingExample,
+      firingExample.replace("Studio", "Thermal"),
+      "#v12?v=1&d=1&lab=balance&rpm=7800",
+      "#pmsm?v=1&d=1&weakening=1&lab=drive&rpm=8000&overlay=Field",
+    ]) {
+      await page.goto(base + link);
+      await page.locator(".labSide").waitFor();
+      const stats = await capture();
+      tests++;
+      if (stats.overlap.length || stats.count < 100 || stats.margin < 3)
+        failures.push([width, height, link, JSON.stringify(stats)].join(" "));
     }
     console.log("Checked", width, "×", height);
   }
