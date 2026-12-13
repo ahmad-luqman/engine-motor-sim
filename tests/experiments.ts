@@ -1,0 +1,175 @@
+import { strict as assert } from "node:assert";
+import { readFile } from "node:fs/promises";
+import { withChrome } from "../scripts/chrome";
+import { getMachine, machines } from "../src/sim/catalog";
+import {
+  decodeExperiment,
+  encodeExperiment,
+  firingExample,
+  preset,
+} from "../src/sim/experiment";
+import { firingComparison, firingTable } from "../src/sim/firing";
+
+await withChrome(async (browser, base) => {
+  if (process.argv.includes("--subpath"))
+    assert.ok(base.endsWith("/engine-motor-sim/"));
+  const page = await browser.newPage({
+    viewport: { width: 1280, height: 820 },
+  });
+  const errors: string[] = [];
+  page.setDefaultTimeout(10000);
+  page.on("pageerror", (err) => errors.push(err.message));
+  page.on("console", (msg) => {
+    if (msg.type() === "error") errors.push(msg.text());
+  });
+  page.on("response", (res) => {
+    if (!res.ok() && res.status() !== 304)
+      errors.push(res.url() + " " + res.status());
+  });
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  const title = (name: string) => page.getByTitle(name, { exact: true });
+  const text = (s: string) => page.locator(s).innerText();
+  const download = async (action: () => Promise<unknown>) => {
+    const [file] = await Promise.all([page.waitForEvent("download"), action()]);
+    return readFile(await file.path(), "utf8");
+  };
+  const check = async () => {
+    assert.deepEqual(errors, []);
+    assert.doesNotMatch(await text("body"), /NaN|Infinity|undefined/);
+    const overflow = await page.evaluate(() =>
+      [
+        document.documentElement,
+        ...document.querySelectorAll("dialog,.page,.scroll,.tracePlot"),
+      ].map((s) => s.scrollWidth - s.clientWidth),
+    );
+    assert.ok(Math.max(...overflow) <= 1, "overflow " + overflow);
+  };
+  await page.goto(base + firingExample);
+  await page.locator(".means").waitFor();
+  assert.equal(await page.locator("canvas").count(), 1);
+  assert.equal(await page.getByLabel("Shaft angle").inputValue(), "405");
+  assert.match(await text(".status"), /Paused.*3,600 rpm/s);
+  assert.match(
+    await text(".means"),
+    /40\.81 N·m.*15\.38 kW.*40\.81 N·m.*15\.38 kW/s,
+  );
+  assert.equal(await title("Enable sound").count(), 1);
+  const e = decodeExperiment(firingExample);
+  const expected = firingComparison(e.a, e.b!, e.rpm!);
+  const csv = await download(() => button("CSV").click());
+  assert.equal(csv.split("\n").length, 721);
+  const rows = firingTable(expected);
+  csv
+    .split("\n")
+    .slice(1)
+    .forEach((row, i) => {
+      const nums = row.split(",").map(Number);
+      Object.values(rows[i]).forEach((v, j) =>
+        assert.ok(Math.abs(v - nums[j]) < 1e-7, "pulse " + i),
+      );
+    });
+  const svg = await download(() => title("Download chart as SVG").click());
+  assert.match(svg, /torquelab-1/);
+  assert.equal(svg.split("<polyline").length, 3);
+  await button("Dyno curves").click();
+  const sweep = (await download(() => button("CSV").click()))
+    .split("\n")
+    .slice(1);
+  assert.equal(sweep.length, 121);
+  for (const [i, row] of sweep.entries()) {
+    const [x, a, b, p, q] = row.split(",").map(Number);
+    assert.equal(x, expected.curves[0][i].x);
+    assert.equal(a, b);
+    assert.equal(p, q);
+    assert.ok(Math.abs(a - expected.curves[0][i].torque) < 1e-7);
+  }
+  await button("Torque pulses").click();
+  await page.getByLabel("Comparison angle").press("ArrowRight");
+  assert.equal(await page.getByLabel("Shaft angle").inputValue(), "406");
+  await button("View B").press("Enter");
+  assert.equal(await page.getByLabel("Comparison angle").inputValue(), "406");
+  await button("Orders").press("Enter");
+  assert.match(await text(".orderGrid"), /89\.39/);
+  await button("Synth pulses").click();
+  assert.doesNotMatch(await text(".orderGrid"), /89\.39/);
+  await button("Diagnose").click();
+  await button("Predict A").press("Enter");
+  await button("Inspect A in Thermal").press("Enter");
+  assert.equal(await title("Thermal").getAttribute("aria-pressed"), "true");
+  await page.locator(".portGrid button").nth(0).press("Enter");
+  await page.locator(".portGrid button").nth(1).press("Enter");
+  await button("Check evidence").press("Enter");
+  assert.match(await text(".labSide"), /Ports 1 and 2 are cold/);
+  await button("View B").click();
+  const report = JSON.parse(await download(() => button("Report").click()));
+  assert.equal(report.experiment.active, "b");
+  assert.equal(report.results[1].cursor.x, 406);
+  await button("Share").click();
+  const url = await page.locator(".shareExperiment input").inputValue();
+  assert.ok(url.startsWith(base + "#"));
+  await button("Save experiment locally").click();
+  await page.locator("form input").fill("Both cuts");
+  await button("Save locally").click();
+  const json = JSON.parse(
+    await download(() => title("Export setup JSON").click()),
+  );
+  assert.equal(json.link, new URL(url).hash);
+  await title("Close").click();
+  await button("Listen to B").click();
+  await button("Mute").click();
+  await check();
+  await page.goto(url);
+  await page
+    .locator(".runs button")
+    .last()
+    .and(page.locator('[aria-pressed="true"]'))
+    .waitFor();
+  assert.equal(await page.getByLabel("Comparison angle").inputValue(), "406");
+  await title("Leave comparison").click();
+  await button("Free shaft").click();
+  await title("Play").click();
+  await page
+    .locator(".metric strong")
+    .first()
+    .filter({ hasNotText: "3,600" })
+    .waitFor();
+  await title("Pause").click();
+  await button("Hold speed").click();
+  await title("Edit Imposed speed").click();
+  await page.locator('input[type="number"]').fill("3600");
+  await page.keyboard.press("Enter");
+  await title("Restart").click();
+  assert.equal(
+    await page.locator(".metric strong").first().innerText(),
+    "3,600",
+  );
+  await page.goBack();
+  await page.locator(".labSide").waitFor();
+  assert.equal(await page.getByLabel("Comparison angle").inputValue(), "406");
+  await page.goBack();
+  await page.locator('[title="Studio"][aria-pressed=true]').waitFor();
+  assert.equal(await page.getByLabel("Comparison angle").inputValue(), "405");
+  await page.setViewportSize({ width: 360, height: 812 });
+  await button("Predict B").click();
+  await button("Inspect A in Thermal").click();
+  await check();
+  await button("Orders").click();
+  await check();
+  await button("Tune A").click();
+  await title("Enable cylinder 1").click();
+  assert.doesNotMatch(await text(".labSide"), /match at all 121/);
+  await page.goto(base + "#i4?v=1&d=1&boost=120");
+  await page.getByText("Invalid experiment").waitFor();
+  assert.match(await text("dialog"), /0–1.5 bar/);
+  await title("Close").click();
+  await page.setViewportSize({ width: 1024, height: 768 });
+  for (const m of [...machines, getMachine("custom-V-diesel-66-1.3.2.4")]) {
+    await page.goto(base + encodeExperiment(preset(m)));
+    await page.locator(".machine").filter({ hasText: m.name }).waitFor();
+    await check();
+  }
+  console.log(
+    "Verified direct links, paired data, keyboard diagnosis, exports, hold, Back and mobile layout",
+  );
+});

@@ -341,6 +341,8 @@ export function Parameters({
   save,
   physics,
   intro,
+  speedControl,
+  held,
   togglePanel,
   angle,
 }: {
@@ -351,6 +353,8 @@ export function Parameters({
   angle: number;
   physics: ReactNode;
   intro?: ReactNode;
+  speedControl?: ReactNode;
+  held?: boolean;
   togglePanel: (v: boolean) => void;
 }) {
   return (
@@ -381,14 +385,17 @@ export function Parameters({
                 <ChevronDown />
               </summary>
               <div className="params">
-                {s.items.map((c) => (
-                  <Adjustment
-                    key={c.key}
-                    v={p[c.key]}
-                    c={c}
-                    change={(v) => set({ ...p, [c.key]: v })}
-                  />
-                ))}
+                {s.items.some((c) => c.key === "load") && speedControl}
+                {s.items
+                  .filter((c) => !held || c.key !== "load")
+                  .map((c) => (
+                    <Adjustment
+                      key={c.key}
+                      v={p[c.key]}
+                      c={c}
+                      change={(v) => set({ ...p, [c.key]: v })}
+                    />
+                  ))}
               </div>
             </details>
           ))}

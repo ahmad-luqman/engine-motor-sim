@@ -2,7 +2,7 @@
 
 Explore 36 machines and propulsion exhibits on a live 3D test bench. Follow steam through three expansion stages, cut fuel to one cylinder, probe a motor’s magnetic field, inspect a turbofan’s bypass stream or measure the force of sunlight on a sail. The browser and command line share the same numerical models.
 
-[Steam engines](docs/STEAM.md) · [Spacecraft and chemistry](docs/SPACE.md) · [Heat and materials](docs/MATERIALS.md) · [Physics and assumptions](docs/PHYSICS.md) · [Proposed roadmap](docs/ROADMAP.md)
+[Steam engines](docs/STEAM.md) · [Spacecraft and chemistry](docs/SPACE.md) · [Heat and materials](docs/MATERIALS.md) · [Physics and assumptions](docs/PHYSICS.md) · [Roadmap](docs/ROADMAP.md) · [Implementation plan](docs/IMPLEMENTATION.md)
 
 ![Inline-4 cutaway with cycle traces and adjustable operating point](docs/bench.jpg)
 
@@ -34,7 +34,7 @@ Click the machine name in the upper left and filter by family, or search by name
 
 **Build engine** in the machine picker creates a custom inline, flat or V engine. Choose ignition, cylinder count, firing order and dimensions. The V layout allows a variable bank angle. Odd and even numbers identify alternating banks. Set each cylinder number once. Independent crank throws permit even firing with arbitrary orders. The builder does not check mechanical interference, balance or manufacturability.
 
-**Save setup** stores parameters and architecture in this browser. Use **My setups** to reload or move a configuration using JSON. A bare URL hash restores the architecture with default controls. Use JSON to preserve tuning. Changes to an unsaved setup are discarded when switching machines.
+**Save setup** stores parameters and architecture in this browser. Use **My setups** to reload or move a configuration using JSON. A bare URL hash restores the architecture with default controls. Use **Share experiment** to copy a versioned link with tuning, assembly view, overlay and angle, or save that experiment locally. Shared links open paused and muted. They start with fresh material temperatures and history. Changes to an unsaved setup are discarded when switching machines.
 
 ## Use the workbench
 
@@ -43,6 +43,12 @@ Use **Cutaway**, **Assembled** and **Exploded** to change the assembly. Drag to 
 The sun button opens **Lighting and quality**. Try Studio, Daylight and Rim light, then change exposure and light direction. High and Ultra use multisampling and depth-based occlusion. Fast reduces resolution, shadow cost and post-processing. Models use local geometry, metal finishes and procedural gas shaders.
 
 The speed selector scales visual motion. The power model, material state and history use operating time. Pause to scrub the shaft or pump phase. Space exhibits have particle controls and silent playback. Restart resets the running state, heat history and traces at the current settings.
+
+### Shared experiments
+
+Open **Experiments → Firing patterns** or [try the two-cut lesson](http://localhost:5173/#i4?v=1&d=1&cut=3&compare=i4&b.cut=9&rpm=3600&angle=405&view=Cutaway&overlay=Studio). Both inline-fours make 40.81 N·m and 15.38 kW at 3,600 rpm. Compare the gaps between pulses, predict which fires unevenly, then identify the cold exhaust ports. Try **View B**, **Orders** and **Dyno curves**. Click or drag across the chart or use the arrow keys on its slider. The cutaway follows the same angle. Listening is optional.
+
+On a shaft machine, **Free shaft** lets the brake and inertia determine acceleration. **Hold speed** replaces the brake with a dynamometer. Click the speed value to type an exact rpm. Changing throttle now changes mean torque at that speed. Use **Experiments → Compare your own cuts** to keep a second four-stroke setup at the same speed. The **Report** contains both sets of inputs, solver revision, angle, orders, port temperatures and mean readings. Export either plot as SVG or CSV.
 
 ### From atmospheric pumps to steam turbines
 
@@ -124,6 +130,10 @@ The UI and CLI import the same TypeScript solver. Use `--silent` for machine-rea
 npm run --silent bench -- list
 npm run --silent bench -- controls i4
 npm run --silent bench -- point i4 rpm=3600
+npm run --silent bench -- orders i4 rpm=3600 cut=3
+link=$(npm run --silent bench -- link i4 rpm=3600 cut=3 compare=i4 b.cut=9 angle=405)
+npm run --silent bench -- compare "$link" > report.json
+npm run --silent bench -- cycle "$link" > comparison.csv
 npm run --silent bench -- point fan mach=0.78 alt=10500
 npm run --silent bench -- sweep pmsm voltage=350 > motor.csv
 npm run --silent bench -- cycle r2 rpm=4000 > faces.csv
@@ -141,7 +151,7 @@ npm run --silent bench -- point ion distance=2
 npm run --silent bench -- sweep sail tilt=20 > sail.csv
 ```
 
-Replace an ID with an exported setup file path ending in `.json`. The optional `rpm` override applies to shaft `point`, `cycle`, `flow` and `soak` commands. For aviation, use `mach` and the available governor settings. The `run` command records five seconds starting at the initial operating point. A piston `cut` mask uses bit zero for cylinder 1. For example, `cut=5` disables cylinders 1 and 3.
+Replace an ID with an exported setup file ending in `.json` or a quoted experiment link. The `link` command prints a URL fragment. Version `v=1` uses frozen defaults `d=1` and explicit overrides. Keys use the units and increments in `controls`, so `boost=1.2` means 1.2 bar and `boost=120` exceeds the 1.5 bar limit. A comparison uses the same `rpm` and `angle` for both setups. The `b.` keys override the second machine's own defaults. Single-point commands use run A. The optional `rpm` override applies to shaft `point`, `cycle`, `flow`, `field`, `orders`, `soak` and `run` commands. In `run`, it holds mean speed instead of applying a brake. For aviation, use `mach` and the available governor settings. The `run` command records five seconds starting at the initial operating point. A piston `cut` mask uses bit zero for cylinder 1. For example, `cut=5` disables cylinders 1 and 3.
 
 - Point JSON uses watts, N·m, newtons, kg/s, rpm and fractional efficiency. Gas stations use K and Pa. Component temperatures use °C, growth and clearance use µm, and field strength uses T. Individual detail rows carry their units.
 - Shaft and aviation sweep CSV uses rpm or Mach for x, N·m, kW, percent, kg/h, newtons and rpm. Setup 0 in browser comparison exports is the current configuration.
@@ -163,7 +173,7 @@ npm run preview
 npm run test:browser
 ```
 
-The browser suite starts its own Vite server. It uses installed Google Chrome by default. To use Playwright Chromium, run `npx playwright install chromium` followed by `CHROME_CHANNEL=chromium npm run test:browser`. Run `npm run check` for types, numerical tests, a production build and browser workflows against the packaged app. Use `npm run test:browser -- --dist` to repeat the packaged checks without rebuilding. Run `npm run test:framing` for 624 pixel-boundary checks in Chrome across all presets, assembly views and four viewport sizes, including additional positions of the steam linkages. Use `npm run gallery` to regenerate the guide screenshots. Serve `dist/` over HTTP for a static installation.
+The browser suite starts its own Vite server. It uses installed Google Chrome by default. To use Playwright Chromium, run `npx playwright install chromium` followed by `CHROME_CHANNEL=chromium npm run test:browser`. Run `npm run check` for types, numerical tests, a production build and browser workflows against the packaged app, including direct links under `/engine-motor-sim/`. Use `npm run test:browser -- --dist` to repeat the packaged checks without rebuilding. Run `npm run test:framing` for 624 pixel-boundary checks in Chrome across all presets, assembly views and four viewport sizes, including additional positions of the steam linkages. Use `npm run gallery` to regenerate the guide screenshots. Serve `dist/` over HTTP for a static installation.
 
 See [the physics notes](docs/PHYSICS.md) for equations, units, reference values and limits. See [the materials guide](docs/MATERIALS.md) for property tables and heat-transfer checks. These are educational reduced-order simulations. Parameters and illustrations are generic and have not been calibrated against a particular production machine.
 

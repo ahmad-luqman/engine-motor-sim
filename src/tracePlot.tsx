@@ -1,0 +1,224 @@
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Download } from "lucide-react";
+import { clamp } from "./sim/common";
+import { colors, fmt } from "./widgets";
+import { Range } from "./range";
+
+export function download(file: string, contents: string, type: string) {
+  const anchor = document.createElement("a");
+  anchor.href = URL.createObjectURL(new Blob([contents], { type }));
+  anchor.download = file;
+  anchor.click();
+  setTimeout(() => URL.revokeObjectURL(anchor.href), 5000);
+}
+
+export type Line = {
+  label: string;
+  points: { x: number; y: number }[];
+  color?: string;
+};
+
+// A fixed-height plot leaves room for the cutaway. The SVG also stands on
+// its own as an export, including its units, legend and selected sample.
+export function TracePlot({
+  lines,
+  index,
+  select,
+  axis,
+  unit,
+  title,
+  controls,
+  file,
+  slider,
+  metadata,
+  period,
+}: {
+  lines: Line[];
+  index: number;
+  select: (i: number) => void;
+  axis: string;
+  unit: string;
+  title: string;
+  controls?: ReactNode;
+  file: string;
+  slider: string;
+  metadata?: object;
+  period?: number;
+}) {
+  const svg = useRef<SVGSVGElement>(null);
+  const [width, resize] = useState(660);
+  useLayoutEffect(() => {
+    const target = svg.current!;
+    const measure = () => resize(Math.max(250, Math.round(target.clientWidth)));
+    const observer = new ResizeObserver(measure);
+    measure();
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, []);
+  const x0 = Math.min(...lines.map((l) => l.points[0].x));
+  const last = period ?? Math.max(...lines.map((l) => l.points.at(-1)!.x));
+  const dx = Math.max(last - x0, 1e-6);
+  let high = 0,
+    low = 0;
+  for (const line of lines)
+    for (const { y } of line.points) {
+      high = Math.max(high, y);
+      low = Math.min(low, y);
+    }
+  if (high === low) high = 1;
+  const h = 106,
+    w = width - 78;
+  const X = (v: number) => 54 + ((v - x0) * w) / dx;
+  const Y = (v: number) => 31 + (h * (high - v)) / (high - low);
+  const point = lines[0].points[index];
+  const ticks = width < 500 ? 4 : 8;
+  const digits = (n: number) => (n < 1 ? 3 : n < 10 ? 2 : n < 100 ? 1 : 0);
+  function seek(x: number) {
+    const pos =
+      x0 + clamp((x - svg.current!.getBoundingClientRect().left - 54) / w) * dx;
+    const samples = lines[0].points;
+    let a = 0,
+      b = samples.length - 1;
+    while (b - a > 1) {
+      const mid = (a + b) >> 1;
+      if (samples[mid].x < pos) a = mid;
+      else b = mid;
+    }
+    select(
+      Math.abs(samples[a].x - pos) <= Math.abs(samples[b].x - pos) ? a : b,
+    );
+  }
+  return (
+    <section className="tracePlot">
+      <div className="traceToolbar">
+        {controls ?? <h2>{title}</h2>}
+        <button
+          className="text"
+          title="Download chart as SVG"
+          onClick={() => {
+            const copy = svg.current!.cloneNode(true) as SVGSVGElement;
+            copy.setAttribute("width", String(width));
+            copy.setAttribute("height", "166");
+            download(
+              file + ".svg",
+              new XMLSerializer().serializeToString(copy),
+              "image/svg+xml",
+            );
+          }}
+        >
+          <Download />
+          SVG
+        </button>
+      </div>
+      <svg
+        ref={svg}
+        viewBox={`0 0 ${width} 166`}
+        role="img"
+        aria-label={title + " by " + axis}
+        fontFamily="monospace"
+        fontSize="11"
+        fill="#b7c0ce"
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          seek(e.clientX);
+        }}
+        onPointerMove={(e) => {
+          if (e.currentTarget.hasPointerCapture(e.pointerId)) seek(e.clientX);
+        }}
+      >
+        <title>
+          {title} ({unit}) by {axis}
+        </title>
+        {metadata && <metadata>{JSON.stringify(metadata)}</metadata>}
+        <rect width={width} height={166} fill="#15171c" />
+        <text x="0" y="16">
+          {unit}
+        </text>
+        <text x={width - 6} y={16} textAnchor="end">
+          {axis}
+        </text>
+        {lines.map((l, i) => (
+          <text
+            key={l.label}
+            x={55 + i * (w / lines.length)}
+            y={16}
+            fill={l.color ?? colors[i]}
+          >
+            {l.label} {l.points[index] ? fmt(l.points[index].y, 1) : "—"}
+          </text>
+        ))}
+        {Array.from({ length: 5 }, (_, i) => (
+          <g key={i}>
+            <line
+              x1={54}
+              x2={width - 24}
+              y1={31 + (h * i) / 4}
+              y2={31 + (h * i) / 4}
+              stroke="#2b303a"
+            />
+            <text x={45} y={35 + (h * i) / 4} textAnchor="end">
+              {fmt(high - ((high - low) * i) / 4, digits(high - low))}
+            </text>
+          </g>
+        ))}
+        {Array.from({ length: ticks + 1 }, (_, i) => (
+          <g key={i}>
+            <path d={`M${54 + (w * i) / ticks} 31v${h}`} stroke="#262b33" />
+            <text x={54 + (w * i) / ticks} y="157" textAnchor="middle">
+              {fmt(x0 + (dx * i) / ticks, digits(dx))}
+            </text>
+          </g>
+        ))}
+        <path d={`M54 ${Y(0)}h${w}`} stroke="#616875" strokeWidth="1" />
+        {lines.map((l, i) => (
+          <polyline
+            key={l.label}
+            stroke={l.color ?? colors[i]}
+            strokeWidth="2"
+            strokeDasharray={i === 1 ? "6 3" : undefined}
+            strokeLinejoin="round"
+            fill="none"
+            points={(period
+              ? [...l.points, { x: period, y: l.points[0].y }]
+              : l.points
+            )
+              .map(({ x, y }) => X(x).toFixed(2) + "," + Y(y).toFixed(2))
+              .join(" ")}
+          />
+        ))}
+        <path
+          d={`M${X(point.x)} 25v${h + 13}`}
+          stroke="#dfe5ef"
+          strokeDasharray="3 3"
+          strokeWidth={1}
+        />
+        {lines.map(
+          (l, i) =>
+            l.points[index] && (
+              <circle
+                key={l.label}
+                cx={X(l.points[index].x)}
+                cy={Y(l.points[index].y)}
+                r={4}
+                stroke="#16171a"
+                fill={l.color ?? colors[i]}
+              />
+            ),
+        )}
+      </svg>
+      <label>
+        <Range
+          min={0}
+          max={lines[0].points.length - 1}
+          value={index}
+          onChange={(e) => select(+e.target.value)}
+          aria-label={slider}
+          aria-valuetext={fmt(point.x, digits(dx)) + " " + axis}
+        />
+        <output>
+          {fmt(point.x, digits(dx))} {axis}
+        </output>
+      </label>
+    </section>
+  );
+}

@@ -7,9 +7,10 @@ export async function withChrome(
   run: (browser: Browser, base: string) => Promise<void>,
 ) {
   const address = { host: "127.0.0.1", port: 5194 };
+  const base = process.argv.includes("--subpath") ? "/engine-motor-sim/" : "./";
   const server = process.argv.includes("--dist")
-    ? await preview({ preview: address })
-    : await createServer({ server: address });
+    ? await preview({ base, preview: address })
+    : await createServer({ base, server: address });
   let browser: Browser | undefined;
   try {
     if ("listen" in server) await server.listen();

@@ -29,6 +29,8 @@ import {
   Check,
   Mouse,
   Keyboard,
+  FlaskConical,
+  Link2,
 } from "lucide-react";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/jetbrains-mono";
@@ -49,14 +51,13 @@ import {
   aviation,
   space,
   steamEngine,
-  piston,
   combustionEngine,
   electric,
   displacement,
   type Machine,
   type Params,
 } from "./sim/catalog";
-import { initial, advance, sweep, retune, scrub } from "./sim/bench";
+import { initial, advance, sweep, retune, scrub, holdSpeed } from "./sim/bench";
 import { Library, MachineIcon, Modal, Parameters, Telemetry } from "./widgets";
 import { concept } from "./spaceData";
 import { SpaceIntro, SpaceLab, SpaceLearn } from "./spaceLab";
@@ -66,40 +67,64 @@ import { Builder } from "./builder";
 import { Sound } from "./audio";
 import { Recorder, type RecordPoint } from "./sim/recorder";
 import { History, Dyno, Learn, Readings, partInfo } from "./pages";
-import { parseSetup, type Setup } from "./sim/setup";
+import {
+  parseSaved,
+  preset,
+  encodeExperiment,
+  decodeExperiment,
+  type Experiment,
+  type SavedExperiment as Setup,
+} from "./sim/experiment";
+import { views, periodDegrees, experiments } from "./sim/registry";
+import {
+  activeRun,
+  pairFor,
+  readLocation,
+  snapshotExperiment,
+  ExperimentMenu,
+  ShareExperiment,
+  ShaftControl,
+} from "./experimentControls";
+import { firingComparison } from "./sim/firing";
+import { FiringPanel, FiringPlot } from "./firingLab";
 const storage = "torquelab.setups.1";
 function readSaved(): Setup[] {
   try {
     const items: Setup[] = JSON.parse(localStorage.getItem(storage) || "[]");
-    return items.map(parseSetup).filter((v): v is Setup => !!v);
+    return items.map(parseSaved).filter((v): v is Setup => !!v);
   } catch {
     return [];
   }
 }
 const pages = ["Simulator", "Dyno", "Learn"];
-const views: View[] = ["Cutaway", "Assembled", "Exploded"];
 function App() {
-  const [m, setMachine] = useState(() => getMachine(location.hash.slice(1)));
-  const [p, assignParams] = useState(() => defaults(m));
+  const [startup] = useState(readLocation);
+  const [m, setMachine] = useState(() =>
+    getMachine(activeRun(startup.experiment).id),
+  );
+  const [p, assignParams] = useState(() => activeRun(startup.experiment).p);
+  const [pair, setPair] = useState(() => pairFor(startup.experiment));
+  const [fragment, freezeLink] = useState("");
+  const [instance, refresh] = useState(0);
   const [page, setPage] = useState(0),
-    [modal, show] = useState(""),
-    [play, setPlay] = useState(true),
+    [modal, show] = useState(startup.error ? "Invalid experiment" : ""),
+    [play, setPlay] = useState(!location.hash.includes("?") && !startup.error),
     [rate, setRate] = useState(() => defaultRate(m)),
     [audio, toggle] = useState(false);
   const [full, expand] = useState(false),
     [light, setLight] = useState(baseLight),
     [showLight, openLight] = useState(false),
     [labels, label] = useState(false),
-    [mode, setMode] = useState<Overlay>("Studio"),
+    [mode, setMode] = useState<Overlay>(startup.experiment.overlay),
     [physics, togglePanel] = useState(false),
     [part, setPart] = useState(""),
     [unit, setUnit] = useState<number>(),
-    [view, setView] = useState<View>("Cutaway");
+    [view, setView] = useState<View>(startup.experiment.view);
   const [saved, setSaved] = useState(readSaved),
     [name, setName] = useState(""),
-    [error, warn] = useState(""),
+    [error, warn] = useState(startup.error),
     [renderError, fail] = useState(false);
-  const [f, update] = useState(() => initial(m, p)),
+  const [f, update] = useState(() => initial(m, p, startup.experiment)),
     frame = useRef(f);
   const work = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -107,15 +132,31 @@ function App() {
     // lesson from there must reveal its heading, not the old scroll offset.
     window.scrollTo(0, 0);
     work.current?.querySelector(".page")?.scrollTo(0, 0);
-  }, [page, m.id]);
+  }, [page, m.id, instance]);
   const canvas = useRef<HTMLCanvasElement>(null),
     layer = useRef<HTMLDivElement>(null),
     stage = useRef<Stage | null>(null),
     sound = useRef<Sound | null>(null);
   const recorder = useRef(new Recorder()),
     [snapshot, capture] = useState<RecordPoint[]>([]);
-  const curve = useMemo(() => sweep(m, p), [m, p]);
-  const close = () => show("");
+  const comparison = useMemo(() => {
+    if (!pair || f.heldRpm === undefined) return;
+    const current = { id: m.id, p };
+    return firingComparison(
+      pair.second ? pair.other : current,
+      pair.second ? current : pair.other,
+      f.heldRpm,
+    );
+  }, [m, p, pair, f.heldRpm]);
+  const curve = useMemo(
+    () => (comparison ? comparison.curves[Number(pair!.second)] : sweep(m, p)),
+    [m, p, comparison, pair],
+  );
+  const experiment = snapshotExperiment(m, p, f, view, mode, pair);
+  const close = () => {
+    show("");
+    warn("");
+  };
   function pick(name: string, index?: number) {
     setPart(name);
     setUnit(index);
@@ -129,33 +170,88 @@ function App() {
     }
     assignParams(q);
   }
-  function choose(item: Machine, q = defaults(item)) {
-    frame.current = initial(item, q);
+  function load(e: Experiment, shared: boolean) {
+    const { id, p: q } = activeRun(e);
+    const item = getMachine(id);
+    frame.current = initial(item, q, e);
     recorder.current.reset(frame.current, q);
     if (defaultRate(item) !== defaultRate(m)) setRate(defaultRate(item));
     setMachine(item);
     assignParams(q);
     update(frame.current);
+    setPair(pairFor(e));
+    refresh((v) => v + 1);
     pick("");
     close();
-    setView("Cutaway");
-    setMode("Studio");
+    warn("");
+    setView(e.view);
+    setMode(e.overlay);
     togglePanel(false);
-    history.replaceState(null, "", "#" + item.id);
+    openLight(false);
+    expand(false);
+    if (shared) {
+      setPlay(false);
+      setPage(0);
+      toggle(false);
+      sound.current?.mute();
+    }
+  }
+  function navigate(e: Experiment, hash = encodeExperiment(e)) {
+    if (hash !== location.hash) history.pushState(null, "", hash);
+    load(e, hash.includes("?"));
+  }
+  function choose(item: Machine, q = defaults(item)) {
+    navigate(preset(item, q), "#" + item.id);
+  }
+  function hold(rpm?: number) {
+    frame.current = holdSpeed(m, p, frame.current, rpm);
+    update(frame.current);
+    stage.current?.draw(frame.current, true);
+  }
+  function switchRun(second: boolean) {
+    if (!pair || second === pair.second) return;
+    const item = getMachine(pair.other.id);
+    setPair({ second, other: { id: m.id, p } });
+    setMachine(item);
+    assignParams(pair.other.p);
+    frame.current = initial(item, pair.other.p, {
+      rpm: frame.current.heldRpm,
+      angle: frame.current.angle,
+    });
+    recorder.current.reset(frame.current, pair.other.p);
+    update(frame.current);
+    pick("");
+  }
+  function share() {
+    freezeLink(
+      encodeExperiment(
+        snapshotExperiment(m, p, frame.current, view, mode, pair),
+      ),
+    );
+    warn("");
+    show("Share experiment");
+  }
+  function listen() {
+    if (!sound.current) sound.current = new Sound();
+    void sound.current.ctx.resume();
+    toggle(!audio);
   }
   useEffect(() => {
-    const navigate = () => {
-      const id = location.hash.slice(1);
-      const target = getMachine(id);
-      if (target.id === id && target.id !== m.id) {
-        setPage(0);
-        choose(target);
+    const restore = () => {
+      const result = readLocation();
+      if (result.error) {
+        warn(result.error);
+        show("Invalid experiment");
+        return;
       }
+      setPage(0);
+      load(result.experiment, location.hash.includes("?"));
     };
-    window.addEventListener("hashchange", navigate);
-    return () => window.removeEventListener("hashchange", navigate);
+    window.addEventListener("hashchange", restore);
+    return () => window.removeEventListener("hashchange", restore);
   }, [m]);
   const save = () => {
+    freezeLink("");
     warn("");
     setName(m.name + " #" + (saved.length + 1));
     show("Save setup");
@@ -183,7 +279,7 @@ function App() {
     warn("");
     try {
       if (file.size > 32768) throw Error();
-      const setup = parseSetup(JSON.parse(await file.text()));
+      const setup = parseSaved(JSON.parse(await file.text()));
       if (!setup) throw Error();
       store([...saved, setup]);
     } catch {
@@ -193,17 +289,12 @@ function App() {
     }
   }
   function reset() {
-    frame.current = initial(m, p);
+    frame.current = initial(m, p, { rpm: frame.current.heldRpm });
     recorder.current.reset(frame.current, p);
     update(frame.current);
     stage.current?.draw(frame.current, true);
   }
-  const period =
-    m.kind === "rotary"
-      ? 1080
-      : piston(m) || m.kind === "turbofan" || m.kind === "turboprop"
-        ? 720
-        : 360;
+  const period = periodDegrees(m);
   function step(degrees?: number) {
     setPlay(false);
     const current = frame.current;
@@ -322,7 +413,7 @@ function App() {
           m,
           p,
           frame.current.r,
-          play && audio && !space(m) && !document.hidden,
+          (play || (!!pair && !page)) && audio && !space(m) && !document.hidden,
           frame.current.angle,
         );
       }
@@ -330,7 +421,7 @@ function App() {
     };
     id = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(id);
-  }, [m, p, play, rate, audio, page]);
+  }, [m, p, play, rate, audio, page, pair, f.heldRpm, instance]);
   function screenshot() {
     if (stage.current) {
       stage.current.draw(frame.current, true);
@@ -377,7 +468,7 @@ function App() {
     <div className={"app " + (full ? "expanded" : "")}>
       <header>
         <div className="logo">
-          <img src="/mark.svg" alt="" />
+          <img src={import.meta.env.BASE_URL + "mark.svg"} alt="" />
           TorqueLab
         </div>
         <nav>
@@ -394,6 +485,10 @@ function App() {
               </button>
             );
           })}
+          <button onClick={() => show("Experiments")}>
+            <FlaskConical />
+            Experiments
+          </button>
         </nav>
         <div className="actions">
           <button
@@ -406,11 +501,7 @@ function App() {
                   : "Enable sound"
             }
             className={audio && !space(m) ? "on" : ""}
-            onClick={() => {
-              if (!sound.current) sound.current = new Sound();
-              void sound.current.ctx.resume();
-              toggle(!audio);
-            }}
+            onClick={listen}
           >
             {audio && !space(m) ? <Volume2 /> : <VolumeX />}
           </button>
@@ -420,6 +511,13 @@ function App() {
             onClick={() => show("Keyboard shortcuts")}
           >
             <Keyboard />
+          </button>
+          <button
+            title="Share experiment"
+            aria-label="Share experiment"
+            onClick={share}
+          >
+            <Link2 />
           </button>
           <button
             aria-label="My setups"
@@ -532,6 +630,15 @@ function App() {
               <div className="status">
                 <i className={play ? "" : "paused"} />
                 {play ? "Running" : "Paused"}
+                {f.heldRpm !== undefined && (
+                  <b>
+                    Held ·{" "}
+                    {f.heldRpm.toLocaleString("en-US", {
+                      maximumFractionDigits: 1,
+                    })}{" "}
+                    rpm
+                  </b>
+                )}
                 {f.r.warning && <span>{f.r.warning}</span>}
               </div>
               <div className="playback">
@@ -658,7 +765,15 @@ function App() {
             </span>
             <ChevronDown />
           </button>
-          {page === 0 ? (
+          {page === 0 && comparison ? (
+            <FiringPlot
+              key={instance}
+              data={comparison}
+              e={experiment}
+              select={step}
+              switchRun={switchRun}
+            />
+          ) : page === 0 ? (
             <Telemetry
               history={() => {
                 capture(recorder.current.rows.slice());
@@ -693,41 +808,82 @@ function App() {
             <Learn {...shared} />
           )}
         </div>
-        <Parameters
-          intro={
-            steamEngine(m) ? (
-              <SteamIntro
-                m={m}
-                learn={lesson}
-                open={() => show("Steam cycle")}
-              />
-            ) : (
-              space(m) && <SpaceIntro m={m} learn={lesson} lab={sciencePage} />
-            )
-          }
-          physics={
-            physics && (
-              <Science
-                m={m}
-                p={p}
-                f={f}
-                lab={sciencePage}
-                compare={() => show("Compare materials")}
-                probe={() => show("Air gap field")}
-                flow={() =>
-                  show(steamEngine(m) ? "Steam cycle" : "Gas flow analysis")
-                }
-                set={setParams}
-              />
-            )
-          }
-          togglePanel={togglePanel}
-          angle={f.angle}
-          m={m}
-          p={p}
-          set={setParams}
-          save={save}
-        />
+        {!page && comparison ? (
+          <FiringPanel
+            key={instance}
+            data={comparison}
+            e={experiment}
+            change={setParams}
+            audio={audio}
+            listen={listen}
+            hold={hold}
+            share={share}
+            inspect={(second) => {
+              switchRun(second);
+              setMode("Thermal");
+              setPlay(false);
+            }}
+            exit={() =>
+              navigate({
+                ...preset(m, p),
+                angle: Math.floor(f.angle),
+                view,
+                overlay: mode,
+                rpm: f.heldRpm,
+              })
+            }
+          />
+        ) : (
+          <Parameters
+            speedControl={
+              !pair &&
+              experiments(m).shaft && (
+                <ShaftControl
+                  m={m}
+                  rpm={f.heldRpm}
+                  speed={f.r.rpm}
+                  set={hold}
+                />
+              )
+            }
+            held={f.heldRpm !== undefined}
+            intro={
+              steamEngine(m) ? (
+                <SteamIntro
+                  m={m}
+                  learn={lesson}
+                  open={() => show("Steam cycle")}
+                />
+              ) : (
+                space(m) && (
+                  <SpaceIntro m={m} learn={lesson} lab={sciencePage} />
+                )
+              )
+            }
+            physics={
+              physics && (
+                <Science
+                  m={m}
+                  p={p}
+                  f={f}
+                  lab={sciencePage}
+                  compare={() => show("Compare materials")}
+                  probe={() => show("Air gap field")}
+                  flow={() =>
+                    show(steamEngine(m) ? "Steam cycle" : "Gas flow analysis")
+                  }
+                  set={setParams}
+                />
+              )
+            }
+            togglePanel={togglePanel}
+            angle={f.angle}
+            m={m}
+            p={p}
+            set={setParams}
+            save={save}
+          />
+        )}
       </main>
       {modal && (
         <Modal
@@ -743,6 +899,31 @@ function App() {
             modal === "Measurements"
           }
         >
+          {modal === "Experiments" && (
+            <ExperimentMenu
+              m={m}
+              p={p}
+              frame={f}
+              saved={saved}
+              open={(e) => navigate(e)}
+              share={share}
+            />
+          )}
+          {modal === "Share experiment" && (
+            <ShareExperiment
+              fragment={fragment}
+              save={() => {
+                setName(m.name + " #" + (saved.length + 1));
+                show("Save setup");
+              }}
+            />
+          )}
+          {modal === "Invalid experiment" && (
+            <div>
+              Unable to open this link. Check the inputs below or select a
+              machine to continue.
+            </div>
+          )}
           {modal === "Select machine" && (
             <Library m={m} choose={choose} build={() => show("Build engine")} />
           )}
@@ -755,7 +936,16 @@ function App() {
                 e.preventDefault();
                 if (
                   name.trim() &&
-                  store([...saved, { name: name.trim(), p, id: m.id }])
+                  store([
+                    ...saved,
+                    fragment
+                      ? {
+                          name: name.trim(),
+                          ...decodeExperiment(fragment).a,
+                          link: fragment,
+                        }
+                      : { name: name.trim(), p, id: m.id },
+                  ])
                 )
                   show("Saved setups");
               }}
@@ -786,11 +976,20 @@ function App() {
               )}
               {saved.map((s, i) => (
                 <div key={i}>
-                  <button onClick={() => choose(getMachine(s.id), s.p)}>
+                  <button
+                    onClick={() =>
+                      s.link
+                        ? navigate(decodeExperiment(s.link), s.link)
+                        : choose(getMachine(s.id), s.p)
+                    }
+                  >
                     <MachineIcon m={getMachine(s.id)} />
                     <span>
                       {s.name}
-                      <small>{getMachine(s.id).name}</small>
+                      <small>
+                        {getMachine(s.id).name}
+                        {s.link && " · Experiment"}
+                      </small>
                     </span>
                   </button>
                   <button

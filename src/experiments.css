@@ -1,0 +1,325 @@
+.shaftControl {
+  display: grid;
+  gap: 12px;
+}
+.shaftControl .switchPanel {
+  height: 32px;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--stroke);
+}
+.shaftControl p,
+.experimentMenu p,
+.shareExperiment p,
+.labSide p {
+  font-size: 12px;
+  line-height: 1.6;
+  color: #acb4c3;
+  margin: 0;
+}
+.experimentMenu,
+.shareExperiment {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.experimentMenu h3,
+.shareExperiment h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.shareExperiment input {
+  display: block;
+  width: 100%;
+  background: #111419;
+  padding: 11px;
+  margin-top: 7px;
+  border-radius: 7px;
+  border: 1px solid #434957;
+  font: 12px var(--mono);
+}
+.shareExperiment [role="status"] {
+  color: #63dbad;
+  font-size: 12px;
+  text-align: center;
+}
+.shareExperiment [role="status"]:empty {
+  display: none;
+}
+.mission {
+  text-align: left;
+  font-size: 12px;
+  color: #bac2d0;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 13px;
+  border-radius: 9px;
+  border: 1px solid #383f49;
+  background: #1d2128;
+  padding: 15px;
+  line-height: 1.55;
+}
+.mission:hover {
+  background: #242931;
+  border-color: #616979;
+}
+.mission svg:first-child {
+  color: var(--hot);
+  width: 24px;
+  height: 24px;
+}
+.mission b {
+  display: block;
+  font-size: 14px;
+  color: #f1f3f6;
+  margin-bottom: 3px;
+}
+.pairBuilder {
+  display: grid;
+  gap: 12px;
+  border-top: 1px solid var(--stroke);
+  padding-top: 16px;
+}
+.pairBuilder select {
+  max-width: 70%;
+}
+.tracePlot {
+  background: #15171c;
+  border-top: 1px solid var(--stroke);
+  padding: 8px 20px 15px;
+  flex: none;
+  min-width: 0;
+}
+.tracePlot > svg {
+  display: block;
+  width: 100%;
+  height: 166px;
+  touch-action: pan-y;
+  cursor: crosshair;
+}
+.tracePlot label,
+.traceToolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+}
+.tracePlot label {
+  font: 11px var(--mono);
+  margin: 2px 0;
+  color: #cbd1d9;
+  white-space: nowrap;
+}
+.tracePlot input[type="range"] {
+  margin: 0;
+}
+.traceToolbar {
+  min-height: 36px;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.traceToolbar .pills {
+  gap: 5px;
+}
+.traceToolbar .pills button {
+  padding: 6px 10px;
+}
+.expanded .tracePlot {
+  display: none;
+}
+@media (max-width: 1100px) and (min-width: 781px) {
+  header .actions .saved span {
+    display: none;
+  }
+  nav button {
+    padding-inline: 7px;
+  }
+}
+@media (max-width: 940px) {
+  nav {
+    gap: 2px;
+  }
+  nav button {
+    padding: 0 7px;
+    font-size: 12px;
+  }
+  nav svg {
+    display: none;
+  }
+}
+@media (max-width: 780px) {
+  nav {
+    width: 100%;
+    justify-content: center;
+  }
+  nav button {
+    padding: 0 9px;
+  }
+  .tracePlot {
+    padding-inline: 12px;
+  }
+}
+@media (max-width: 380px) {
+  nav button {
+    padding: 0 6px;
+  }
+}
+.labSide section {
+  display: grid;
+  gap: 11px;
+  padding: 17px 20px;
+  border-bottom: 1px solid var(--stroke);
+}
+.labSide h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 590;
+}
+.labSide section > .text {
+  justify-self: start;
+  padding-inline: 0;
+}
+.labSide .save {
+  display: flex;
+  gap: 8px;
+  padding: 14px 17px;
+}
+.labSide .save button {
+  min-width: 0;
+}
+.labSide .labTabs {
+  height: 45px;
+  justify-content: space-around;
+  border-bottom: 1px solid var(--stroke);
+  padding-inline: 12px;
+}
+.labSide .pills button {
+  padding: 8px 11px;
+}
+.labSide .row b {
+  font-weight: 560;
+}
+.labSide .row .text[aria-pressed="true"] {
+  color: var(--hot);
+}
+.means {
+  display: grid;
+  gap: 9px;
+  font: 12px var(--mono);
+}
+.means > div {
+  display: flex;
+  justify-content: space-between;
+}
+.means > div:first-child,
+.runs button:first-child.selected,
+.orderGrid b:nth-child(3) {
+  color: #ff905e;
+}
+.means > div:last-child,
+.runs button:last-child.selected,
+.orderGrid b:last-child {
+  color: #62ccff;
+}
+.runs button:last-child.selected {
+  background: #4fc3ff12;
+  border-color: #4fc3ff99;
+}
+.orderGrid > div {
+  display: grid;
+  grid-template-columns: 0.8fr 1fr 1fr 1fr;
+  gap: 10px;
+  padding: 7px 0;
+  font: 11px var(--mono);
+  text-align: right;
+  color: #bac3d0;
+}
+.orderGrid > div span:first-child {
+  text-align: left;
+}
+.orderGrid b {
+  position: relative;
+  font-weight: 550;
+}
+.orderGrid i {
+  position: absolute;
+  height: 2px;
+  background: currentColor;
+  bottom: -5px;
+  left: 0;
+}
+.portGrid {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.portGrid > * {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #202329;
+  border: 1px solid #333941;
+  border-radius: 6px;
+  padding: 10px 8px;
+  font-size: 11px;
+}
+.portGrid b {
+  font: 12px var(--mono);
+}
+.portGrid button[aria-pressed="true"] {
+  border-color: #63ccff;
+  background: #20303b;
+}
+.labSide .explain {
+  padding: 0;
+}
+.explain summary {
+  letter-spacing: 0.3px;
+  text-transform: none;
+  font-size: 12px;
+}
+.explain summary:after {
+  content: "+";
+}
+.explain details[open] summary:after {
+  content: "−";
+}
+.explain p {
+  padding-bottom: 14px;
+}
+.labSide details {
+  border: 0;
+}
+@media (max-width: 400px) {
+  .traceToolbar .pills button {
+    font-size: 11px;
+    padding: 7px;
+  }
+  .traceToolbar .text {
+    padding: 3px;
+    font-size: 11px;
+  }
+  .traceToolbar .text svg {
+    display: none;
+  }
+}
+.status b {
+  color: #ccd9e6;
+  font-weight: 530;
+}
+@media (min-width: 941px) and (max-width: 1240px) {
+  .status:has(b) {
+    display: grid;
+    grid-template-columns: 7px auto;
+    gap: 3px 8px;
+    bottom: 15px;
+  }
+  .status:has(b) > :not(i) {
+    grid-column: 2;
+  }
+}
+@media (min-width: 781px) and (max-width: 940px) {
+  .status b {
+    font-size: 10px;
+    max-width: 66px;
+  }
+}
