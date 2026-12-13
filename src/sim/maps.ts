@@ -36,7 +36,8 @@ function prediction(m: Machine, r: Result, x: number, y: number): MapCell {
   } else if (r.field?.drive?.unavailable) {
     values.efficiency_pct = null;
     values.power_kW = null;
-    reason = "No controlled current fits the phase voltage and current limits.";
+    reason =
+      "This controller cannot meet the voltage and current limits. The drive opens and only shaft drag remains.";
   } else if (r.steam) {
     values.steam_kg_s = r.steam.mass;
     values.net_kW = r.steam.net / 1000;

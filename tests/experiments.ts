@@ -602,6 +602,11 @@ await withChrome(async (browser, base) => {
     await text(".limitCard"),
     /5,944 rpm.*-113.4 A.*182.0 A.*68.57 N·m.*230.9 \/ 230.9 V/s,
   );
+  assert.match(await text(".limitCard"), /q only · shaft drag.*-10.05 N·m/s);
+  assert.match(
+    (await page.locator(".tracePlot svg[role=img]").textContent()) ?? "",
+    /q open -10.1/,
+  );
   const table = driveSweep(
     getMachine("pmsm"),
     drive.a.p,
@@ -622,6 +627,12 @@ await withChrome(async (browser, base) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.getByLabel("Current control").selectOption("0");
   assert.match(await text(".limitCard"), /Outside the voltage limit/);
+  assert.match(await text(".limitCard"), /FW · steady torque.*68.57 N·m/s);
+  await button("Voltage").click();
+  assert.match(
+    (await page.locator(".tracePlot svg[role=img]").textContent()) ?? "",
+    /EMF /,
+  );
   await page.getByLabel("Current control").selectOption("1");
   await button("Current").click();
   await page.getByLabel("Drive speed").press("Home");

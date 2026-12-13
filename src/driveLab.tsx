@@ -15,23 +15,27 @@ export function DrivePlot({ rows, e, hold }: GraphProps) {
   const [tab, set] = useState(0);
   const enabled = !!e.a.p.weakening;
   const index = rows.findIndex((r) => r.rpm === e.rpm);
+  const row = rows[index];
+  const fw = row.controlled ? "FW" : "FW open";
+  const q = row.qOnly_controlled ? "q only" : "q open";
+  const regulated = enabled ? row.controlled : row.qOnly_controlled;
   const fields = (
     [
       [
-        ["FW", "torque_Nm"],
-        ["q only", "qOnly_torque_Nm"],
+        [fw, "torque_Nm"],
+        [q, "qOnly_torque_Nm"],
       ],
       [
         ["d", enabled ? "id_A" : null],
         ["q", enabled ? "iq_A" : "qOnly_A"],
       ],
       [
-        ["Phase", enabled ? "phase_V" : "qOnly_phase_V"],
+        [regulated ? "Phase" : "EMF", enabled ? "phase_V" : "qOnly_phase_V"],
         ["Limit", "limit_V"],
       ],
       [
-        ["FW", "winding_W"],
-        ["q only", "qOnly_winding_W"],
+        [fw, "winding_W"],
+        [q, "qOnly_winding_W"],
       ],
     ] as const
   )[tab];
@@ -243,6 +247,14 @@ export function DrivePanel({
 }) {
   const [tune, edit] = useState(false);
   const d = f.r.field!.drive!;
+  const row = rows.find((r) => r.rpm === e.rpm)!;
+  const reference = p.weakening
+    ? {
+        label: "q only",
+        torque: row.qOnly_torque_Nm,
+        controlled: row.qOnly_controlled,
+      }
+    : { label: "FW", torque: row.torque_Nm, controlled: row.controlled };
   const config = controls(m).flatMap((g) => g.items);
   function control(key: string) {
     return (
@@ -336,6 +348,11 @@ export function DrivePanel({
                 Shaft torque<b>{fmt(f.r.torque, 2)} N·m</b>
               </div>
               <div className="row">
+                {reference.label} ·{" "}
+                {reference.controlled ? "steady torque" : "shaft drag"}
+                <b>{fmt(reference.torque, 2)} N·m</b>
+              </div>
+              <div className="row">
                 Phase current
                 <b>
                   {fmt(f.r.current, 1)} / {fmt(d.limit_A, 0)} A
@@ -360,7 +377,9 @@ export function DrivePanel({
               <p>
                 FW uses field weakening. Torque and heat compare both
                 controllers at the same winding temperature. Current and voltage
-                follow the selected controller. All phase values are peaks.
+                follow the selected controller. All phase values are peaks. An
+                open drive carries no current. Only shaft drag remains, so the
+                torque is negative at nonzero speed.
               </p>
               <p>
                 The white cursor sets speed. A green line marks base speed when
