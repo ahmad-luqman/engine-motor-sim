@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { PortGuide, type ShaftReading } from "./readingGuide";
+import type { Result } from "./sim/common";
 import { Download, Link2, Thermometer, Volume2, Waves, X } from "lucide-react";
 import { getMachine, type Params } from "./sim/catalog";
 import { enabled } from "./sim/thermal";
@@ -169,47 +171,58 @@ function Orders({ data }: { data: Comparison }) {
 
 function Ports({
   run,
+  result,
   mask,
   choose,
 }: {
   run: FiringRun;
+  result: Result;
   mask?: number;
   choose?: (i: number) => void;
 }) {
+  const [port, select] = useState<number>();
   return (
-    <div className="portGrid">
-      {run.summary.ports_C.map((temp, i) => {
-        const reading = (
-          <>
-            <span>Port {i + 1}</span>
-            <b style={{ color: temp < 200 ? "#69ccff" : "#ff996c" }}>
-              {fmt(temp, 0)}°C
-            </b>
-          </>
-        );
-        return choose ? (
-          <button
-            key={i}
-            aria-pressed={!!((mask ?? 0) & (1 << i))}
-            onClick={() => choose(i)}
-          >
-            {reading}
-          </button>
-        ) : (
-          <div key={i}>{reading}</div>
-        );
-      })}
-    </div>
+    <>
+      <div className="portGrid">
+        {run.summary.ports_C.map((temp, i) => {
+          const reading = (
+            <>
+              <span>Port {i + 1}</span>
+              <b style={{ color: temp < 200 ? "#69ccff" : "#ff996c" }}>
+                {fmt(temp, 0)}°C
+              </b>
+            </>
+          );
+          return (
+            <button
+              key={i}
+              aria-pressed={choose ? !!((mask ?? 0) & (1 << i)) : port === i}
+              onClick={() => {
+                select(i);
+                choose?.(i);
+              }}
+            >
+              {reading}
+            </button>
+          );
+        })}
+      </div>
+      {port !== undefined && port < run.summary.ports_C.length && (
+        <PortGuide r={result} index={port} />
+      )}
+    </>
   );
 }
 
 function Diagnosis({
+  result,
   data,
   e,
   inspect,
 }: {
   data: Comparison;
   e: Experiment;
+  result: Result;
   inspect: () => void;
 }) {
   const [prediction, predict] = useState<number>();
@@ -272,6 +285,7 @@ function Diagnosis({
             (side === target ? (
               <>
                 <Ports
+                  result={result}
                   run={data.runs[side]}
                   mask={guess}
                   choose={(i) => {
@@ -288,9 +302,11 @@ function Diagnosis({
                 </button>
                 {checked && (
                   <p role="status">
-                    {guess === 3
-                      ? "Ports 1 and 2 are cold. With firing order 1 → 3 → 4 → 2, cylinders 3 and 4 fire consecutively, leaving the long pause."
-                      : "Look for the two temperatures near intake temperature. The disabled cylinders still pump air."}
+                    {guess === 3 && !right
+                      ? "Those ports are cold. Revisit your first prediction using the firing gaps."
+                      : guess === 3
+                        ? "Ports 1 and 2 are cold. With firing order 1 → 3 → 4 → 2, cylinders 3 and 4 fire consecutively, leaving the long pause."
+                        : "Look for the two temperatures near intake temperature. The disabled cylinders still pump air."}
                   </p>
                 )}
               </>
@@ -307,6 +323,8 @@ function Diagnosis({
 }
 
 export function FiringPanel({
+  result,
+  explain,
   data,
   e,
   change,
@@ -320,6 +338,8 @@ export function FiringPanel({
   data: Comparison;
   e: Experiment;
   change: (p: Params) => void;
+  result: Result;
+  explain: (second: boolean, focus: ShaftReading) => void;
   inspect: (second: boolean) => void;
   audio: boolean;
   listen: () => void;
@@ -366,8 +386,18 @@ export function FiringPanel({
             {data.runs.map(({ summary: s }, i) => (
               <div key={i}>
                 <b>{labels[i]}</b>
-                <span>{fmt(s.mean_Nm, 2)} N·m</span>
-                <span>{fmt(s.power_kW, 2)} kW</span>
+                <button
+                  title={"Explain torque for " + labels[i]}
+                  onClick={() => explain(!!i, "Torque")}
+                >
+                  {fmt(s.mean_Nm, 2)} N·m
+                </button>
+                <button
+                  title={"Explain power for " + labels[i]}
+                  onClick={() => explain(!!i, "Power")}
+                >
+                  {fmt(s.power_kW, 2)} kW
+                </button>
               </div>
             ))}
           </div>
@@ -389,6 +419,7 @@ export function FiringPanel({
         <div hidden={tab !== 0}>
           {lesson ? (
             <Diagnosis
+              result={result}
               data={data}
               e={e}
               inspect={() => inspect(e.b!.p.cut === 3)}
@@ -408,7 +439,7 @@ export function FiringPanel({
                 <Thermometer />
                 Inspect {labels[side]} in Thermal
               </button>
-              <Ports run={run} />
+              <Ports key={side} run={run} result={result} />
             </section>
           )}
         </div>

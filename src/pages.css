@@ -214,3 +214,41 @@ dialog .cycle {
   overflow: hidden;
   margin-bottom: 11px;
 }
+
+.readingGuide {
+  padding: 14px 16px;
+  background: #1d2128;
+  border: 1px solid #363c48;
+  border-radius: 10px;
+  margin-bottom: 16px;
+}
+.readingGuide h3 {
+  font-size: 16px;
+  margin: 0 0 10px;
+}
+.readingGuide b {
+  font: 12px var(--mono);
+  color: #e8c4af;
+}
+.readingGuide p {
+  margin: 8px 0;
+  color: #c5cddb;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.readingGuide small {
+  color: #a5aebc;
+  font: 11px var(--mono);
+}
+.cycleSelection {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 8px 0;
+}
+.cycleSelection .text {
+  white-space: nowrap;
+}
+.cycle .plot {
+  touch-action: pan-y;
+}

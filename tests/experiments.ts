@@ -99,9 +99,22 @@ await withChrome(async (browser, base) => {
   await button("Inspect A in Thermal").press("Enter");
   assert.equal(await title("Thermal").getAttribute("aria-pressed"), "true");
   await page.locator(".portGrid button").nth(0).press("Enter");
+  assert.match(
+    await text(".portGuide"),
+    /Calculated · Port 1 · 37.0 °C.*expansion.*kPa/s,
+  );
   await page.locator(".portGrid button").nth(1).press("Enter");
   await button("Check evidence").press("Enter");
   assert.match(await text(".labSide"), /Ports 1 and 2 are cold/);
+  await title("Explain torque for A").click();
+  assert.match(
+    await text(".readingGuide"),
+    /Calculated.*40.81 N·m.*2 of 4 cylinders.*Imposed speed/s,
+  );
+  await title("Close").click();
+  await title("Explain power for B").click();
+  assert.match(await text(".readingGuide"), /15.38 kW.*rad\/s/s);
+  await title("Close").click();
   await button("View B").click();
   const report = JSON.parse(await download(() => button("Report").click()));
   assert.equal(report.experiment.active, "b");
@@ -154,6 +167,10 @@ await withChrome(async (browser, base) => {
   await page.setViewportSize({ width: 360, height: 812 });
   await button("Predict B").click();
   await button("Inspect A in Thermal").click();
+  await page.locator(".portGrid button").nth(0).click();
+  await page.locator(".portGrid button").nth(1).click();
+  await button("Check evidence").click();
+  assert.match(await text(".labSide"), /Revisit your first prediction/);
   await check();
   await button("Orders").click();
   await check();
@@ -165,6 +182,46 @@ await withChrome(async (browser, base) => {
   assert.match(await text("dialog"), /0–1.5 bar/);
   await title("Close").click();
   await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto(base + "#i4?v=1&d=1&rpm=3600");
+  await page.locator(".metric").nth(0).click();
+  assert.match(await text(".readingGuide"), /Prescribed.*3,600.00 rpm/s);
+  await title("Close").click();
+  await page.locator(".metric").nth(1).click();
+  assert.match(await text(".readingGuide"), /Calculated.*Torque.*720°/s);
+  await button("Pressure–volume").click();
+  // The same volume occurs on both branches. Click the actual rendered
+  // samples and verify that pressure disambiguates compression and expansion.
+  const cyclePath = page.locator(".cycle polyline");
+  await cyclePath.scrollIntoViewIfNeeded();
+  for (const expected of [330, 390]) {
+    const at = await cyclePath.evaluate((line, i) => {
+      const svg = line as SVGPolylineElement;
+      const point = svg.points.getItem(i).matrixTransform(svg.getScreenCTM()!);
+      return { x: point.x, y: point.y };
+    }, expected);
+    await page.mouse.click(at.x, at.y);
+    assert.ok(
+      Math.abs(
+        Number(await page.getByLabel("Reading angle").inputValue()) - expected,
+      ) <= 1,
+    );
+  }
+  await page.getByLabel("Reading angle").press("End");
+  await button("View angle in 3D").click();
+  assert.equal(await page.getByLabel("Shaft angle").inputValue(), "719");
+  await page.locator(".metric").nth(2).click();
+  await page.setViewportSize({ width: 360, height: 812 });
+  await check();
+  await title("Close").click();
+  await button("Physics").click();
+  await page.getByText("Cylinder temperatures", { exact: true }).click();
+  await title("Explain exhaust port 1").press("Enter");
+  assert.match(await text(".portGuide"), /Calculated.*intake/s);
+  await check();
+  await page.setViewportSize({ width: 1024, height: 768 });
+  console.log(
+    "Verified calculated and imposed readings, both PV branches, port inputs and 3D phase",
+  );
   await page.goto(base + "#i4");
   await button("Experiments").click();
   await page.getByText("Engine balance", { exact: true }).click();

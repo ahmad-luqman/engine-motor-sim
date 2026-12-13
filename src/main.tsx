@@ -1,3 +1,4 @@
+import type { ShaftReading } from "./readingGuide";
 import { Range } from "./range";
 import { createRoot } from "react-dom/client";
 import { useEffect, useLayoutEffect, useState, useRef, useMemo } from "react";
@@ -115,6 +116,7 @@ function App() {
   const [road, setRoad] = useState(startup.experiment.road);
   const [lab, setLab] = useState(startup.experiment.lab);
   const [pair, setPair] = useState(() => pairFor(startup.experiment));
+  const [reading, setReading] = useState<ShaftReading>();
   const [fragment, freezeLink] = useState("");
   const [instance, refresh] = useState(0);
   const [page, setPage] = useState(0),
@@ -194,6 +196,10 @@ function App() {
   function pick(name: string, index?: number) {
     setPart(name);
     setUnit(index);
+  }
+  function explain(focus?: ShaftReading) {
+    setReading(focus);
+    show("Measurements");
   }
   function setParams(q: Params) {
     // A paused edit has no subsequent integration step. Publish parameters
@@ -892,7 +898,7 @@ function App() {
                 show("Run history");
               }}
               {...shared}
-              open={() => show("Measurements")}
+              open={explain}
             />
           ) : space(m) ? (
             page === 1 ? (
@@ -917,7 +923,11 @@ function App() {
           ) : page === 1 ? (
             <Dyno {...shared} saved={saved} save={save} />
           ) : (
-            <Learn {...shared} />
+            <Learn
+              {...shared}
+              select={step}
+              close={() => (trial ? exitExperiment() : setPage(0))}
+            />
           )}
         </div>
         {separate ? null : !page && drive ? (
@@ -957,6 +967,11 @@ function App() {
         ) : !page && comparison ? (
           <FiringPanel
             key={instance}
+            result={f.r}
+            explain={(second, focus) => {
+              switchRun(second);
+              explain(focus);
+            }}
             data={comparison}
             e={experiment}
             change={setParams}
@@ -1210,7 +1225,9 @@ function App() {
               }}
             />
           )}
-          {modal === "Measurements" && <Readings {...shared} />}
+          {modal === "Measurements" && (
+            <Readings {...shared} focus={reading} select={step} close={close} />
+          )}
           {modal === "Keyboard shortcuts" && (
             <div className="keys">
               {[

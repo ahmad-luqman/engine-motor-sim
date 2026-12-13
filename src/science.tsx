@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { PortGuide } from "./readingGuide";
 import { overlays } from "./sim/registry";
 import {
   ChevronDown,
@@ -322,6 +324,7 @@ function PistonTemperatures({
   set: (p: Params) => void;
 }) {
   const pistons = f.pistons!;
+  const [port, inspect] = useState<number>();
   return (
     <details className="cylinderTable">
       <summary>
@@ -349,7 +352,15 @@ function PistonTemperatures({
               <i />
               {i + 1}
             </button>
-            <b style={{ color: egt > 450 ? hot : cool }}>{fmt(egt, 0)}°</b>
+            <button
+              className="portReading"
+              aria-pressed={port === i}
+              title={"Explain exhaust port " + (i + 1)}
+              onClick={() => inspect(port === i ? undefined : i)}
+              style={{ color: egt > 450 ? hot : cool }}
+            >
+              {fmt(egt, 0)}°
+            </button>
             <b>{fmt(b.temp)}°</b>
             <b style={{ color: b.clearance! <= 0 ? hot : undefined }}>
               {fmt(b.clearance!)} µm
@@ -357,9 +368,13 @@ function PistonTemperatures({
           </div>
         );
       })}
+      {port !== undefined && port < pistons.length && (
+        <PortGuide index={port} r={f.r} />
+      )}
       <p>
-        Toggle a number to cut or restore fuel. Exhaust gas changes immediately.
-        The crown responds over time. Temperatures use °C.
+        Select an exhaust value for its inputs. Toggle a number to cut or
+        restore fuel. Exhaust gas changes immediately. The crown responds over
+        time. Temperatures use °C.
       </p>
     </details>
   );

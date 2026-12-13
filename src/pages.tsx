@@ -1,3 +1,4 @@
+import { ShaftGuide, type ShaftReading } from "./readingGuide";
 import { Range } from "./range";
 import { useMemo, useState } from "react";
 import { Download, ChartSpline, BookOpen, ArrowUpRight } from "lucide-react";
@@ -68,6 +69,8 @@ export function Plot({
   yLabel,
   index,
   select,
+  inspect,
+  loop = false,
   shade = false,
 }: {
   series: XY[][];
@@ -76,6 +79,8 @@ export function Plot({
   yLabel: string;
   index: number;
   select?: (i: number) => void;
+  inspect?: (i: number) => void;
+  loop?: boolean;
 }) {
   const points = series.flat(),
     x = Math.max(...points.map((a) => a.x), 0.001),
@@ -90,6 +95,28 @@ export function Plot({
   const X = (n: number) => 66 + (w * (n - left)) / span,
     Y = (n: number) => bottom - (h * (n - lo)) / (y - lo);
   const selected = series[0][index];
+  // Volume doubles back over the cycle. Search in screen coordinates
+  // so a press on either branch of the loop selects its own crank angle.
+  function sample(svg: SVGSVGElement, cx: number, cy: number) {
+    if (!inspect) return;
+    const at = new DOMPoint(cx, cy).matrixTransform(
+      svg.getScreenCTM()!.inverse(),
+    );
+    if (!loop)
+      return inspect(
+        Math.round(clamp((at.x - 66) / w) * (series[0].length - 1)),
+      );
+    let distance = Infinity,
+      nearest = 0;
+    series[0].forEach((point, i) => {
+      const d = (X(point.x) - at.x) ** 2 + (Y(point.y) - at.y) ** 2;
+      if (d < distance) {
+        distance = d;
+        nearest = i;
+      }
+    });
+    inspect(nearest);
+  }
   return (
     <svg
       className="plot"
@@ -97,7 +124,14 @@ export function Plot({
       aria-label={yLabel + " by " + xLabel}
       role="img"
       viewBox={"0 0 " + (w + 96) + " " + (h + 86)}
+      onPointerDown={(event) => {
+        if (!inspect) return;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        sample(event.currentTarget, event.clientX, event.clientY);
+      }}
       onPointerMove={(event) => {
+        if (event.currentTarget.hasPointerCapture(event.pointerId))
+          sample(event.currentTarget, event.clientX, event.clientY);
         if (!select) return;
         const pt = new DOMPoint(event.clientX, event.clientY).matrixTransform(
           event.currentTarget.getScreenCTM()!.inverse(),
@@ -431,8 +465,13 @@ const rSteamMessage = (m: Machine) =>
       ? "The pressure loop shows the high-pressure cylinder’s head end."
       : "The pressure loop shows the head end of the double-acting piston."
     : undefined;
-function Cycle({ m, p, f }: Props) {
-  const [state, set] = useState("Pressure–volume");
+type ReadingProps = Props & {
+  focus?: ShaftReading;
+  select?: (angle: number) => void;
+  close?: () => void;
+};
+function Cycle({ m, p, f, focus, select, close }: ReadingProps) {
+  const [state, set] = useState<string>(focus ?? "Pressure–volume");
   const pts = cycleTrace(m, p, f.r);
   const pv = state === "Pressure–volume",
     temp = state === "Temperature";
@@ -440,7 +479,14 @@ function Cycle({ m, p, f }: Props) {
   return (
     <div className="cycle">
       <div className="pills">
-        {["Pressure–volume", "Pressure", "Temperature", "Torque"].map((k) => (
+        {[
+          "Pressure–volume",
+          "Pressure",
+          "Temperature",
+          "Torque",
+          "Power",
+          "Speed",
+        ].map((k) => (
           <button
             key={k}
             className={state === k ? "selected" : ""}
@@ -458,7 +504,15 @@ function Cycle({ m, p, f }: Props) {
         series={[
           pts.map((v) => ({
             x: pv ? v.volume : v.x,
-            y: temp ? v.temp : state === "Torque" ? v.torque : v.pressure,
+            y: temp
+              ? v.temp
+              : state === "Torque"
+                ? v.torque
+                : state === "Power"
+                  ? v.power
+                  : state === "Speed"
+                    ? v.rpm
+                    : v.pressure,
           })),
         ]}
         xLabel={pv ? "Volume (cm³)" : "Crank angle (°)"}
@@ -467,15 +521,44 @@ function Cycle({ m, p, f }: Props) {
             ? "Temperature (K)"
             : state === "Torque"
               ? "Net torque (N·m)"
-              : "Pressure (bar)"
+              : state === "Power"
+                ? "Shaft power (kW)"
+                : state === "Speed"
+                  ? "Shaft speed (rpm)"
+                  : "Pressure (bar)"
         }
         index={index}
+        loop={pv}
+        inspect={select}
       />
+      {select && close && (
+        <div className="cycleSelection">
+          <Range
+            aria-label="Reading angle"
+            min={0}
+            max={pts.length - 1}
+            value={index}
+            onChange={(ev) => select(+ev.target.value)}
+          />
+          <button
+            className="text"
+            onClick={() => {
+              select(index);
+              close();
+            }}
+          >
+            View angle in 3D <ArrowUpRight />
+          </button>
+        </div>
+      )}
       <div className="legend">
         <b>{index}°</b>
         <span>{fmt(pts[index].volume)} cm³</span>
         <span>{fmt(pts[index].pressure, 2)} bar</span>
         <span>{fmt(pts[index].temp, 0)} K</span>
+        <span>{fmt(pts[index].torque, 2)} N·m</span>
+        <span>{fmt(pts[index].power, 2)} kW</span>
+        <span>{fmt(pts[index].rpm, 1)} rpm</span>
       </div>
       <p>
         {rSteamMessage(m) ??
@@ -490,9 +573,12 @@ function Cycle({ m, p, f }: Props) {
     </div>
   );
 }
-export function Readings(props: Props) {
+export function Readings(props: ReadingProps) {
   return (
     <div>
+      {props.focus && (
+        <ShaftGuide m={props.m} p={props.p} f={props.f} focus={props.focus} />
+      )}
       {props.f.r.space ? (
         <p>
           {concept(props.m).summary}{" "}
@@ -880,7 +966,7 @@ const propLesson: Lesson = [
   "P = 2ρA vᵢ (V + vᵢ)²",
   "An actuator disk accelerates air through an induced velocity vᵢ. Solving for that velocity gives thrust even at zero airspeed. A larger disk can move more air with less induced loss. The blades illustrate the disk and do not resolve local airfoil lift.",
 ];
-export function Learn(props: Props) {
+export function Learn(props: ReadingProps) {
   const { m, f } = props;
   const link =
     m.kind === "newcomen"

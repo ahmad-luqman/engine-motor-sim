@@ -873,3 +873,7 @@
     padding: 6px;
   }
 }
+.means > div button {
+  font: inherit;
+  border-bottom: 1px dotted currentColor;
+}

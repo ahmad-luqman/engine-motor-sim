@@ -1,3 +1,4 @@
+import type { ShaftReading } from "./readingGuide";
 import { Range } from "./range";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
@@ -511,7 +512,7 @@ export function Telemetry({
   p: Params;
   f: Frame;
   curve: Point[];
-  open: () => void;
+  open: (focus?: ShaftReading) => void;
   history: () => void;
 }) {
   const r = f.r,
@@ -650,7 +651,7 @@ export function Telemetry({
             <Timer />
             History
           </button>
-          <button className="text" onClick={open}>
+          <button className="text" onClick={() => open()}>
             Details
             <ArrowUpRight />
           </button>
@@ -674,7 +675,14 @@ export function Telemetry({
           <button
             className="metric"
             key={label}
-            onClick={open}
+            onClick={() =>
+              open(
+                !r.space &&
+                  (label === "Speed" || label === "Power" || label === "Torque")
+                  ? label
+                  : undefined,
+              )
+            }
             title={
               pump
                 ? "Instantaneous readings over one pump cycle"

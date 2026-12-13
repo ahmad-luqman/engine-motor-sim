@@ -714,3 +714,18 @@ aside > .panelTitle {
 .part button.inspectUnit:hover {
   color: white;
 }
+.cylinderTable button.portReading {
+  background: none;
+  font-size: 11.5px;
+  justify-self: end;
+  border: none;
+  border-bottom: 1px dotted currentColor;
+  border-radius: 0;
+  padding: 2px 0;
+}
+.portGuide b {
+  display: block;
+  color: #e3ecf6;
+  font-weight: 550;
+  margin: 5px 0;
+}

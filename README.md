@@ -44,6 +44,8 @@ The sun button opens **Lighting and quality**. Try Studio, Daylight and Rim ligh
 
 The speed selector scales visual motion. The power model, material state and history use operating time. Pause to scrub the shaft or pump phase. Space exhibits have particle controls and silent playback. Restart resets the running state, heat history and traces at the current settings.
 
+Select a **Speed**, **Torque** or **Power** gauge to inspect the calculation. On a piston engine, click either branch of the pressure–volume loop or use the angle slider. **View angle in 3D** opens the matching phase. Select an exhaust reading in **Physics → Cylinder temperatures** to inspect its blowdown and intake assumptions.
+
 ### Shared experiments
 
 Open **Experiments → Firing patterns** or [try the two-cut lesson](http://localhost:5173/#i4?v=1&d=1&cut=3&compare=i4&b.cut=9&rpm=3600&angle=405&view=Cutaway&overlay=Studio). Both inline-fours make 40.81 N·m and 15.38 kW at 3,600 rpm. Compare the gaps between pulses, predict which fires unevenly, then identify the cold exhaust ports. Try **View B**, **Orders** and **Dyno curves**. Click or drag across the chart or use the arrow keys on its slider. The cutaway follows the same angle. Listening is optional.
