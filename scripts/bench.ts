@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import {
   getMachine,
   machines,
@@ -34,6 +34,10 @@ import {
 import { experiments, operatingPoint } from "../src/sim/registry";
 import { roadRun, roadExplanation } from "../src/sim/road";
 import { mapTable, operatingMap } from "../src/sim/maps";
+import {
+  compareMeasurements,
+  maxMeasurementBytes,
+} from "../src/sim/measurements";
 import { checkWinding, mapDefinition, mapWidth } from "../src/sim/mapSpec";
 import { sweepAxis } from "../src/sim/registry";
 import { balance } from "../src/sim/balance";
@@ -62,7 +66,7 @@ function main() {
   if (command === "list") {
     console.table(machines.map(({ id, name, group }) => ({ id, name, group })));
     console.log(
-      "npm run --silent bench -- point|sweep|cycle|run|flow|soak|field|boiling|molecules|controls|link|orders|compare|balance|road|map ID_OR_FILE_OR_LINK [key=value ...]",
+      "npm run --silent bench -- point|sweep|cycle|run|flow|soak|field|boiling|molecules|controls|link|orders|compare|balance|road|map|validate ID_OR_FILE_OR_LINK [key=value ...]",
     );
     process.exit();
   }
@@ -132,6 +136,8 @@ function main() {
     );
     process.exit();
   }
+  let measurements: string | undefined;
+  let metric: string | undefined = shared?.metric;
   let winding = shared?.winding;
   let rpm = shared?.rpm;
   if (
@@ -151,6 +157,14 @@ function main() {
     depth = 50,
     phase = 0;
   for (const [key, value] of entries) {
+    if (command === "validate" && key === "measurements") {
+      measurements = value;
+      continue;
+    }
+    if (command === "validate" && key === "metric") {
+      metric = value;
+      continue;
+    }
     const v = numeric(key, value);
     if (
       key === "rpm" &&
@@ -167,7 +181,10 @@ function main() {
       ].includes(command)
     ) {
       x = rpm = checkSpeed(machine, v);
-    } else if (key === "winding" && ["point", "map", "run"].includes(command)) {
+    } else if (
+      key === "winding" &&
+      ["point", "map", "run", "validate"].includes(command)
+    ) {
       winding = checkWinding(machine, v);
     } else if (
       command === "flow" &&
@@ -208,6 +225,24 @@ function main() {
   validateParams(machine, p);
   x = operatingPoint(machine, p, x);
   switch (command) {
+    case "validate": {
+      if (!measurements) fail("Supply measurements=path.csv.");
+      const { metrics } = mapDefinition(machine);
+      const quantity =
+        metric === undefined ? metrics[0] : metrics.find((k) => k === metric);
+      if (!quantity) fail("Choose one of " + metrics.join(", ") + ".");
+      if (statSync(measurements).size > maxMeasurementBytes)
+        fail("Use a CSV up to 1 MiB.");
+      const report = compareMeasurements(
+        machine,
+        p,
+        quantity,
+        readFileSync(measurements, "utf8"),
+        winding,
+      );
+      console.log(JSON.stringify(report, null, 2));
+      break;
+    }
     case "map": {
       csv(mapTable(operatingMap(machine, p, winding)));
       break;

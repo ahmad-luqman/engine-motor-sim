@@ -721,3 +721,87 @@
     gap: 7px;
   }
 }
+
+.measurementStudy {
+  margin-top: 20px;
+  border-top: 1px solid var(--stroke);
+  overflow-wrap: anywhere;
+}
+.measurementStudy code {
+  display: block;
+  color: #e8eaf1;
+  font: 12px/1.7 var(--mono);
+}
+.studyActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 14px 0 4px;
+  font-size: 12px;
+}
+.studyActions .import {
+  margin: 0;
+  padding: 0 16px;
+}
+.studyActions .text {
+  font-size: 12px;
+}
+.fitSummary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 15px;
+}
+.fitSummary div {
+  flex: 1;
+  color: #b1bacb;
+  font-size: 12px;
+  min-width: 110px;
+  background: #191e26;
+  border: 1px solid var(--stroke);
+  border-radius: 8px;
+  padding: 12px;
+}
+.fitSummary b {
+  display: block;
+  margin-top: 4px;
+  color: #fff;
+  font: 500 16px var(--mono);
+}
+.sampleTable {
+  overflow: auto;
+  max-width: 100%;
+  border: 1px solid var(--stroke);
+  border-radius: 8px;
+}
+.sampleTable table {
+  width: 100%;
+  border-collapse: collapse;
+  font: 11px/1.45 var(--mono);
+}
+.sampleTable th,
+.sampleTable td {
+  white-space: nowrap;
+  padding: 9px;
+  text-align: right;
+  border-bottom: 1px solid #272c36;
+}
+.sampleTable th {
+  color: #aab5c6;
+  font-weight: 450;
+  background: #191e26;
+}
+.sampleTable td:last-child,
+.sampleTable th:last-child {
+  text-align: left;
+  white-space: normal;
+  min-width: 145px;
+  font-family: var(--font, inherit);
+}
+.fitKey {
+  color: #fff;
+}
+.testKey {
+  color: #fb8be6;
+}

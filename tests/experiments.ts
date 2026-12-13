@@ -294,6 +294,52 @@ await withChrome(async (browser, base) => {
     grid.slice(1).filter((row) => row.split(",")[bsfc] === "").length,
     273,
   );
+  const template = await download(() => button("CSV template").click());
+  assert.equal(
+    template,
+    "machine,rpm,throttle_pct,bsfc_g_kWh,conditions,source,split\n",
+  );
+  const observations =
+    template +
+    [
+      'i4,2142.5,70,290,"25 °C, 101 kPa",Synthetic A,fit',
+      "i4,3180,75,265,25 °C,Synthetic B,test",
+      "i4,3600,75,270,25 °C,Synthetic C,test",
+    ].join("\n");
+  const importCsv = (data: string) =>
+    page.getByLabel("Import measurements").setInputFiles({
+      name: "synthetic.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(data),
+    });
+  await importCsv(observations.replace("3180", "2142.5"));
+  await page.getByText(/Keep each speed/).waitFor();
+  await importCsv(observations);
+  await page.locator(".validation").waitFor();
+  assert.equal(await page.locator(".mapPlot circle").count(), 5);
+  assert.match(await text(".sampleTable"), /Synthetic A · 25 °C, 101 kPa/);
+  const fit = JSON.parse(
+    await download(() => button("Comparison JSON").click()),
+  );
+  assert.equal(fit.test, 2);
+  assert.ok(Math.abs(fit.rows[0].scaled - 290) < 1e-10);
+  assert.equal(fit.rows[0].x, 2142.5);
+  assert.equal(fit.rows[2].heldOut, true);
+  await page.setViewportSize({ width: 360, height: 812 });
+  await check();
+  await button("Share").click();
+  assert.doesNotMatch(
+    await page.locator(".shareExperiment input").inputValue(),
+    /Synthetic|2142/,
+  );
+  await title("Close").click();
+  await button("Clear data").click();
+  assert.equal(await page.locator(".validation").count(), 0);
+  assert.equal(await page.locator(".mapPlot circle").count(), 2);
+  await page.setViewportSize({ width: 1024, height: 768 });
+  console.log(
+    "Verified measurement template, split validation, held-out results and local import",
+  );
   await page.getByLabel("Map speed").press("Home");
   assert.match(await text(".cellResult"), /No positive shaft output/);
   await page.locator(".mapPlot").click();

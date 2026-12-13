@@ -54,6 +54,8 @@ In [Engine balance](http://localhost:5173/#i4?v=1&d=1&rpm=3600&angle=0&lab=balan
 
 In [Road load](http://localhost:5173/#i4?v=1&d=1&lab=road&throttle=100&ratio=5&grade=4), compare ratios 5 and 8 over a 40–80 km/h pull. Pick **Fixed trip** to hold 80 km/h until both runs travel the same distance. **Pin A as B** freezes a reference while you change the gear, grade or cooling. Start this experiment from a running piston engine to capture its mean crown temperature. Add timestamped changes with **Timed edits**. Import the replay JSON through **My setups** or pass it directly to the CLI. It contains the initial state and commands for A. Each replay calculates the same trajectory before display.
 
+Open the [operating map](http://localhost:5173/#i4?v=1&d=1&lab=map&cell=1633) to probe speed and throttle, switch to a torque axis or open a point on the bench. **View map** from a road trip overlays the drive and sums fuel by speed band. The [map guide](docs/MAPS.md) covers blank cells, sensitivity, motor, turbofan and marine maps, and comparing your own measurements at held-out speeds.
+
 ### From atmospheric pumps to steam turbines
 
 ![Locomotive cutaway with a working cylinder, steam supply and exhaust](docs/locomotive.jpg)
@@ -136,6 +138,8 @@ npm run --silent bench -- controls i4
 npm run --silent bench -- point i4 rpm=3600
 npm run --silent bench -- road i4 ratio=8 grade=4 > uphill.csv
 npm run --silent bench -- road i4 ratio=5 grade=4 trip=300 wall=175 edits=2:75:640,4:100:900 > trip.csv
+npm run --silent bench -- map i4 > engine-map.csv
+npm run --silent bench -- map pmsm winding=90 > motor-map.csv
 npm run --silent bench -- balance i4 rpm=3600 > balance.csv
 npm run --silent bench -- orders i4 rpm=3600 cut=3
 link=$(npm run --silent bench -- link i4 rpm=3600 cut=3 compare=i4 b.cut=9 angle=405)

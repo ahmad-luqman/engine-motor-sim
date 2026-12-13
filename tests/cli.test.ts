@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
@@ -221,4 +224,31 @@ test("each operating map exports the same cells as individual CLI points", () =>
     }
   }
   assert.equal(run("map", "prop").status, 1);
+});
+
+test("validate compares supplied observations against held-out operating speeds", () => {
+  const dir = mkdtempSync(join(tmpdir(), "torquelab-csv-"));
+  try {
+    const path = join(dir, "data.csv");
+    writeFileSync(
+      path,
+      [
+        "machine,rpm,throttle_pct,power_kW,conditions,source,split",
+        "i4,2400,65,24,25 °C,Synthetic,fit",
+        "i4,3600,65,39,25 °C,Synthetic,test",
+      ].join("\n"),
+    );
+    const file = "measurements=" + path;
+    const res = run("validate", "i4", file, "metric=power_kW");
+    assert.equal(res.status, 0, res.stderr);
+    const report = JSON.parse(res.stdout);
+    const expected = JSON.parse(run("point", "i4", "rpm=3600").stdout);
+    assert.equal(report.rows[1].prediction, expected.power / 1000);
+    assert.equal(report.test, 1);
+    assert.equal(report.unit, "kW");
+    assert.match(run("validate", "i4", file).stderr, /columns/);
+    assert.match(run("validate", "i4", "metric=bad", file).stderr, /Choose/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

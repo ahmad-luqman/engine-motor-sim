@@ -18,6 +18,7 @@ import {
 import { roadDefaults } from "./sim/roadPlan";
 import { roadExplanation, type RoadRun } from "./sim/road";
 import { clamp } from "./sim/common";
+import { Measurements } from "./measurements";
 import { MapPlot, numberText } from "./mapPlot";
 import { Range } from "./range";
 import { useBatch } from "./useBatch";
@@ -332,28 +333,46 @@ export function MapLab({ input, change, open, exit, share }: Props) {
           {status}
           {result && (
             <>
-              <MapPlot
-                grid={result.grid}
-                index={index}
-                select={select}
+              <Measurements
+                key={metric}
+                m={m}
+                p={p}
+                winding={result.grid.winding}
                 metric={metric}
                 torque={torque}
-                lines={lines}
-                drive={result.drive}
-              />
-              <p>
-                Pick a sample on the grid, or move the two sliders. Open the
-                selected point on the bench to inspect it in 3D.
-              </p>
-              {result.drive && (
-                <DriveSummary run={result.drive} select={select} xMax={x.max} />
-              )}
-              {m.kind === "marine" && (
-                <p>
-                  Net power deducts feed-pump work from gross shaft output.
-                  Steam use is a mass rate.
-                </p>
-              )}
+              >
+                {(observations) => (
+                  <>
+                    <MapPlot
+                      observations={observations}
+                      grid={result.grid}
+                      index={index}
+                      select={select}
+                      metric={metric}
+                      torque={torque}
+                      lines={lines}
+                      drive={result.drive}
+                    />
+                    <p>
+                      Pick a sample on the grid, or move the two sliders. Open
+                      the selected point on the bench to inspect it in 3D.
+                    </p>
+                    {result.drive && (
+                      <DriveSummary
+                        run={result.drive}
+                        select={select}
+                        xMax={x.max}
+                      />
+                    )}
+                    {m.kind === "marine" && (
+                      <p>
+                        Net power deducts feed-pump work from gross shaft
+                        output. Steam use is a mass rate.
+                      </p>
+                    )}
+                  </>
+                )}
+              </Measurements>
             </>
           )}
         </div>
