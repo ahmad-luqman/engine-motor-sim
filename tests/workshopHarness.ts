@@ -52,6 +52,12 @@ export function verifyBench(b: Bench) {
       for (const plot of plots) {
         const xs = plot.lines[0].points.map((v) => v.x);
         assert.ok(xs.length >= 2 && xs.at(-1)! > xs[0], `${at}: ${plot.title}`);
+        // Labels become CSV column headers.
+        assert.doesNotMatch(
+          [plot.axis, plot.unit, ...plot.lines.map((l) => l.label)].join(""),
+          /,/,
+          `${at}: ${plot.title} has a comma in a label`,
+        );
         for (const l of plot.lines) {
           assert.equal(l.points.length, xs.length, `${at}: ${l.label}`);
           l.points.forEach((v, i) => {

@@ -329,7 +329,7 @@ export const windTurbine: Bench = {
           },
           {
             // Cropped at twice the rating so the rotor's curve stays legible.
-            label: "Betz, cropped",
+            label: "Betz cropped",
             points: winds.map((x) => ({
               x,
               y:
