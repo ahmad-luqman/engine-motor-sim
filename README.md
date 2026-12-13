@@ -15,7 +15,7 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite, usually [localhost:5173](http://localhost:5173). WebGL 2 renders the assemblies. The calculations also run headlessly. All models, fonts, and sounds are local. No service, account or API key is required. A production build also registers a service worker, so a served copy of `dist/` reopens offline after one visit.
+Open the URL printed by Vite, usually [localhost:5173](http://localhost:5173). WebGL 2 renders the assemblies. The calculations also run headlessly. All models, fonts, and sounds are local. No service, account or API key is required. A production build also registers a service worker, so a served copy of `dist/` reopens offline after one visit. A newer build takes over once every tab of the old one has closed.
 
 ## Choose a machine
 
