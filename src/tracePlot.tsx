@@ -167,7 +167,7 @@ export function TracePlot({
         fontFamily="monospace"
         fontSize="11"
         fill="#b7c0ce"
-        style={{ height }}
+        style={axisBelow ? { height } : undefined}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
           seek(e.clientX);
