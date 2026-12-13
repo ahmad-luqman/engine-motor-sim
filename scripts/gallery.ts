@@ -41,6 +41,7 @@ const scenes: [string, string, string?, ...string[]][] = [
   ["sail", "sail", "Particles"],
   ["rockets", "liquid", "", "Compare rockets"],
   ["gas-lab", "liquid", "", "Gas lab"],
+  ["workshop", "lab/centrifugal-pump?v=1&speed=1080"],
 ];
 await withChrome(async (browser, base) => {
   const page = await browser.newPage({
@@ -65,7 +66,7 @@ await withChrome(async (browser, base) => {
       // Shared experiments start paused. Wait for the batch results as
       // well as the regular interface before capturing a road run or map.
       await page
-        .locator(".means,.currentDiagram,.runResults,.mapPlot")
+        .locator(".means,.currentDiagram,.runResults,.mapPlot,.schematic")
         .first()
         .waitFor();
       if (name === "road") {
