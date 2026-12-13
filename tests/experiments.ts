@@ -344,6 +344,14 @@ await withChrome(async (browser, base) => {
   await page.locator(".runResults").waitFor();
   assert.equal(await download(() => title("Download road CSV").click()), after);
   assert.equal(await referenceCSV(), original);
+  await page.setViewportSize({ width: 320, height: 720 });
+  await check();
+  const clearance = await title("Export road replay").evaluate(
+    (el) =>
+      el.getBoundingClientRect().left -
+      document.querySelector(".machine")!.getBoundingClientRect().right,
+  );
+  assert.ok(clearance >= 4, "Road export overlaps the machine selector");
   await page.setViewportSize({ width: 360, height: 812 });
   await check();
   await button("View map").click();

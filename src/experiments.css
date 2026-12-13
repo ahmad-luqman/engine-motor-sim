@@ -578,6 +578,14 @@
   .work.trialWorkspace {
     display: block;
   }
+  .trialWorkspace:has(.roadSide) .machine {
+    /* Leave the replay and both CSV controls accessible on small phones. */
+    max-width: calc(100% - 174px);
+  }
+  .trialWorkspace .machine small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   .trialPage .pageBody {
     padding: 15px 12px;
   }
