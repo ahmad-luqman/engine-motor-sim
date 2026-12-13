@@ -1,8 +1,8 @@
 # TorqueLab
 
-Explore 36 machines and propulsion exhibits on a live 3D test bench. Follow steam through three expansion stages, cut fuel to one cylinder, probe a motor’s magnetic field, inspect a turbofan’s bypass stream or measure the force of sunlight on a sail. The browser and command line share the same numerical models.
+Explore 36 machines and propulsion exhibits on a live 3D test bench. Follow steam through three expansion stages, cut fuel to one cylinder, probe a motor’s magnetic field, inspect a turbofan’s bypass stream or measure the force of sunlight on a sail. The browser and command line share the same numerical models. The [Workshop](#workshop) adds 55 benches, from a centrifugal pump to an electrodynamic tether, each with an animated cross-section and live physics checks.
 
-[Steam engines](docs/STEAM.md) · [Spacecraft and chemistry](docs/SPACE.md) · [Heat and materials](docs/MATERIALS.md) · [Physics and assumptions](docs/PHYSICS.md) · [Roadmap](docs/ROADMAP.md) · [Examples and implementation plan](docs/IMPLEMENTATION.md)
+[Steam engines](docs/STEAM.md) · [Spacecraft and chemistry](docs/SPACE.md) · [Heat and materials](docs/MATERIALS.md) · [Physics and assumptions](docs/PHYSICS.md) · [Roadmap](docs/ROADMAP.md) · [Examples and implementation plan](docs/IMPLEMENTATION.md) · [Writing a bench](docs/WORKSHOP.md)
 
 ![Inline-4 cutaway with cycle traces and adjustable operating point](docs/bench.jpg)
 
@@ -15,7 +15,7 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite, usually [localhost:5173](http://localhost:5173). WebGL 2 renders the assemblies. The calculations also run headlessly. All models, fonts, and sounds are local. No service, account or API key is required.
+Open the URL printed by Vite, usually [localhost:5173](http://localhost:5173). WebGL 2 renders the assemblies. The calculations also run headlessly. All models, fonts, and sounds are local. No service, account or API key is required. A production build also registers a service worker, so a served copy of `dist/` reopens offline after one visit.
 
 ## Choose a machine
 
@@ -32,7 +32,7 @@ Click the machine name in the upper left and filter by family, or search by name
 | Electric | `dc`, `bldc`, `pmsm`, `induction` | Supply, current limit, resistance, inductance, pole pairs, cooling, frequency where applicable |
 | Aviation | `fan`, `jet`, `prop`, `tp`, `ts`, `ram` | High-bypass turbofan, turbojet, piston propeller, turboprop, turboshaft and ramjet |
 
-For possible additions, browse [25 future machine experiments and their sources](docs/FUTURE-MACHINES.md).
+The [future machine survey](docs/FUTURE-MACHINES.md) proposed 25 more machines. They are built as [Workshop benches](#workshop) and stay out of this picker.
 
 **Build engine** in the machine picker creates a custom inline, flat or V engine. Choose ignition, cylinder count, firing order and dimensions. The V layout allows a variable bank angle. Odd and even numbers identify alternating banks. Set each cylinder number once. Independent crank throws permit even firing with arbitrary orders. The builder does not check mechanical interference, balance or manufacturability.
 
@@ -42,7 +42,7 @@ For possible additions, browse [25 future machine experiments and their sources]
 
 Use **Cutaway**, **Assembled** and **Exploded** to change the assembly. Drag to orbit, scroll or pinch to zoom, and click a part for its purpose and available operating readings. Part labels follow the mechanism. Select an intake or exhaust runner to see its local pressure and temperature, then open that cylinder’s flow plot from the part card. On desktop, use the camera button to save a transparent PNG. On phones, scroll below the gauges for the control panel.
 
-The sun button opens **Lighting and quality**. Try Studio, Daylight and Rim light, then change exposure and light direction. High and Ultra use multisampling and depth-based occlusion. Fast reduces resolution, shadow cost and post-processing. Models use local geometry, metal finishes and procedural gas shaders.
+The sun button opens **Lighting and quality**. Try Studio, Daylight and Rim light, then change exposure and light direction. High and Ultra use multisampling and depth-based occlusion. Fast reduces resolution, shadow cost and post-processing. **Section plane** cuts the assembly across X, Y or Z at a position you drag. Models use local geometry, metal finishes and procedural gas shaders.
 
 The speed selector scales visual motion. The power model, material state and history use operating time. Pause to scrub the shaft or pump phase. Space exhibits have particle controls and silent playback. Restart resets the running state, heat history and traces at the current settings.
 
@@ -115,6 +115,33 @@ Choose [PM synchronous](http://localhost:5173/#pmsm) or [AC induction](http://lo
 
 In **Explore field**, drag the white probe around the [air gap map](docs/field.jpg). Use **Hold sample** to freeze the field and compare radii. CSV exports a 360-point ring at the selected radius. The 3D arcs show polarity and phase. The probe computes an idealized excitation field. Equivalent motor circuits determine shaft torque.
 
+## Workshop
+
+![Centrifugal pump bench with its cross-section, pump and system curves, readings and physics checks](docs/workshop.jpg)
+
+Open **Experiments → Workshop** or go to [`#lab`](http://localhost:5173/#lab). Each bench asks one question. It answers with an animated cross-section, up to three plots, a set of readings and a list of physics checks evaluated at the current settings. Search by name or browse the seven families.
+
+| Family | Benches |
+| --- | --- |
+| Pumps | Centrifugal, external gear, axial piston, peristaltic, Archimedes screw, hydraulic ram |
+| Turbines and compressors | Pelton, cross-flow, Francis, Kaplan, wind, Wells, scroll compressor |
+| Motors and drives | Universal, capacitor-start, wound-field synchronous, ultrasonic, hydraulic, vane air, salient PM, air-gap shear, switched reluctance, stepper, axial-flux, linear |
+| Heat engines and cycles | Extended expansion, variable compression, five-cylinder radial, two-stroke, opposed piston, Stirling linkages, free piston, boost response, valve timing, recuperated microturbine, thermoacoustic engine, heat pump, cryocooler |
+| Propulsion | Propeller test stand, waterjet, cycloidal propeller, rotor sail, flapping wing, electrodynamic tether, turbofan spool response |
+| Power systems | Governor and mill load, marine propeller load, clearance volume, boiler storage, turbine generator, assist and regeneration, combined cycle, energy and exergy, satellite in eclipse |
+| Diagnosis | Mystery fault |
+
+Try these first.
+
+- On the [centrifugal pump](http://localhost:5173/#lab/centrifugal-pump?v=1&speed=1080), 1,080 rpm with the valve open delivers 6.45 L/s for 464 W in the water. Return to 1,440 rpm and close the valve to the same flow. The valve then dissipates 443 W.
+- On the [propeller test stand](http://localhost:5173/#lab/propeller-stand?v=1), step along the reserved 5,010 rpm wind-tunnel run. At J = 0.353 the two reference runs predict 55.32% efficiency against 56.6% measured.
+- On the [hydraulic ram](http://localhost:5173/#lab/hydraulic-ram?v=1), a 2 m fall lifts 6% of the stream 20 m. Follow the other 94% out of the waste valve.
+- On the [extended-expansion linkage](http://localhost:5173/#lab/exlink?v=1), overlay two crank revolutions and compare the 110 cm³ intake stroke with the 163 cm³ expansion stroke.
+
+**Copy link** writes every control into a `#lab/<id>?v=1&…` link. Shared links open paused. **Embed** copies an `<iframe>` for the same settings without the header and index. Press play or drag **Cycle phase** to move the cross-section. Each plot exports SVG and CSV. Where a bench builds on a preset, a link below the checks opens that machine in 3D.
+
+A bench is a reduced-order model with a 2D diagram. Constants are assumed unless the bench cites a source, and its **Limits** list what the model leaves out. Most checks compare one route through the physics against another. A few benches also reproduce [fetched public figures](docs/IMPLEMENTATION.md#workshop-plan), among them the propeller stand, the water-vapour heat pump and the Archimedes screw. [Writing a bench](docs/WORKSHOP.md) describes the contract.
+
 ## More experiments
 
 1. **See the work per cycle.** Open Inline-4 and pause. Scrub the shaft to 360°, then step through expansion. Open **Details** and switch between pressure, temperature, torque and the pressure–volume loop. The enclosed area measures indicated work per chamber.
@@ -171,6 +198,10 @@ npm run --silent bench -- cycle marine stage=3 rpm=90 > indicator.csv
 npm run --silent bench -- molecules liquid sampleTemp=850 > molecules.csv
 npm run --silent bench -- point ion distance=2
 npm run --silent bench -- sweep sail tilt=20 > sail.csv
+npm run --silent bench -- controls hydraulic-ram
+npm run --silent bench -- point centrifugal-pump speed=1080
+npm run --silent bench -- sweep propeller-stand plot=1 > held-out-run.csv
+npm run --silent bench -- link centrifugal-pump speed=1080
 ```
 
 Replace an ID with an exported setup file ending in `.json` or a quoted experiment link. The `link` command prints a URL fragment. Version `v=1` uses frozen defaults `d=1` and explicit overrides. The `controls` command lists units and slider increments. For example, `boost=1.2` means 1.2 bar and `boost=120` exceeds the 1.5 bar limit. Exact fan map speeds and four-stroke cruise throttles can fall between slider steps. The optional `crown` parameter sets the initial piston temperature in °C for a four-stroke bench point, run or soak. A comparison uses the same `rpm` and `angle` for both setups. The `b.` keys override the second machine's own defaults. Single-point commands use run A. The optional `rpm` override applies to shaft `point`, `cycle`, `flow`, `field`, `orders`, `balance`, `drive`, `soak` and `run` commands. The PM-only `drive` sweep includes this speed as an extra sample if needed. In `run`, it holds mean speed instead of applying a brake. For aviation, use `mach` and the available governor settings. The `run` command records five seconds starting at the initial operating point. A piston `cut` mask uses bit zero for cylinder 1. For example, `cut=5` disables cylinders 1 and 3.
@@ -184,6 +215,7 @@ Replace an ID with an exported setup file ending in `.json` or a quoted experime
 - Field CSV uses a depth of 0% at the rotor and 100% at the stator. Phase is mechanical field angle in degrees. Defaults are 50% depth and 0°. The brushed DC field is fixed.
 - The Newcomen pump uses `rate` in cycles/min, a timed cycle and a pump-specific sweep. Rotating steam engines use `rpm`. The marine indicator accepts `stage=1`, `2` or `3`. The `boiling` command gives 201 states at fixed pressure.
 - Space sweeps use sample temperature or solar distance. The `molecules` CSV gives density per m/s and cumulative percentages for all three gases. A panel soak follows power absorbed and radiated.
+- Workshop bench IDs from `list` work with `controls`, `point`, `sweep` and `link`. A point prints the readings, every physics check with its evidence, and the limits. A sweep prints one plot as CSV. Choose it with `plot=1`, `2` or `3`. A quoted `#lab/…` link can replace the ID.
 - History CSV headers include units. A snapshot contains up to one minute sampled at up to 20 Hz of simulated time.
 
 ## Verify and build
@@ -196,7 +228,7 @@ npm run preview
 npm run test:browser
 ```
 
-The browser suite starts its own Vite server. It uses installed Google Chrome by default. To use Playwright Chromium, run `npx playwright install chromium` followed by `CHROME_CHANNEL=chromium npm run test:browser`. Run `npm run check` for types, numerical tests, a production build and browser workflows against the packaged app, including direct links under `/engine-motor-sim/`. Use `npm run test:browser -- --dist` to repeat the packaged checks without rebuilding. Run `npm run test:experiments -- --dist --subpath` for the shared experiments alone. Run `npm run test:framing -- --dist` for 640 pixel-boundary checks across all presets, assembly views and four viewport sizes, including steam linkages and shared experiments. Use `npm run gallery -- --dist` to regenerate the guide screenshots. Serve `dist/` over HTTP for a static installation.
+The browser suite starts its own Vite server. It uses installed Google Chrome by default. To use Playwright Chromium, run `npx playwright install chromium` followed by `CHROME_CHANNEL=chromium npm run test:browser`. Run `npm run check` for types, numerical tests, a production build and browser workflows against the packaged app, including direct links under `/engine-motor-sim/`. Use `npm run test:browser -- --dist` to repeat the packaged checks without rebuilding. Run `npm run test:experiments -- --dist --subpath` for the shared experiments alone. Run `npm run test:workshop` to open every Workshop bench, with `--only=id,id` for a subset and `--shots=DIR` for screenshots. Run `npm run test:offline -- --dist --subpath` to reload the packaged app with the network off. Run `npm run test:framing -- --dist` for 640 pixel-boundary checks across all presets, assembly views and four viewport sizes, including steam linkages and shared experiments. Use `npm run gallery -- --dist` to regenerate the guide screenshots. Serve `dist/` over HTTP for a static installation.
 
 See [the physics notes](docs/PHYSICS.md) for equations, units, reference values and limits. See [the materials guide](docs/MATERIALS.md) for property tables and heat-transfer checks. These are educational reduced-order simulations. Parameters and illustrations are generic and have not been calibrated against a particular production machine.
 
@@ -207,6 +239,7 @@ See [the physics notes](docs/PHYSICS.md) for equations, units, reference values 
 - `src/main.tsx`, `widgets.tsx`, `builder.tsx`, `instruments.tsx` and `pages.tsx` implement the interface.
 - `src/science.tsx`, `flowLab.tsx`, `fieldLab.tsx`, `steamLab.tsx`, `pumpLab.tsx`, `spaceLab.tsx` and `materialLab.tsx` implement the inspectors, comparisons and probes.
 - `src/experimentControls.tsx` opens the five experiments. `src/firingLab.tsx`, `balanceLab.tsx`, `roadLab.tsx`, `mapLab.tsx` and `driveLab.tsx` provide the controls and plots. `src/sim/registry.ts` describes the operating axes and supported experiments.
+- `src/sim/workshop/` holds the Workshop. `benches/` has one headless file per bench, `slices/` orders them and `index.ts` reads and writes `#lab` links. `src/workshop.tsx` draws the page.
 - `src/audio.ts` synthesizes exhaust harmonics, steam pulses, airflow noise and motor tones.
 - `scripts/bench.ts` and `tests/` exercise the models independently of the renderer.
 
