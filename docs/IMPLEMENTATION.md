@@ -44,13 +44,13 @@ A bench is one headless module in [`src/sim/workshop/benches`](../src/sim/worksh
 | 8. Systems and cycles | [Turbine generator](http://localhost:5173/#lab/turbine-generator?v=1) · [assist and regeneration](http://localhost:5173/#lab/hybrid-assist-regen?v=1) · [combined cycle](http://localhost:5173/#lab/combined-cycle?v=1) · [recuperated microturbine](http://localhost:5173/#lab/recuperated-microturbine?v=1) · [thermoacoustic engine](http://localhost:5173/#lab/thermoacoustic-engine?v=1) · [heat pump](http://localhost:5173/#lab/heat-pump?v=1) · [cryocooler](http://localhost:5173/#lab/cryocooler?v=1) · [energy and exergy](http://localhost:5173/#lab/energy-exergy?v=1) · [mystery fault](http://localhost:5173/#lab/mystery-fault?v=1) | Done |
 | 9. App features | Embedding, offline use and a movable section plane. Synchronized dual 3D views are not started. | Done except dual views |
 
-**What a passing check establishes.** Every bench's checks pass at both ends of every control. A check compares two routes through the same model, such as shaft power against itemised losses. It does not compare the model with a real machine. Four benches go further and reproduce fetched public figures.
+**What a passing check establishes.** Every bench's checks pass at both ends of every control. Most checks compare two routes through the same model, such as shaft power against itemised losses. A few are identities of the model, and their detail text says so. None compares the model with a real machine. Four benches go further and reproduce fetched public figures.
 
 | Bench | Published figure reproduced |
 | --- | --- |
 | [Propeller test stand](http://localhost:5173/#lab/propeller-stand?v=1) | The survey's [held-out wind-tunnel run](FUTURE-MACHINES.md#predict-a-wind-tunnel-run): 55.32% predicted against 56.6% measured at J = 0.353, and the three root mean square errors. The four [Illinois tables](../src/sim/workshop/data/apc-sf-9x3.8.ts) are stored verbatim. |
 | [Water-vapour heat pump](http://localhost:5173/#lab/heat-pump?v=1) | All ten entries of the recompression table in a [US DOE steam tip sheet](https://www.energy.gov/sites/prod/files/2014/05/f16/steam11_waste_steam.pdf), within 0.15 Btu/lb. |
-| [Archimedes screw](http://localhost:5173/#lab/archimedes-screw?v=1) | Two pocket volumes from the [Caltech report](https://authors.library.caltech.edu/records/y9skc-3z683) the survey links: 0.1703 of the channel and 0.0460 m³. |
+| [Archimedes screw](http://localhost:5173/#lab/archimedes-screw?v=1) | Two pocket volumes from the [Caltech report](https://authors.library.caltech.edu/records/y9skc-3z683) the survey links: 0.1703 × πR² × pitch ÷ blades for the worked example, and 0.0460 m³ for a second geometry. |
 | [Hydraulic ram](http://localhost:5173/#lab/hydraulic-ram?v=1) | The worked example on the [NC State page](https://content.ces.ncsu.edu/hydraulic-ram-pumps): 2,880 gallons a day. Efficiency is an input, so this checks the definition and the units. |
 
 **What stays open.**
@@ -60,7 +60,7 @@ A bench is one headless module in [`src/sim/workshop/benches`](../src/sim/worksh
 - **Calibration.** No pump, turbine or motor bench is fitted to a measured record. The [Wilo pump records](FUTURE-MACHINES.md#same-flow-different-pump-power) remain a candidate.
 - **Solver gaps found on the way.** The PM solver applies no voltage limit at negative throttle, so the regeneration bench reduces its own command. The turbofan model has no static sea-level point below about 87% throttle, so the spool bench compares static and cruise thrust at full throttle. Both solvers are unchanged.
 - **A stable solver API, model exports and external integrations** still need their own proposals.
-- **One download for all benches.** The Workshop loads as a single lazy chunk of about 600 kB, or 212 kB compressed. The 3D app does not load it. Splitting it per family would need the index to stop importing every solver.
+- **One download for all benches.** The Workshop loads as a single lazy chunk of about 600 kB, or 212 kB compressed. The 3D app does not import it, though the service worker caches it for offline use. Splitting it per family would need the index to stop importing every solver.
 
 **Three decisions stay with the maintainer.** Choosing a license, enabling public hosting and claiming a knock limit are outside this plan.
 
