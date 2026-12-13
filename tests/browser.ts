@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { withChrome } from "../scripts/chrome";
+import { actionTimeout, withChrome } from "../scripts/chrome";
 import { strict as assert } from "node:assert";
 import { machines, space, steamEngine } from "../src/sim/catalog";
 await withChrome(async (browser, base) => {
@@ -11,10 +11,16 @@ await withChrome(async (browser, base) => {
   page.on("console", (e) => {
     if (e.type() === "error") errors.push(e.text());
   });
+  page.setDefaultTimeout(actionTimeout);
   await page.goto(base);
-  page.setDefaultTimeout(12000);
   const click = async (s: string) => page.locator(s).first().click();
   const title = async (s: string) => click('[title="' + s + '"]');
+  // A keyboard activation can stop live WebGL rendering without waiting
+  // for the scroll and mouse hit tests of a pointer click.
+  const pause = async () => {
+    await page.getByTitle("Pause", { exact: true }).press("Enter");
+    await page.getByTitle("Play", { exact: true }).waitFor();
+  };
   const nav = async (name: string) =>
     page.getByRole("navigation").getByText(name).click();
   const text = async (s: string) => page.locator(s).first().innerText();
@@ -36,7 +42,7 @@ await withChrome(async (browser, base) => {
     assert.deepEqual(errors, []);
   };
   await page.locator("canvas").waitFor();
-  await title("Pause");
+  await pause();
   await check();
   const slider = page.locator('[aria-label="Shaft angle"]');
   await slider.focus();
@@ -148,7 +154,7 @@ await withChrome(async (browser, base) => {
   await click("form button");
   await title("Close");
   await page.reload();
-  await title("Pause");
+  await pause();
   await click(".saved");
   assert.match(await text("dialog"), /Reference/);
   await click(".savedList div button");
@@ -198,6 +204,7 @@ await withChrome(async (browser, base) => {
     assert.ok(header.includes(column), column);
   await title("Close");
   await title("Play");
+  await pause();
   await click(".machine");
   await page.getByText("Build engine", { exact: true }).click();
   await page.locator(".builder select").first().selectOption("V");

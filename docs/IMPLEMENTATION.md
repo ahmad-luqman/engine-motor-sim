@@ -33,6 +33,8 @@ npm run check
 npm run test:framing -- --dist
 ```
 
+On Linux runners without a GPU, the workflow sets `LIBGL_ALWAYS_SOFTWARE=1` and runs both npm commands under `xvfb-run -a`. This gives Chromium a virtual display and Mesa software rendering. The tests use the same production app, graphics settings and camera checks.
+
 The [browser tests](../tests/experiments.ts) load the packaged app under `/engine-motor-sim/`. They cover keyboard and narrow-screen interactions, links, saved experiments, chart exports, worker cancellation, the two road CSVs after replay and precise map selections. The [CLI tests](../tests/cli.test.ts) check the same reference points without a renderer. The [framing suite](../tests/framing.ts) checks 640 camera positions, including the shared experiments and all 36 presets.
 
 The results above are predictions under the [model assumptions](PHYSICS.md). The [measurement tests](../tests/measurements.test.ts) use synthetic data to check the import, fit and held-out errors. An independent dataset is needed to assess physical accuracy. Public hosting, a distribution license and additional machine families remain separate decisions.

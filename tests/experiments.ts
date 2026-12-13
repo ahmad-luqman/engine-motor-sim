@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { readFile } from "node:fs/promises";
-import { withChrome } from "../scripts/chrome";
+import { actionTimeout, withChrome } from "../scripts/chrome";
 import { getMachine, machines } from "../src/sim/catalog";
 import {
   decodeExperiment,
@@ -18,7 +18,7 @@ await withChrome(async (browser, base) => {
     viewport: { width: 1280, height: 820 },
   });
   const errors: string[] = [];
-  page.setDefaultTimeout(10000);
+  page.setDefaultTimeout(actionTimeout);
   page.on("pageerror", (err) => errors.push(err.message));
   page.on("console", (msg) => {
     if (msg.type() === "error") errors.push(msg.text());
@@ -164,7 +164,7 @@ await withChrome(async (browser, base) => {
     .first()
     .filter({ hasNotText: "3,600" })
     .waitFor();
-  await title("Pause").click();
+  await title("Pause").press("Enter");
   await button("Hold speed").click();
   await title("Edit Imposed speed").click();
   await page.locator('input[type="number"]').fill("3600");

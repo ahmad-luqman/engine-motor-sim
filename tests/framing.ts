@@ -1,12 +1,13 @@
 import { strict as assert } from "node:assert";
 import { firingExample } from "../src/sim/experiment";
 import { machines } from "../src/sim/catalog";
-import { withChrome } from "../scripts/chrome";
+import { actionTimeout, withChrome } from "../scripts/chrome";
 
 // Read back the alpha channel instead of comparing GPU-dependent colors.
 // The production canvas can discard its framebuffer at the end of a frame.
 await withChrome(async (browser, base) => {
   const page = await browser.newPage();
+  page.setDefaultTimeout(actionTimeout);
   await page.addInitScript(() => {
     HTMLCanvasElement.prototype.getContext = new Proxy(
       HTMLCanvasElement.prototype.getContext,
@@ -19,8 +20,9 @@ await withChrome(async (browser, base) => {
       },
     );
   });
-  await page.goto(base);
-  await page.locator('[title="Pause"]').click();
+  // Start paused so the first camera measurement has no live frames queued.
+  await page.goto(base + "#i4?v=1&d=1");
+  await page.getByTitle("Play", { exact: true }).waitFor();
   const capture = () =>
     page.evaluate(async () => {
       await new Promise<void>((done) =>
