@@ -792,7 +792,7 @@ function lessons({ m, p, f }: Props): Lesson[] {
           ? [
               "Field-oriented drive",
               "τ = 3/2 × pole pairs × ψ × iq",
-              "A surface permanent magnet rotor follows a synchronous field. The controller commands q-axis current with zero d-axis current. Bus voltage limits the current available at high speed. No field weakening is assumed.",
+              "With a surface magnet rotor, q-axis current sets electromagnetic torque. The default drive uses zero d-axis current. Choose Field weakening to introduce negative d-axis current at the voltage limit. This frees voltage for torque at high speed and uses some of the current budget.",
             ]
           : [
               "Electromagnetic torque",

@@ -151,14 +151,30 @@ For permanent magnets, the model uses a 4 mm magnet, equal magnet and gap areas,
 The same factor scales PMSM flux linkage ψ. The reference field is the NdFeB value at 20°C with a 0.8 mm gap. The model excludes irreversible demagnetization, core loss, saturation, inverter switching and protection logic.
 
 - **Brushed DC and BLDC** use the averaged law τ = ki and back EMF kω in SI. Target current is clipped between zero and the current limit. It relaxes exponentially with time constant L/R. The BLDC parameter k includes the effects of winding and pole configuration. Electronic commutation is averaged. See the [University of Michigan motor model](https://ctms.engin.umich.edu/CTMS/index.php?example=MotorSpeed&section=SystemModeling).
-- **PMSM** assumes a surface magnet rotor, zero d-axis current and no field weakening. With pole-pair count p and flux linkage ψ, τ = 1.5pψiq. The controller limits iq using (Riq + pωψ)² + (pωLiq)² ≤ Vdc²/3. See [MathWorks on PMSM torque](https://www.mathworks.com/help/simscape-electrical/ref/pmsmtorqueestimator.html).
+- **PMSM** assumes a surface magnet rotor with equal axis inductances. With pole-pair count p and flux linkage ψ, τ = 1.5pψiq. The default controller uses zero d-axis current. The optional [field weakening controller](#pm-field-weakening) trades some of the phase current budget for additional voltage margin. See [MathWorks on PMSM torque](https://www.mathworks.com/help/simscape-electrical/ref/pmsmtorqueestimator.html).
 - **Induction** uses a balanced three-phase series equivalent circuit. Synchronous speed is ωs = 2πf/p and slip s = 1 − ω/ωs. Phase current magnitude is Vphase |s| / hypot(Rs s + Rr, 2πfLs), where L is the leakage inductance and the final s multiplies L. Air-gap power is 3I²Rr/s and torque is air-gap power divided by ωs. The zero-slip limit is explicit. Negative slip produces braking torque. Electrical export also requires overcoming losses. See [the simplified induction circuit](https://www.mathworks.com/help/simscape-electrical/ref/simplifiedinductionmotor.html).
 
 The power display uses the instantaneous resistive and mechanical balance, excluding the derivative of stored magnetic energy. Viscous drag is proportional to shaft speed. Under electrical generation, efficiency uses exported electrical power divided by mechanical input.
 
+### PM field weakening
+
+The rotating d-axis follows magnet flux. Positive q-axis current produces torque. With mechanical angular speed ω, electrical reactance X = pωL and magnet EMF E = pωψ, the steady equations for peak phase quantities are
+
+    vd = R id − X iq                    vq = R iq + X id + E
+    id² + iq² ≤ Imax²                   vd² + vq² ≤ Vdc²/3
+    winding loss = 1.5 R (id² + iq²)    stored energy = 0.75 L (id² + iq²)
+
+Completing the voltage square with A = R² + X² gives a circle in the current plane. Its center is (−XE/A, −RE/A) and its radius is Vdc/√(3A). The current circle has radius Imax and is centered at zero. See [MathWorks on PMSM constraint curves](https://www.mathworks.com/help/mcb/ug/pmsm-characteristics-constraint-curves.html). The single inductance precludes saliency and reluctance torque.
+
+Base speed is where the requested q current at zero d current first reaches the voltage limit. It is zero if the resistive drop alone reaches that limit. With `weakening=1`, the solver seeks the largest nonnegative iq up to the command that fits both circles. For each candidate it uses the least-negative feasible id. The right edge of the voltage disk moves left as iq rises, so bisection locates the last feasible q. No extra d current is used below base speed. If even zero q cannot be regulated, the model opens the drive, reports the open-circuit EMF and leaves only viscous shaft drag. A zero steady command also opens the drive.
+
+At the stock 65% command and 25 °C windings the transition is near 5,944 rpm. At 8,000 rpm the solution is about −113.4 A on d and 182 A on q, with 68.57 N·m after drag. `bench drive pmsm` compares both controllers over the same sweep. The two `controlled` flags distinguish powered operation from open circuit. Signed shaft readings include drag even when unpowered.
+
+The live bench relaxes q current with time constant L/R and clips it to the feasible range. The d-axis allocation is instantaneous. The plotted voltage is a steady requirement. It omits inductive slew voltage, switching, regulator dynamics and any uncontrolled rectification beyond the voltage boundary. Heating uses both axes. The separate magnet excitation probe omits armature reaction.
+
 ### Excitation and the field probe
 
-The phase display uses 120° block commutation on a BLDC and balanced sinusoidal q-axis currents on a PMSM. The induction current follows the series-circuit impedance angle. Its phase waveform uses peak current √2 times RMS. Induction excitation advances independently at 60f/p rpm. The induction field estimate uses B = Vphase/(4.44 f K) for an assumed sinusoidal effective winding area K = 1.1 m²·turn. Rotor EMF is |s| Vphase referred to the stator. This field estimate is separate from the torque calculation. See [Faraday’s law](https://hyperphysics.phy-astr.gsu.edu/hbase/electric/farlaw.html).
+The phase display uses 120° block commutation on a BLDC and balanced sinusoidal currents on a PMSM. For electrical angle θ the first phase is id cos θ − iq sin θ. The other phases are displaced by 120° and 240°. The induction current follows the series-circuit impedance angle. Its phase waveform uses peak current √2 times RMS. Induction excitation advances independently at 60f/p rpm. The induction field estimate uses B = Vphase/(4.44 f K) for an assumed sinusoidal effective winding area K = 1.1 m²·turn. Rotor EMF is |s| Vphase referred to the stator. This field estimate is separate from the torque calculation. See [Faraday’s law](https://hyperphysics.phy-astr.gsu.edu/hbase/electric/farlaw.html).
 
 **Explore field** solves one source-free cylindrical harmonic of the excitation field in a smooth annular gap. The rotor radius is 50 mm and the induction gap is fixed at 0.8 mm. Let rm be the mean radius, rp the passive iron radius, φ the field angle and p the number of pole pairs. B₀ is the signed radial fundamental at mid-gap, positive for a rotor source and negative for a stator source. The outer source applies to brushed DC and induction. The inner source applies to BLDC and PMSM. For an axial vector potential,
 

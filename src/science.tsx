@@ -188,7 +188,7 @@ function Phases({ m, p, f, probe }: Data & { probe: () => void }) {
     ac = m.kind === "induction",
     block = m.kind === "bldc";
   const at = (a: number) =>
-    phaseCurrents(m, p, a, r.current, B.slip, B.resistance);
+    phaseCurrents(m, p, a, r.current, B.slip, B.resistance, B.drive);
   const current = at(f.fieldAngle);
   const peaks = Math.max(0.01, r.current * (ac ? Math.SQRT2 : 1));
   const phase = mod(f.fieldAngle * (p.pairs || 1), 360);
@@ -208,7 +208,7 @@ function Phases({ m, p, f, probe }: Data & { probe: () => void }) {
           ? "Phase current RMS"
           : block
             ? "DC link current"
-            : "q-axis current",
+            : "Phase current peak",
       r.current,
       "A",
       2,
@@ -217,6 +217,14 @@ function Phases({ m, p, f, probe }: Data & { probe: () => void }) {
     ["Reactance", B.reactance, "Ω", 3],
     ["Resistive heating", r.heat, "W"],
   ];
+  if (B.drive)
+    data.splice(
+      6,
+      0,
+      ["d-axis current", B.drive.id_A, "A", 2],
+      ["q-axis current", B.drive.iq_A, "A", 2],
+      ["Phase voltage peak", B.drive.phase_V, "V", 1],
+    );
   if (ac)
     data.splice(
       4,
@@ -295,7 +303,7 @@ function Phases({ m, p, f, probe }: Data & { probe: () => void }) {
             : "The magnet field follows the rotor. " +
               (block
                 ? "Traces use ideal six-step commutation."
-                : "A sinusoidal q-axis command gives balanced phase currents.")}{" "}
+                : "The d and q currents set the phase traces. The gap probe shows magnet excitation alone.")}{" "}
         Field lines show a pole pattern, with the gap enlarged for visibility.
         Coil colors indicate positive (orange) or negative (blue) current along
         each winding.

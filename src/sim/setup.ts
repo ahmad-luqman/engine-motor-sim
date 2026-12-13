@@ -21,7 +21,10 @@ export function validateParams(m: Machine, p: Params, legacy = false): Params {
   for (const s of controls(m)) {
     for (const c of s.items) {
       const optional =
-        legacy && (s.title === "Materials" || s.title === "Gas exchange");
+        legacy &&
+        (s.title === "Materials" ||
+          s.title === "Gas exchange" ||
+          c.key === "weakening");
       const v = optional && !Object.hasOwn(p, c.key) ? c.value : p[c.key];
       // The 121-sample fan sweep contains exact Mach values between
       // hundredths. Permit those values when restoring a selected cell.

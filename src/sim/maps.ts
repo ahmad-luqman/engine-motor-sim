@@ -33,6 +33,10 @@ function prediction(m: Machine, r: Result, x: number, y: number): MapCell {
     if (!r.fuel)
       reason =
         r.warning || "No operating core flow at these flight conditions.";
+  } else if (r.field?.drive?.unavailable) {
+    values.efficiency_pct = null;
+    values.power_kW = null;
+    reason = "No controlled current fits the phase voltage and current limits.";
   } else if (r.steam) {
     values.steam_kg_s = r.steam.mass;
     values.net_kW = r.steam.net / 1000;

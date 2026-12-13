@@ -377,6 +377,7 @@ export function overlay(
         f.r.current,
         field.slip,
         field.resistance,
+        field.drive,
       );
       // Opposite coil sides reverse the polarity. In a brushed armature
       // the neutral plane stays fixed as the commutator turns.

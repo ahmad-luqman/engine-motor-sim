@@ -10,7 +10,7 @@ const snapshot: Record<Kind, Params> = {
   stirling: {"hot":880,"cold":310,"load":40,"charge":10,"regen":90,"dead":100,"bore":72,"stroke":64,"rod":145,"ambient":25,"inertia":0.08,"material":0},
   dc: {"throttle":65,"load":40,"voltage":48,"amps":90,"ke":0.09,"resistance":0.115,"inductance":0.65,"cool":12,"ambient":25,"inertia":0.025,"material":0,"magnet":0,"gap":0.8,"magTemp":20},
   bldc: {"throttle":65,"load":40,"voltage":48,"amps":90,"ke":0.055,"pairs":3,"resistance":0.115,"inductance":0.65,"cool":12,"ambient":25,"inertia":0.025,"material":0,"magnet":0,"gap":0.8,"magTemp":20},
-  pmsm: {"throttle":65,"load":40,"voltage":400,"amps":280,"ke":0.072,"pairs":4,"resistance":0.04,"inductance":0.3,"cool":95,"ambient":25,"inertia":0.12,"material":0,"magnet":0,"gap":0.8,"magTemp":20},
+  pmsm: {"throttle":65,"load":40,"voltage":400,"amps":280,"weakening":0,"ke":0.072,"pairs":4,"resistance":0.04,"inductance":0.3,"cool":95,"ambient":25,"inertia":0.12,"material":0,"magnet":0,"gap":0.8,"magTemp":20},
   induction: {"throttle":65,"load":40,"voltage":400,"freq":50,"pairs":2,"rotorR":0.45,"resistance":0.6,"inductance":3,"cool":95,"ambient":25,"inertia":0.025,"material":0},
   turbofan: {"throttle":85,"mach":0.78,"alt":10500,"tit":1650,"pr":36,"etaC":86,"etaT":90,"bypass":9,"fpr":1.52,"recovery":98,"material":0,"cooling":650},
   turbojet: {"throttle":85,"mach":0.6,"alt":1800,"tit":1450,"pr":12,"etaC":86,"etaT":90,"recovery":98,"material":0,"cooling":650},

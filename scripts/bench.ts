@@ -40,6 +40,7 @@ import {
 } from "../src/sim/measurements";
 import { checkWinding, mapDefinition, mapWidth } from "../src/sim/mapSpec";
 import { sweepAxis } from "../src/sim/registry";
+import { driveSweep } from "../src/sim/driveSweep";
 import { balance } from "../src/sim/balance";
 import {
   firingRun,
@@ -66,7 +67,7 @@ function main() {
   if (command === "list") {
     console.table(machines.map(({ id, name, group }) => ({ id, name, group })));
     console.log(
-      "npm run --silent bench -- point|sweep|cycle|run|flow|soak|field|boiling|molecules|controls|link|orders|compare|balance|road|map|validate ID_OR_FILE_OR_LINK [key=value ...]",
+      "npm run --silent bench -- point|sweep|cycle|run|flow|soak|field|boiling|molecules|controls|link|orders|compare|balance|road|map|validate|drive ID_OR_FILE_OR_LINK [key=value ...]",
     );
     process.exit();
   }
@@ -178,12 +179,15 @@ function main() {
         "run",
         "field",
         "balance",
+        "drive",
       ].includes(command)
     ) {
       x = rpm = checkSpeed(machine, v);
     } else if (
       key === "winding" &&
-      ["point", "map", "run", "validate"].includes(command)
+      ["point", "map", "run", "validate", "drive", "sweep", "soak"].includes(
+        command,
+      )
     ) {
       winding = checkWinding(machine, v);
     } else if (
@@ -225,6 +229,10 @@ function main() {
   validateParams(machine, p);
   x = operatingPoint(machine, p, x);
   switch (command) {
+    case "drive": {
+      csv(driveSweep(machine, p, winding, rpm));
+      break;
+    }
     case "validate": {
       if (!measurements) fail("Supply measurements=path.csv.");
       const { metrics } = mapDefinition(machine);
@@ -326,7 +334,7 @@ function main() {
       break;
     }
     case "sweep": {
-      const rows = sweep(machine, p),
+      const rows = sweep(machine, p, winding),
         state = initial(machine, p).r.space;
       csv(
         machine.kind === "newcomen"

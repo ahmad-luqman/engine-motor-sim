@@ -40,6 +40,16 @@ export function sample(f: Frame, p: Params) {
     input_kW: r.input / 1000,
     efficiency_pct: r.efficiency * 100,
     current_A: r.current,
+    ...(b?.drive
+      ? {
+          id_A: b.drive.id_A,
+          iq_A: b.drive.iq_A,
+          phase_V: b.drive.phase_V,
+          limit_V: b.drive.limit_V,
+          weakening: Number(b.drive.weakening),
+          controlled: Number(!b.drive.unavailable && !b.drive.off),
+        }
+      : {}),
     temperature_C: body.temp,
     fuel_kg_h: r.fuel * 3600,
     thrust_N: r.thrust,

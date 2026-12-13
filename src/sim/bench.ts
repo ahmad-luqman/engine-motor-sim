@@ -40,7 +40,7 @@ export function evaluate(m: Machine, p: Params, x: number, temp = p.ambient) {
   if (electric(m)) return motor(m, p, x, temp);
   return m.kind === "stirling" ? stirling(m, p, x) : combustion(m, p, x);
 }
-export function sweep(m: Machine, p: Params) {
+export function sweep(m: Machine, p: Params, temp = p.ambient) {
   return sweepAxis(m).map((x) => {
     const {
       torque,
@@ -51,7 +51,7 @@ export function sweep(m: Machine, p: Params) {
       rpm,
       space: state,
       steam: plant,
-    } = evaluate(m, p, x);
+    } = evaluate(m, p, x, temp);
     return {
       x,
       torque,
@@ -184,7 +184,9 @@ export function advance(
     const inertia = p.inertia + materialInertia(m, p);
     const capacity = e ? windingCapacity(m, p) : 1;
     for (let i = 0; i < steps; i++) {
-      r = e ? motor(m, p, speed, temp, r.current, dt) : evaluate(m, p, speed);
+      r = e
+        ? motor(m, p, speed, temp, r.current, dt, r.field?.drive?.iq_A)
+        : evaluate(m, p, speed);
       if (frame.heldRpm !== undefined) {
         energy += r.power * dt;
         angle += speed * 6 * dt * slow;
@@ -226,7 +228,9 @@ export function advance(
       speed = next;
       if (e) temp += (dt * (r.heat - p.cool * (temp - p.ambient))) / capacity;
     }
-    r = e ? motor(m, p, speed, temp, r.current, 0) : evaluate(m, p, speed);
+    r = e
+      ? motor(m, p, speed, temp, r.current, 0, r.field?.drive?.iq_A)
+      : evaluate(m, p, speed);
     // Preserve integrated average travel and resolve the nonuniform
     // part of the turn at the midpoint speed of the displayed frame.
     if ((r.steam?.stages.length || piston(m)) && seconds * slow > 0) {

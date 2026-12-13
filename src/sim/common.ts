@@ -33,6 +33,7 @@ export type Stream = {
   gasCp?: number;
 };
 export type Field = {
+  drive?: import("./pmDrive").PMDrive;
   flux: number;
   emf: number;
   frequency: number;

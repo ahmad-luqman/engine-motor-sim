@@ -252,3 +252,22 @@ test("validate compares supplied observations against held-out operating speeds"
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("drive compares field weakening with the q-axis baseline at the requested winding temperature", () => {
+  const runDrive = run("drive", "pmsm", "winding=95");
+  assert.equal(runDrive.status, 0, runDrive.stderr);
+  const [head, ...table] = runDrive.stdout.trim().split("\n");
+  assert.equal(table.length, 121);
+  const row = table[96].split(",").map(Number);
+  const col = (k: string) => row[head.split(",").indexOf(k)];
+  const rpm = col("rpm");
+  const pm = JSON.parse(
+    run("point", "pmsm", "weakening=1", "winding=95", "rpm=" + rpm).stdout,
+  );
+  assert.equal(col("id_A"), pm.field.drive.id_A);
+  assert.equal(col("iq_A"), pm.field.drive.iq_A);
+  assert.equal(col("torque_Nm"), pm.torque);
+  assert.equal(col("winding_W"), pm.heat);
+  assert.equal(col("qOnly_controlled"), 0);
+  assert.equal(run("drive", "bldc").status, 1);
+});

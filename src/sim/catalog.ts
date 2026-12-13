@@ -554,6 +554,14 @@ export function controls(m: Machine): Section[] {
           "V",
         ),
         c("amps", "Current limit", pm ? 280 : 90, 10, pm ? 500 : 200, "A"),
+        ...(pm
+          ? [
+              c("weakening", "Current control", 0, 0, 1, "", 1, [
+                "q-axis only",
+                "Field weakening",
+              ]),
+            ]
+          : []),
         c(
           "ke",
           pm ? "Flux linkage" : "Motor constant",

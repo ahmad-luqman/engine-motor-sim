@@ -1,6 +1,7 @@
 import { type Machine, type Params } from "./catalog";
 import { currentMultiplier, magnetScale } from "./materials";
 import { clamp, result, rpmRad, type Reading } from "./common";
+import { pmDrive, type PMDrive } from "./pmDrive";
 export function motor(
   m: Machine,
   p: Params,
@@ -8,6 +9,7 @@ export function motor(
   temp: number,
   previous?: number,
   dt = 0,
+  previousQ = previous,
 ) {
   const w = rpm * rpmRad,
     R =
@@ -33,6 +35,7 @@ export function motor(
     heat = 0,
     warning = "";
   const details: Reading[] = [];
+  let dq: PMDrive | undefined;
   if (ac) {
     const omega = 2 * Math.PI * p.freq,
       sync = omega / p.pairs,
@@ -54,20 +57,31 @@ export function motor(
     );
   } else {
     const emf = w * K;
-    const voltage = pm ? p.voltage / Math.sqrt(3) : p.voltage * drive;
-    const X = pm ? w * p.pairs * L : 0,
-      A = R ** 2 + X ** 2;
-    const available = Math.max(
-      0,
-      (Math.sqrt(Math.max(0, A * voltage ** 2 - (X * emf) ** 2)) - R * emf) / A,
-    );
-    const target = Math.min(available, p.amps * (pm ? drive : 1));
-    current =
-      previous === undefined
-        ? target
-        : previous + (target - previous) * -Math.expm1((-dt * R) / L);
     const factor = pm ? 1.5 : 1;
-    torque = factor * K * current;
+    if (pm) {
+      dq = pmDrive(p, w, R, L, K, previousQ, dt);
+      current = Math.hypot(dq.id_A, dq.iq_A);
+      torque = factor * K * dq.iq_A;
+      details.push(
+        ["d-axis current", dq.id_A, "A"],
+        ["q-axis current", dq.iq_A, "A"],
+        ["Phase voltage (peak)", dq.phase_V, "V"],
+        ["Phase voltage limit", dq.limit_V, "V"],
+        ["Base speed at command", dq.base_rpm, "rpm"],
+        ["Electromagnetic torque", torque, "N·m"],
+      );
+      if (dq.unavailable) warning = "Outside voltage limit";
+      else if (dq.limited) warning = "Voltage limited";
+    } else {
+      const available = Math.max(0, (p.voltage * drive - emf) / R);
+      const target = Math.min(available, p.amps);
+      current =
+        previous === undefined
+          ? target
+          : previous + (target - previous) * -Math.expm1((-dt * R) / L);
+      torque = K * current;
+      if (available > p.amps) warning = "Current limited";
+    }
     heat = factor * current ** 2 * R;
     input =
       torque * w +
@@ -82,12 +96,10 @@ export function motor(
     );
     if (m.kind !== "dc")
       details.push(["Electrical frequency", (rpm * p.pairs) / 60, "Hz"]);
-    if (available > p.amps && !pm) warning = "Current limited";
-    if (pm && available < p.amps * drive) warning = "Voltage limited";
   }
   const drag = (pm ? 0.012 : ac ? 0.005 : 0.00055) * w;
   details.push(
-    [pm ? "q-axis current" : "Current", current, "A"],
+    [pm ? "Phase current (peak)" : "Current", current, "A"],
     ["Resistance", R, "Ω"],
     [ac ? "Total winding loss" : "Winding loss", heat, "W"],
     ["Mechanical loss", drag * w, "W"],
@@ -99,6 +111,7 @@ export function motor(
   // Faraday RMS EMF for a sinusoidal winding. 1.1 m²-turn effective.
   const flux = ac ? excitation / (4.44 * frequency * 1.1) : pmField;
   const field = {
+    drive: dq,
     flux,
     frequency,
     fieldRPM: m.kind === "dc" ? 0 : syncRPM,
@@ -137,6 +150,7 @@ export function phaseCurrents(
   amps: number,
   slip: number,
   resistance: number,
+  dq?: PMDrive,
 ) {
   if (m.kind === "dc") return [amps];
   const theta = ((fieldAngle * Math.PI) / 180) * p.pairs;
@@ -151,6 +165,11 @@ export function phaseCurrents(
       [1, 0, -1],
     ][sector].map((v) => v * amps);
   }
+  if (dq)
+    return [0, 1, 2].map((i) => {
+      const angle = theta - (i * 2 * Math.PI) / 3;
+      return dq.id_A * Math.cos(angle) - dq.iq_A * Math.sin(angle);
+    });
   const ac = m.kind === "induction";
   const X = ac ? Math.PI * 2 * p.freq * p.inductance * 0.001 : 0;
   const lag = ac
