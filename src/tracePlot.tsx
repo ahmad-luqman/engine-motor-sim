@@ -34,6 +34,7 @@ export function TracePlot({
   period,
   marker,
   zeroBaseline = true,
+  axisBelow = false,
 }: {
   lines: Line[];
   index: number;
@@ -48,6 +49,9 @@ export function TracePlot({
   period?: number;
   marker?: { x: number; label: string };
   zeroBaseline?: boolean;
+  // Moves the axis title under the plot and wraps the legend onto as many
+  // rows as its labels need.
+  axisBelow?: boolean;
 }) {
   const svg = useRef<SVGSVGElement>(null);
   const [width, resize] = useState(660);
@@ -104,6 +108,25 @@ export function TracePlot({
       y: a.y + ((b.y - a.y) * (point.x - a.x)) / (b.x - a.x),
     };
   });
+  const entries = lines.map(
+    (l, i) => l.label + " " + (markers[i] ? fmt(markers[i].y, 1) : "—"),
+  );
+  // The plot font is monospace, so a character count gives each entry's
+  // width closely enough to wrap the legend without measuring text.
+  let column = 55,
+    row = 0;
+  const places = entries.map((entry, i) => {
+    if (!axisBelow) return { x: 55 + i * (w / lines.length), y: 16 };
+    const size = entry.length * 6.7 + 16;
+    if (column > 55 && column + size > width) {
+      column = 55;
+      row++;
+    }
+    column += size;
+    return { x: column - size, y: 16 + row * 14 };
+  });
+  const drop = row * 14,
+    height = (axisBelow ? 180 : 166) + drop;
   function seek(x: number) {
     const pos =
       x0 + clamp((x - svg.current!.getBoundingClientRect().left - 54) / w) * dx;
@@ -123,7 +146,7 @@ export function TracePlot({
           onClick={() => {
             const copy = svg.current!.cloneNode(true) as SVGSVGElement;
             copy.setAttribute("width", String(width));
-            copy.setAttribute("height", "166");
+            copy.setAttribute("height", String(height));
             download(
               file + ".svg",
               new XMLSerializer().serializeToString(copy),
@@ -137,12 +160,13 @@ export function TracePlot({
       </div>
       <svg
         ref={svg}
-        viewBox={`0 0 ${width} 166`}
+        viewBox={`0 0 ${width} ${height}`}
         role="img"
         aria-label={title + " by " + axis}
         fontFamily="monospace"
         fontSize="11"
         fill="#b7c0ce"
+        style={{ height }}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
           seek(e.clientX);
@@ -155,104 +179,113 @@ export function TracePlot({
           {title} ({unit}) by {axis}
         </title>
         {metadata && <metadata>{JSON.stringify(metadata)}</metadata>}
-        <rect width={width} height={166} fill="#15171c" />
+        <rect width={width} height={height} fill="#15171c" />
         <text x="0" y="16">
           {unit}
         </text>
-        <text x={width - 6} y={16} textAnchor="end">
-          {axis}
-        </text>
+        {!axisBelow && (
+          <text x={width - 6} y={16} textAnchor="end">
+            {axis}
+          </text>
+        )}
         {lines.map((l, i) => (
           <text
             key={l.label}
-            x={55 + i * (w / lines.length)}
-            y={16}
+            x={places[i].x}
+            y={places[i].y}
             fill={l.color ?? colors[i]}
           >
-            {l.label} {markers[i] ? fmt(markers[i].y, 1) : "—"}
+            {entries[i]}
           </text>
         ))}
-        {Array.from({ length: 5 }, (_, i) => (
-          <g key={i}>
-            <line
-              x1={54}
-              x2={width - 24}
-              y1={31 + (h * i) / 4}
-              y2={31 + (h * i) / 4}
-              stroke="#2b303a"
-            />
-            <text x={45} y={35 + (h * i) / 4} textAnchor="end">
-              {fmt(high - ((high - low) * i) / 4, digits(high - low))}
+        <g transform={`translate(0 ${drop})`}>
+          {axisBelow && (
+            <text x={54 + w / 2} y={174} textAnchor="middle">
+              {axis}
             </text>
-          </g>
-        ))}
-        {Array.from({ length: ticks + 1 }, (_, i) => (
-          <g key={i}>
-            <path d={`M${54 + (w * i) / ticks} 31v${h}`} stroke="#262b33" />
-            <text x={54 + (w * i) / ticks} y="157" textAnchor="middle">
-              {fmt(x0 + (dx * i) / ticks, digits(dx))}
-            </text>
-          </g>
-        ))}
-        {marker && marker.x >= x0 && marker.x <= last && (
-          <g>
-            <path
-              d={`M${X(marker.x)} 26v${h + 10}`}
-              stroke="#53daac"
-              strokeWidth="1.2"
-              strokeDasharray="5 4"
-            />
-            <text
-              x={X(marker.x) + (X(marker.x) > width - 64 ? -5 : 5)}
-              y="129"
-              textAnchor={X(marker.x) > width - 64 ? "end" : "start"}
-              fill="#53daac"
-              stroke="#15171c"
-              strokeWidth="3"
-              paintOrder="stroke"
-            >
-              {marker.label}
-            </text>
-          </g>
-        )}
-        {low <= 0 && high >= 0 && (
-          <path d={`M54 ${Y(0)}h${w}`} stroke="#616875" strokeWidth="1" />
-        )}
-        {lines.map((l, i) => (
-          <polyline
-            key={l.label}
-            stroke={l.color ?? colors[i]}
-            strokeWidth="2"
-            strokeDasharray={i === 1 ? "6 3" : undefined}
-            strokeLinejoin="round"
-            fill="none"
-            points={(period
-              ? [...l.points, { x: period, y: l.points[0].y }]
-              : l.points
-            )
-              .map(({ x, y }) => X(x).toFixed(2) + "," + Y(y).toFixed(2))
-              .join(" ")}
-          />
-        ))}
-        <path
-          d={`M${X(point.x)} 25v${h + 13}`}
-          stroke="#dfe5ef"
-          strokeDasharray="3 3"
-          strokeWidth={1}
-        />
-        {lines.map(
-          (l, i) =>
-            markers[i] && (
-              <circle
-                key={l.label}
-                cx={X(markers[i].x)}
-                cy={Y(markers[i].y)}
-                r={4}
-                stroke="#16171a"
-                fill={l.color ?? colors[i]}
+          )}
+          {Array.from({ length: 5 }, (_, i) => (
+            <g key={i}>
+              <line
+                x1={54}
+                x2={width - 24}
+                y1={31 + (h * i) / 4}
+                y2={31 + (h * i) / 4}
+                stroke="#2b303a"
               />
-            ),
-        )}
+              <text x={45} y={35 + (h * i) / 4} textAnchor="end">
+                {fmt(high - ((high - low) * i) / 4, digits(high - low))}
+              </text>
+            </g>
+          ))}
+          {Array.from({ length: ticks + 1 }, (_, i) => (
+            <g key={i}>
+              <path d={`M${54 + (w * i) / ticks} 31v${h}`} stroke="#262b33" />
+              <text x={54 + (w * i) / ticks} y="157" textAnchor="middle">
+                {fmt(x0 + (dx * i) / ticks, digits(dx))}
+              </text>
+            </g>
+          ))}
+          {marker && marker.x >= x0 && marker.x <= last && (
+            <g>
+              <path
+                d={`M${X(marker.x)} 26v${h + 10}`}
+                stroke="#53daac"
+                strokeWidth="1.2"
+                strokeDasharray="5 4"
+              />
+              <text
+                x={X(marker.x) + (X(marker.x) > width - 64 ? -5 : 5)}
+                y="129"
+                textAnchor={X(marker.x) > width - 64 ? "end" : "start"}
+                fill="#53daac"
+                stroke="#15171c"
+                strokeWidth="3"
+                paintOrder="stroke"
+              >
+                {marker.label}
+              </text>
+            </g>
+          )}
+          {low <= 0 && high >= 0 && (
+            <path d={`M54 ${Y(0)}h${w}`} stroke="#616875" strokeWidth="1" />
+          )}
+          {lines.map((l, i) => (
+            <polyline
+              key={l.label}
+              stroke={l.color ?? colors[i]}
+              strokeWidth="2"
+              strokeDasharray={i === 1 ? "6 3" : undefined}
+              strokeLinejoin="round"
+              fill="none"
+              points={(period
+                ? [...l.points, { x: period, y: l.points[0].y }]
+                : l.points
+              )
+                .map(({ x, y }) => X(x).toFixed(2) + "," + Y(y).toFixed(2))
+                .join(" ")}
+            />
+          ))}
+          <path
+            d={`M${X(point.x)} 25v${h + 13}`}
+            stroke="#dfe5ef"
+            strokeDasharray="3 3"
+            strokeWidth={1}
+          />
+          {lines.map(
+            (l, i) =>
+              markers[i] && (
+                <circle
+                  key={l.label}
+                  cx={X(markers[i].x)}
+                  cy={Y(markers[i].y)}
+                  r={4}
+                  stroke="#16171a"
+                  fill={l.color ?? colors[i]}
+                />
+              ),
+          )}
+        </g>
       </svg>
       <label>
         <Range

@@ -225,6 +225,7 @@ function Chart({ plot, file }: { plot: Plot; file: string }) {
       file={file}
       slider={plot.title + " cursor"}
       marker={plot.marker}
+      axisBelow
       controls={
         <>
           <h2>{plot.title}</h2>

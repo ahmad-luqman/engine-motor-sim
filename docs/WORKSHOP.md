@@ -27,7 +27,7 @@ A bench imports only from `../types`, `../shapes` and the existing solvers under
 - **Controls** use `control(key, label, value, min, max, unit, step)` and `choice(key, label, options)`. Every value, including the default, must sit on the step grid from `min`. Use 4 to 9 controls in two or three titled sections. Keys are short lower-case words and never `v` or `embed`.
 - **Readings** number 6 to 14. Lead with the answer to the bench's question. Set `digits` so the value shows three or four significant figures.
 - **Plots** number one to three. Every line of a plot shares one x grid of at least 41 points. Clamp a curve instead of returning a non-finite value. Use `marker` for the current operating point.
-- **Keep plot labels short.** The legend and the axis title share one row. Use line labels under about 14 characters and a unit under about 6.
+- **Keep plot labels short.** The legend wraps onto a second row when it has to, and each extra row pushes the page down. Labels become CSV column headers, so they cannot contain a comma.
 - **`warning`** names an operating condition, such as stall or no delivery. Leave it undefined otherwise.
 
 ## Physics checks
