@@ -15,6 +15,9 @@ await withChrome(async (browser, base) => {
   if (process.argv.includes("--subpath"))
     assert.ok(base.endsWith("/engine-motor-sim/"));
   const page = await browser.newPage({
+    // The offline suite covers the service worker. Here it would serve the
+    // real batch worker from its cache and bypass a stubbed route.
+    serviceWorkers: "block",
     viewport: { width: 1280, height: 820 },
   });
   const errors: string[] = [];

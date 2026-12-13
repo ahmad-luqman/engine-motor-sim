@@ -45,6 +45,7 @@ const scenes: [string, string, string?, ...string[]][] = [
 ];
 await withChrome(async (browser, base) => {
   const page = await browser.newPage({
+    serviceWorkers: "block",
     viewport: { width: 1440, height: 900 },
   });
   const errors: string[] = [];

@@ -6,7 +6,7 @@ import { actionTimeout, withChrome } from "../scripts/chrome";
 // Read back the alpha channel instead of comparing GPU-dependent colors.
 // The production canvas can discard its framebuffer at the end of a frame.
 await withChrome(async (browser, base) => {
-  const page = await browser.newPage();
+  const page = await browser.newPage({ serviceWorkers: "block" });
   page.setDefaultTimeout(actionTimeout);
   await page.addInitScript(() => {
     HTMLCanvasElement.prototype.getContext = new Proxy(
