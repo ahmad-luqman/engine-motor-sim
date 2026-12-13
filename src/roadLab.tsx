@@ -354,12 +354,14 @@ export function RoadLab({
   update,
   set,
   exit,
+  map,
   share,
 }: {
   input: Experiment;
   update: (plan: RoadPlan) => void;
   set: (p: Params) => void;
   exit: () => void;
+  map: () => void;
   share: () => void;
 }) {
   const { id, p } = input.a,
@@ -657,9 +659,9 @@ export function RoadLab({
             <Link2 />
             Share
           </button>
-          <button onClick={replay}>
-            <Download />
-            Replay JSON
+          <button onClick={map}>
+            <ChartSpline />
+            View map
           </button>
         </div>
       </aside>

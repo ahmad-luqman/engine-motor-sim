@@ -5,6 +5,7 @@ import {
   Check,
   Copy,
   Gauge,
+  Grid3x3,
   Link2,
   Save,
   Route,
@@ -139,13 +140,15 @@ export function ShareExperiment({
       </h3>
       <p>
         {e.view} · {e.overlay} · {e.angle}° ·{" "}
-        {e.road
-          ? "Road load"
-          : e.rpm !== undefined
-            ? "Imposed speed"
-            : e.start !== undefined
-              ? "Free shaft"
-              : "Prescribed conditions"}
+        {e.lab === "map"
+          ? "Operating map"
+          : e.road
+            ? "Road load"
+            : e.rpm !== undefined
+              ? "Imposed speed"
+              : e.start !== undefined
+                ? "Free shaft"
+                : "Prescribed conditions"}
       </p>
       <label>
         Experiment link
@@ -170,9 +173,11 @@ export function ShareExperiment({
         Save experiment locally
       </button>
       <p>
-        {e.road
-          ? "Restores the road test, initial crown temperature and timed inputs for run A."
-          : "Opens paused and muted with the selected controls and angle. Stored heat and history start fresh."}{" "}
+        {e.lab === "map"
+          ? "Restores map settings and any road overlay. Imported measurements stay in this browser."
+          : e.road
+            ? "Restores the road test, initial crown temperature and timed inputs for run A."
+            : "Opens paused and muted with the selected controls and angle. Stored heat and history start fresh."}{" "}
         Solver {solverRevision}.
       </p>
     </div>
@@ -253,6 +258,28 @@ export function ExperimentMenu({
         <span>
           <b>Road load</b>Run {available.road ? m.name : "Inline-4"} from 40 to
           80 km/h. Compare two locked gears on the flat and uphill.
+        </span>
+        <ArrowUpRight />
+      </button>
+      <button
+        className="mission"
+        onClick={() => {
+          const base = available.map ? preset(m, p) : preset(getMachine("i4"));
+          open({
+            ...base,
+            lab: "map",
+            winding:
+              m.kind === "pmsm"
+                ? Math.max(-30, Math.min(220, Math.round(frame.temp)))
+                : undefined,
+          });
+        }}
+      >
+        <Grid3x3 />
+        <span>
+          <b>Operating map</b>Explore {available.map ? m.name : "Inline-4"}{" "}
+          across 2,541 operating points. Inspect a prediction or open it on the
+          bench.
         </span>
         <ArrowUpRight />
       </button>

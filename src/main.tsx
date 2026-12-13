@@ -85,6 +85,7 @@ import {
   ShareExperiment,
   ShaftControl,
 } from "./experimentControls";
+import { MapLab, mapSettings } from "./mapLab";
 import { RoadLab } from "./roadLab";
 import { BalancePanel, BalancePlot } from "./balanceLab";
 import { balance } from "./sim/balance";
@@ -106,6 +107,9 @@ function App() {
     getMachine(activeRun(startup.experiment).id),
   );
   const [p, assignParams] = useState(() => activeRun(startup.experiment).p);
+  const [selection, setSelection] = useState(() =>
+    mapSettings(startup.experiment),
+  );
   const [road, setRoad] = useState(startup.experiment.road);
   const [lab, setLab] = useState(startup.experiment.lab);
   const [pair, setPair] = useState(() => pairFor(startup.experiment));
@@ -161,11 +165,17 @@ function App() {
     () => (lab === "balance" ? balance(m, p, f.heldRpm!) : undefined),
     [lab, m, p, f.heldRpm],
   );
-  const separate = lab === "road" && !page;
+  const trial = lab === "road" || lab === "map";
+  const separate = trial && !page;
   const currentExperiment = (state: typeof f): Experiment => ({
     ...snapshotExperiment(m, p, state, view, mode, pair),
     lab,
-    ...(lab === "road" && { road, start: undefined }),
+    ...(trial && { road, start: undefined }),
+    ...(lab === "map"
+      ? selection
+      : selection.winding !== undefined
+        ? { winding: selection.winding }
+        : {}),
   });
   const experiment = currentExperiment(f);
   const close = () => {
@@ -197,6 +207,7 @@ function App() {
     setPair(pairFor(e));
     setLab(e.lab);
     setRoad(e.road);
+    setSelection(mapSettings(e));
     refresh((v) => v + 1);
     pick("");
     close();
@@ -317,7 +328,10 @@ function App() {
     }
   }
   function reset() {
-    frame.current = initial(m, p, { rpm: frame.current.heldRpm });
+    frame.current = initial(m, p, {
+      rpm: frame.current.heldRpm,
+      winding: selection.winding,
+    });
     recorder.current.reset(frame.current, p);
     update(frame.current);
     stage.current?.draw(frame.current, true);
@@ -486,7 +500,15 @@ function App() {
                 " V  ·  " +
                 (m.kind === "dc" ? "Brushed" : p.pairs * 2 + " poles")
               : aviation(m)
-                ? "Mach " + p.mach.toFixed(2) + "  ·  " + p.alt + " m"
+                ? "Mach " +
+                  p.mach.toFixed(
+                    Math.abs(p.mach * 100 - Math.round(p.mach * 100)) < 1e-8
+                      ? 2
+                      : 6,
+                  ) +
+                  "  ·  " +
+                  p.alt +
+                  " m"
                 : "Helium  ·  " + p.charge + " bar";
   const shared = { m, p, f, curve };
   const sciencePage = () => {
@@ -511,9 +533,7 @@ function App() {
               <button
                 key={v}
                 className={page === i && !separate ? "active" : ""}
-                onClick={() =>
-                  !i && lab === "road" ? exitExperiment() : setPage(i)
-                }
+                onClick={() => (!i && trial ? exitExperiment() : setPage(i))}
               >
                 <Icon />
                 {space(m) && i === 1 ? "Lab" : v}
@@ -805,11 +825,23 @@ function App() {
             </span>
             <ChevronDown />
           </button>
-          {separate ? (
+          {separate && lab === "map" ? (
+            <MapLab
+              key={instance}
+              input={experiment}
+              change={(values) =>
+                setSelection((old) => ({ ...old, ...values }))
+              }
+              share={share}
+              exit={exitExperiment}
+              open={(e) => navigate(e)}
+            />
+          ) : separate ? (
             <RoadLab
               key={instance}
               input={experiment}
               update={setRoad}
+              map={() => navigate({ ...experiment, lab: "map" })}
               set={setParams}
               share={share}
               exit={exitExperiment}

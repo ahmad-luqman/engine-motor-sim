@@ -1,3 +1,4 @@
+import { contours } from "../src/sim/contours";
 import { strict as assert } from "node:assert";
 import test from "node:test";
 import { defaults, getMachine } from "../src/sim/catalog";
@@ -87,4 +88,20 @@ test("map links validate cell, supported projections and machine-specific quanti
     "rpm=30",
   ])
     assert.throws(() => decodeExperiment("#pmsm?v=1&d=1&lab=map&" + change));
+});
+
+test("contours stop before empty cells and never join opposite sides of a hole", () => {
+  const values = [0, 0, null, 0, 0, 2, 2, 2, 2, 2];
+  assert.deepEqual(contours(values, 5, 1), [
+    [
+      { x: 1, y: 0.5 },
+      { x: 0, y: 0.5 },
+    ],
+    [
+      { x: 4, y: 0.5 },
+      { x: 3, y: 0.5 },
+    ],
+  ]);
+  assert.equal(contours([0, 2, 2, 0], 2, 1).length, 2);
+  assert.deepEqual(contours([null, null, null, null], 2, 0), []);
 });

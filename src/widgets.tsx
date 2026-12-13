@@ -316,7 +316,11 @@ export function Adjustment({
             className="value"
             onClick={() => setEdit(true)}
           >
-            {v.toFixed(precision(c))}
+            {v.toFixed(
+              c.key === "mach" && Math.abs(v * 100 - Math.round(v * 100)) > 1e-8
+                ? 6
+                : precision(c),
+            )}
             {c.unit !== "%" && c.unit !== ":1" ? " " : ""}
             {c.unit}
           </button>

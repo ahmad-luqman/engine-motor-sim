@@ -235,13 +235,11 @@ await withChrome(async (browser, base) => {
   const after = await download(() => title("Download road CSV").click());
   await page.goto(base + "#i4");
   await button("My setups").click();
-  await page
-    .locator(".import input")
-    .setInputFiles({
-      name: "replay.json",
-      mimeType: "application/json",
-      buffer: Buffer.from(replay),
-    });
+  await page.locator(".import input").setInputFiles({
+    name: "replay.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(replay),
+  });
   await page
     .locator(".savedList")
     .getByText(/Road replay/)
@@ -264,6 +262,97 @@ await withChrome(async (browser, base) => {
   await page.setViewportSize({ width: 1024, height: 768 });
   console.log(
     "Verified rolling pulls, cruise, timed edits, replay import and road limits",
+  );
+  // Keep the first worker pending so cancellation is deterministic even on
+  // a fast machine. Recalculate fetches the real, built worker.
+  await page.route(
+    "**/*batch.worker*",
+    (route) =>
+      route.fulfill({
+        contentType: "text/javascript",
+        body: "self.onmessage=()=>{}",
+      }),
+    { times: 1 },
+  );
+  await page.goto(base + "#i4?v=1&d=1&lab=map&cell=1633");
+  await button("Cancel").click();
+  assert.match(await text(".batchStatus"), /canceled/);
+  await button("Recalculate").click();
+  await page.locator(".mapPlot").waitFor();
+  assert.match(await text(".mapFrame p"), /273 of 2,541/);
+  assert.match(
+    await text(".mapSide"),
+    /3,600.00 rpm.*65 %.*g\/kWh.*Local sensitivity/s,
+  );
+  await check();
+  const grid = (await download(() => title("Download map CSV").click())).split(
+    "\n",
+  );
+  const bsfc = grid[0].split(",").indexOf("bsfc_g_kWh");
+  assert.equal(grid.length, 2542);
+  assert.equal(
+    grid.slice(1).filter((row) => row.split(",")[bsfc] === "").length,
+    273,
+  );
+  await page.getByLabel("Map speed").press("Home");
+  assert.match(await text(".cellResult"), /No positive shaft output/);
+  await page.locator(".mapPlot").click();
+  assert.equal(await page.getByLabel("Map Throttle").inputValue(), "9");
+  await page.getByLabel("Map speed").press("End");
+  await page.getByLabel("Map Throttle").press("End");
+  await button("Contours").click();
+  await button("Torque axis").click();
+  assert.match(await text(".mapFrame p"), /unique torque/);
+  await button("Share").click();
+  const shareMap = decodeExperiment(
+    new URL(await page.locator(".shareExperiment input").inputValue()).hash,
+  );
+  assert.equal(shareMap.cell, 2540);
+  assert.equal(shareMap.projection, "torque");
+  await title("Close").click();
+  await button("Open point on bench").click();
+  const selected = decodeExperiment(new URL(page.url()).hash);
+  assert.equal(selected.rpm, 7200);
+  assert.equal(selected.a.p.throttle, 100);
+  assert.match(await text(".status"), /7,200 rpm/);
+  await page.goto(base + "#i4?v=1&d=1&lab=road&throttle=100&grade=4&trip=300");
+  await button("View map").click();
+  await page.locator(".fuelBands").waitFor();
+  assert.match(await text(".fuelBands h3"), /g total/);
+  assert.equal(await page.locator(".mapPlot polyline").count(), 2);
+  await page.locator(".fuelBands button").first().click();
+  await check();
+  await page.goto(base + "#pmsm?v=1&d=1&lab=map&cell=1270&winding=90");
+  await page.locator(".mapPlot").waitFor();
+  assert.match(await text(".mapPage"), /90°C windings/);
+  await page.getByLabel("Winding temperature").press("ArrowRight");
+  await page.locator(".cellResult").waitFor();
+  await button("Open point on bench").click();
+  const motor = decodeExperiment(new URL(page.url()).hash);
+  assert.equal(motor.rpm, 6250);
+  assert.equal(motor.winding, 91);
+  assert.equal(motor.a.p.throttle, 50);
+  await page.goto(base + "#marine?v=1&d=1&lab=map&cell=1270");
+  await page.locator(".mapPlot").waitFor();
+  await page.getByLabel("Map quantity").selectOption("net_kW");
+  assert.match(
+    await text(".mapSide"),
+    /Net power.*kW.*Steam flow.*kg\/s.*Feed pump/s,
+  );
+  await page.setViewportSize({ width: 360, height: 812 });
+  await check();
+  await page.goto(base + "#fan?v=1&d=1&lab=map&cell=1513");
+  await page.locator(".mapPlot").waitFor();
+  await check();
+  await button("Open point on bench").click();
+  const flight = decodeExperiment(new URL(page.url()).hash);
+  assert.equal(flight.a.p.mach, (0.95 * 61) / 120);
+  assert.equal(flight.a.p.alt, 9600);
+  assert.match(await text(".machine"), /Mach 0.482917/);
+  await check();
+  await page.setViewportSize({ width: 1024, height: 768 });
+  console.log(
+    "Verified worker cancellation, maps, empty regions, overlay and exact point restoration",
   );
   for (const m of [...machines, getMachine("custom-V-diesel-66-1.3.2.4")]) {
     await page.goto(base + encodeExperiment(preset(m)));
