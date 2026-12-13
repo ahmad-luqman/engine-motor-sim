@@ -63,7 +63,7 @@ A bench is one headless module in [`src/sim/workshop/benches`](../src/sim/worksh
 - **A stable solver API, model exports and external integrations** still need their own proposals.
 - **Smaller roadmap conditions.** Counterweight effects need a stated mass and eccentricity. Inlet and high-speed flight effects wait for supporting data. The standing start caps wheel force at the grip limit and has no wheelspin, weight transfer or downshifts. The mounts bench leaves out combustion torque roll about the crank axis.
 - **The economy line has no interior optimum.** In the inline-four model, fuel at fixed power rises with speed, so the best point always rests on a constraint. The bench reports which one.
-- **One download for all benches.** The Workshop loads as a single lazy chunk of about 600 kB, or 212 kB compressed. The 3D app does not import it, though the service worker caches it for offline use. Splitting it per family would need the index to stop importing every solver.
+- **One download for all benches.** The Workshop loads as a single lazy chunk of about 640 kB, or 228 kB compressed. The 3D app does not import it, though the service worker caches it for offline use. Splitting it per family would need the index to stop importing every solver.
 
 **Three decisions stay with the maintainer.** Choosing a license, enabling public hosting and claiming a knock limit are outside this plan.
 
