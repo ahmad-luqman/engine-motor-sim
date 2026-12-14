@@ -12,6 +12,7 @@ import { physics } from "./slices/physics";
 import { steam } from "./slices/steam";
 import { systems } from "./slices/systems";
 import { cycles } from "./slices/cycles";
+import { marine } from "./slices/marine";
 import { loads } from "./slices/loads";
 import { benchDefaults, type Bench, type Params } from "./types";
 export { validateBench, plotTable, benchReport } from "./report";
@@ -30,6 +31,7 @@ export const benches: Bench[] = [
   ...systems,
   ...cycles,
   ...loads,
+  ...marine,
 ];
 
 export const benchById = (id: string) => benches.find((b) => b.id === id);

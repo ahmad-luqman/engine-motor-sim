@@ -10,6 +10,7 @@ import {
   Link2,
   Save,
   Route,
+  Ship,
   Waves,
   Zap,
 } from "lucide-react";
@@ -324,6 +325,14 @@ export function ExperimentMenu({
         </span>
         <ArrowUpRight />
       </button>
+      <a className="mission" href={labPrefix + "/ship-diesel"}>
+        <Ship />
+        <span>
+          <b>Marine collection</b>Compare a ship diesel and a nuclear-electric
+          drive on the same hull, or trim a research submersible.
+        </span>
+        <ArrowUpRight />
+      </a>
       <a className="mission" href={labPrefix}>
         <FlaskConical />
         <span>

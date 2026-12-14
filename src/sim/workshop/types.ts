@@ -83,6 +83,7 @@ export const families = [
   "Heat engines and cycles",
   "Propulsion",
   "Power systems",
+  "Marine",
   "Diagnosis",
 ] as const;
 export type Family = (typeof families)[number];
@@ -95,6 +96,7 @@ export type Bench = {
   summary: string; // what to try, in one or two sentences
   source: { label: string; url: string };
   related?: string; // a 3D preset to open next, by catalog id
+  cyclePeriod?: (p: Params) => number; // seconds per illustrated cycle at this setting
   period_s?: number; // seconds per animation cycle at 1× (default 4)
   limits: string[]; // what the model leaves out
   controls: Section[];
