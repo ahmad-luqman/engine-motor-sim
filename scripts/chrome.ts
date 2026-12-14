@@ -11,7 +11,7 @@ export async function withChrome(
   run: (browser: Browser, base: string) => Promise<void>,
 ) {
   const address = { host: "127.0.0.1", port: 5194 };
-  const base = process.argv.includes("--subpath") ? "/engine-motor-sim/" : "./";
+  const base = process.argv.includes("--subpath") ? "/torquelab/" : "./";
   const server = process.argv.includes("--dist")
     ? await preview({ base, preview: address })
     : await createServer({ base, server: address });

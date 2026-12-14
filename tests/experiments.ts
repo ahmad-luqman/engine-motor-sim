@@ -13,7 +13,7 @@ import { firingComparison, firingTable } from "../src/sim/firing";
 
 await withChrome(async (browser, base) => {
   if (process.argv.includes("--subpath"))
-    assert.ok(base.endsWith("/engine-motor-sim/"));
+    assert.ok(base.endsWith("/torquelab/"));
   const page = await browser.newPage({
     // The offline suite covers the service worker. Here it would serve the
     // real batch worker from its cache and bypass a stubbed route.
