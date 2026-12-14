@@ -82,6 +82,8 @@ Run `npm run build` followed by `npm run profile:comparison -- --dist --subpath`
 
 - **Real gases.** The [helium refrigerator and supercritical CO₂ cycle](REAL-GAS.md) use offline properties with NIST checks. The original ideal-gas cryocooler remains available for comparison.
 
+- **Knock onset.** An [iso-octane replay](KNOCK.md) calculates unburned gas temperature and compares autoignition timing with six published pressure records. Its mean absolute error is 0.43° at that test condition. Engine limits stay unchanged.
+
 **What stays open.**
 
 - **Further calibration.** Turbine and motor benches still need independent test records.

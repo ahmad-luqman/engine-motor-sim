@@ -617,6 +617,7 @@ export const boostResponse: Bench = {
     label: "MIT OCW 2.61 · Turbocharging",
     url: "https://ocw.mit.edu/courses/2-61-internal-combustion-engines-spring-2017/resources/mit2_61s17_lec20/",
   },
+  companion: "knock-onset",
   related: "i4",
   period_s: 8,
   limits: [

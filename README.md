@@ -1,6 +1,6 @@
 # TorqueLab
 
-Explore 36 machines and propulsion exhibits on a live 3D test bench. Follow steam through three expansion stages, cut fuel to one cylinder, probe a motor’s magnetic field, inspect a turbofan’s bypass stream or measure the force of sunlight on a sail. The browser and command line share the same numerical models. The [Workshop](#workshop) adds 65 benches, from a centrifugal pump to an electrodynamic tether, each with an animated cross-section and live physics checks.
+Explore 36 machines and propulsion exhibits on a live 3D test bench. Follow steam through three expansion stages, cut fuel to one cylinder, probe a motor’s magnetic field, inspect a turbofan’s bypass stream or measure the force of sunlight on a sail. The browser and command line share the same numerical models. The [Workshop](#workshop) adds 66 benches, from a centrifugal pump to an electrodynamic tether, each with an animated cross-section and live physics checks.
 
 [Steam engines](docs/STEAM.md) · [Spacecraft and chemistry](docs/SPACE.md) · [Heat and materials](docs/MATERIALS.md) · [Physics and assumptions](docs/PHYSICS.md) · [Roadmap](docs/ROADMAP.md) · [Examples and implementation plan](docs/IMPLEMENTATION.md) · [Writing a bench](docs/WORKSHOP.md)
 
@@ -130,7 +130,7 @@ Open **Experiments → Workshop** or go to [`#lab`](http://localhost:5173/#lab).
 | Pumps | Centrifugal, [pump calibration](docs/CALIBRATION.md), external gear, axial piston, peristaltic, Archimedes screw, hydraulic ram |
 | Turbines and compressors | Pelton, cross-flow, Francis, Kaplan, wind, Wells, scroll compressor |
 | Motors and drives | Universal, capacitor-start, wound-field synchronous, ultrasonic, hydraulic, vane air, salient PM, air-gap shear, switched reluctance, stepper, axial-flux, linear |
-| Heat engines and cycles | Extended expansion, variable compression, five-cylinder radial, two-stroke, opposed piston, Stirling linkages, free piston, engine mounts, boost response, valve timing, recuperated microturbine, thermoacoustic engine, heat pump, cryocooler, [real-gas helium and supercritical CO₂](docs/REAL-GAS.md) |
+| Heat engines and cycles | Extended expansion, variable compression, five-cylinder radial, two-stroke, opposed piston, Stirling linkages, free piston, engine mounts, boost response, [iso-octane knock onset](docs/KNOCK.md), valve timing, recuperated microturbine, thermoacoustic engine, heat pump, cryocooler, [real-gas helium and supercritical CO₂](docs/REAL-GAS.md) |
 | Propulsion | Propeller test stand, waterjet, cycloidal propeller, rotor sail, flapping wing, electrodynamic tether, turbofan spool response |
 | Power systems | Governor and mill load, marine propeller load, clearance volume, boiler storage, turbine generator, assist and regeneration, combined cycle, energy and exergy, satellite in eclipse, standing start, [wheelspin and load transfer](docs/DYNAMICS.md), economy line |
 | Marine | Two-stroke ship diesel, research submersible, nuclear-electric ship |
