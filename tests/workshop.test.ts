@@ -21,6 +21,10 @@ test("workshop benches have unique ids and stay clear of preset ids", () => {
     assert.match(b.source.url, /^https:\/\//);
     assert.ok(b.question.endsWith("?"), b.id + " asks a question");
     assert.ok(b.limits.length, b.id + " states its limits");
+    if (b.companion) {
+      assert.notEqual(b.id, b.companion);
+      assert.equal(benchById(b.companion)?.id, b.companion);
+    }
     if (b.related) assert.equal(getMachine(b.related).id, b.related);
     const keys = b.controls.flatMap((s) => s.items.map((c) => c.key));
     assert.equal(new Set(keys).size, keys.length, b.id + " control keys");
