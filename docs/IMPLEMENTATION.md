@@ -78,11 +78,13 @@ Dual mode uses direct multisampled rendering with the selected lighting and reso
 
 Run `npm run build` followed by `npm run profile:comparison -- --dist --subpath`. On an Apple M4 Max, Chrome with ANGLE Metal at 1,440 × 900 delivered 60 fps in all three passes. The single view used 737 GL submissions per frame, both views together used 748, and closing the pair restored 737. The 95th percentile frame interval was 16.8 ms for the first two passes. The [script](../scripts/profile-comparison.ts) samples 75 frames per pass after 15 frames of warm-up. Performance depends on the hardware, scene and browser.
 
-### Pump and turbine calibration
+### Calibration with measured records
 
 [Compare fitted curves](CALIBRATION.md) with an experimental pump test and the Wilo product curve. At three held-out laboratory flows, the quadratic model has 0.099 m head RMSE and 6.16 W power RMSE. The original centrifugal pump keeps its synthetic curves and saved links.
 
 [Wind turbine calibration](CALIBRATION.md#wind-turbine-output) compares a fixed capture factor and rating with a local fit to NREL’s SWIFT test. Across 15 excluded bins the two estimates give 352.99 W and 20.56 W RMSE.
+
+[PM motor calibration](CALIBRATION.md#pm-motor-voltage) estimates four pole pairs and fits RMS and peak back EMF on eight dynamometer speeds. The other four speeds give a peak error of 6.80 V RMS with the fitted crest factor and 55.87 V with a sine assumption.
 
 ### Solver updates
 
@@ -98,7 +100,6 @@ Run `npm run build` followed by `npm run profile:comparison -- --dist --subpath`
 
 **What stays open.**
 
-- **Further calibration.** Motor benches still need independent test records.
 - **Model exports and external integrations** still need separate proposals.
 - **Flight conditions.** Inlet and high-speed flight effects wait for supporting data.
 - **The economy line has no interior optimum.** In the inline-four model, fuel at fixed power rises with speed, so the best point always rests on a constraint. The bench reports which one.
@@ -122,4 +123,4 @@ On Linux runners without a GPU, the workflow sets `LIBGL_ALWAYS_SOFTWARE=1` and 
 
 The [browser tests](../tests/experiments.ts) load the packaged app under `/torquelab/`. They cover keyboard and narrow-screen interactions, links, saved experiments, chart exports, worker cancellation, the two road CSVs after replay and precise map selections. The [CLI tests](../tests/cli.test.ts) check the same reference points without a renderer. The [framing suite](../tests/framing.ts) checks 640 camera positions, including the shared experiments and all 36 presets.
 
-The results above are predictions under the [model assumptions](PHYSICS.md). The [measurement tests](../tests/measurements.test.ts) use synthetic data to check the import, fit and held-out errors. An independent dataset is needed to assess physical accuracy. Public hosting and a distribution license remain separate decisions.
+The results above are predictions under the [model assumptions](PHYSICS.md). The [measurement tests](../tests/measurements.test.ts) use synthetic data to check the import, fit and held-out errors. The [Workshop calibration checks](CALIBRATION.md) use separate empirical datasets. The operating-map import still needs independent measurements for each specific machine. Public hosting and a distribution license remain separate decisions.
