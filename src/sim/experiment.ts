@@ -37,6 +37,7 @@ export type Experiment = {
   a: Configuration;
   b?: Configuration;
   active?: "b";
+  dual?: 1; // paired 3D firing comparison
   lab?: "balance" | "road" | "map" | "drive";
   winding?: number;
   crown?: number; // mean crown temperature at bench start, °C
@@ -156,6 +157,11 @@ export function decodeExperiment(fragment: string): Experiment {
       case "v":
       case "d":
       case "compare":
+        break;
+      case "dual":
+        if (!b || value !== "1")
+          throw Error("Dual 3D requires a comparison and dual=1.");
+        e.dual = 1;
         break;
       case "active":
         if (!b || value !== "b")
@@ -277,6 +283,7 @@ export function encodeExperiment(e: Experiment) {
   }
   for (const key of [
     "active",
+    "dual",
     "lab",
     "cell",
     "at",

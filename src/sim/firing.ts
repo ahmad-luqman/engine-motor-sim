@@ -1,4 +1,12 @@
-import { evaluate, sweep, type Point } from "./bench";
+import {
+  advance,
+  evaluate,
+  holdSpeed,
+  initial,
+  sweep,
+  type Point,
+  type Frame,
+} from "./bench";
 import { type Machine, type Params, offset } from "./catalog";
 import { mod, rad } from "./common";
 import { checkSpeed, solverRevision, type Experiment } from "./experiment";
@@ -6,6 +14,29 @@ import { experiments } from "./registry";
 import { machineById, type Configuration } from "./setup";
 import { enabled, portTemperature } from "./thermal";
 import { cycleTrace } from "./traces";
+
+// The active run owns the crank cursor, including its flywheel ripple.
+// Integrate the other engine's heat and shaft work in physical time without
+// applying a second, different angle correction to the shared shaft.
+export function companionFrame(
+  m: Machine,
+  p: Params,
+  active: Frame,
+  previous?: Frame,
+): Frame {
+  if (active.heldRpm === undefined)
+    throw Error("A comparison needs an imposed speed.");
+  let frame =
+    previous && previous.time <= active.time
+      ? previous
+      : initial(m, p, { rpm: active.heldRpm, angle: active.angle });
+  if (frame.heldRpm !== active.heldRpm)
+    frame = holdSpeed(m, p, frame, active.heldRpm);
+  if (active.time > frame.time)
+    frame = advance(m, p, frame, active.time - frame.time, 0);
+  if (frame.angle === active.angle && frame.flow === active.flow) return frame;
+  return { ...frame, angle: active.angle, flow: active.flow };
+}
 
 // These are the source coefficients sent to the Web Audio oscillator,
 // before normalization, the low-pass filter, gain and added noise.

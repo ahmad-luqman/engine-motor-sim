@@ -102,7 +102,7 @@ import { MapLab, mapSettings } from "./mapLab";
 import { RoadLab } from "./roadLab";
 import { BalancePanel, BalancePlot } from "./balanceLab";
 import { balance } from "./sim/balance";
-import { firingComparison } from "./sim/firing";
+import { companionFrame, firingComparison } from "./sim/firing";
 import { FiringPanel, FiringPlot } from "./firingLab";
 const storage = "torquelab.setups.1";
 function readSaved(): Setup[] {
@@ -151,6 +151,24 @@ function App() {
     [renderError, fail] = useState(false);
   const [f, update] = useState(() => initial(m, p, startup.experiment)),
     frame = useRef(f);
+  const partner = useRef<typeof f | undefined>(undefined);
+  const secondMachine = useMemo(
+    () => (pair?.dual ? getMachine(pair.other.id) : undefined),
+    [pair],
+  );
+  function partnerState() {
+    if (!secondMachine || !pair) return;
+    partner.current = companionFrame(
+      secondMachine,
+      pair.other.p,
+      frame.current,
+      partner.current,
+    );
+    return partner.current;
+  }
+  function paint(animate: boolean) {
+    stage.current?.draw(frame.current, animate, partnerState());
+  }
   const work = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     // On small screens the controls sit below the model. Starting a
@@ -232,6 +250,7 @@ function App() {
     setMachine(item);
     assignParams(q);
     update(frame.current);
+    partner.current = undefined;
     setPair(pairFor(e));
     setLab(e.lab);
     setRoad(e.road);
@@ -270,7 +289,7 @@ function App() {
   function hold(rpm?: number) {
     frame.current = holdSpeed(m, p, frame.current, rpm);
     update(frame.current);
-    stage.current?.draw(frame.current, true);
+    paint(true);
   }
   function setWinding(winding: number) {
     setPlay(false);
@@ -282,18 +301,28 @@ function App() {
     recorder.current.reset(frame.current, p);
     update(frame.current);
     setSelection({ winding });
-    stage.current?.draw(frame.current, true);
+    paint(true);
   }
+  // The ray picker lives as long as the rig. Use the latest control edits
+  // when a click in the other pane switches runs.
+  const latestSwitch = useRef(switchRun);
+  useLayoutEffect(() => {
+    latestSwitch.current = switchRun;
+  });
   function switchRun(second: boolean) {
     if (!pair || second === pair.second) return;
     const item = getMachine(pair.other.id);
-    setPair({ second, other: { id: m.id, p } });
+    const next = partnerState();
+    partner.current = pair.dual ? frame.current : undefined;
+    setPair({ dual: pair.dual, second, other: { id: m.id, p } });
     setMachine(item);
     assignParams(pair.other.p);
-    frame.current = initial(item, pair.other.p, {
-      rpm: frame.current.heldRpm,
-      angle: frame.current.angle,
-    });
+    frame.current =
+      next ??
+      initial(item, pair.other.p, {
+        rpm: frame.current.heldRpm,
+        angle: frame.current.angle,
+      });
     recorder.current.reset(frame.current, pair.other.p);
     update(frame.current);
     pick("");
@@ -380,6 +409,7 @@ function App() {
     }
   }
   function reset() {
+    partner.current = undefined;
     frame.current = initial(m, p, {
       rpm: frame.current.heldRpm,
       winding: selection.winding,
@@ -387,7 +417,7 @@ function App() {
     });
     recorder.current.reset(frame.current, p);
     update(frame.current);
-    stage.current?.draw(frame.current, true);
+    paint(true);
   }
   const period = periodDegrees(m);
   function step(degrees?: number) {
@@ -397,7 +427,7 @@ function App() {
       m.kind === "ramjet" || space(m)
         ? advance(m, p, current, 0.02, rate)
         : scrub(m, current, degrees ?? (current.angle + 5) % period);
-    stage.current?.draw(frame.current, true);
+    paint(true);
     update(frame.current);
   }
   useEffect(() => {
@@ -444,7 +474,17 @@ function App() {
   const prev = useRef("");
   useEffect(() => {
     const key = m.id + view;
-    stage.current?.build(m, p, view, key !== prev.current, frame.current);
+    const switching =
+      pair?.dual &&
+      stage.current?.peer &&
+      stage.current.peer.config.activeB !== pair.second;
+    stage.current?.build(
+      m,
+      p,
+      view,
+      !switching && key !== prev.current,
+      frame.current,
+    );
     prev.current = key;
     pick("");
   }, [m, view, geometryKey]);
@@ -452,6 +492,22 @@ function App() {
     stage.current?.inspect(mode, m, p, view);
     pick("");
   }, [mode, m, view, geometryKey]);
+  useEffect(() => {
+    if (!secondMachine || !pair?.dual) {
+      stage.current?.compare();
+      partner.current = undefined;
+      return;
+    }
+    stage.current?.compare({
+      machine: secondMachine,
+      params: pair.other.p,
+      view,
+      mode,
+      activeB: pair.second,
+      select: () => latestSwitch.current(!pair.second),
+      frame: partnerState()!,
+    });
+  }, [pair, secondMachine, view, mode, instance]);
   useEffect(() => {
     if (stage.current) {
       stage.current.labels = labels;
@@ -495,7 +551,7 @@ function App() {
     if (stage.current) stage.current.params = p;
     if (!play) {
       update(frame.current);
-      stage.current?.draw(frame.current, true);
+      paint(true);
     }
     let id = 0,
       last = performance.now(),
@@ -505,7 +561,7 @@ function App() {
       last = t;
       if (play) frame.current = advance(m, p, frame.current, dt, rate);
       recorder.current.add(frame.current, p);
-      if (!page) stage.current?.draw(frame.current, play);
+      if (!page) paint(play);
       if (t - report > 65) {
         report = t;
         if (play) update(frame.current);
@@ -524,10 +580,10 @@ function App() {
   }, [m, p, play, rate, audio, page, pair, f.heldRpm, instance, separate]);
   function screenshot() {
     if (stage.current) {
-      stage.current.draw(frame.current, true);
+      paint(true);
       const a = document.createElement("a");
       a.href = canvas.current!.toDataURL();
-      a.download = m.id + "-" + view + ".png";
+      a.download = (pair?.dual ? "comparison" : m.id) + "-" + view + ".png";
       a.click();
     }
   }
@@ -654,12 +710,41 @@ function App() {
                   ? "viewport void"
                   : steamEngine(m)
                     ? "viewport steamViewport"
-                    : "viewport"
+                    : pair?.dual
+                      ? "viewport paired" + (pair.second ? " activeB" : "")
+                      : "viewport"
               }
             >
               <div className="floor"></div>
               <div className="shadow"></div>
-              <canvas ref={canvas} aria-label="3D machine assembly" />
+              <canvas
+                ref={canvas}
+                aria-label={
+                  pair?.dual
+                    ? "Synchronized 3D engines A and B"
+                    : "3D machine assembly"
+                }
+              />
+              {pair?.dual && comparison && (
+                <div className="paneNames">
+                  {[experiment.a, experiment.b!].map((run, i) => (
+                    <button
+                      key={i}
+                      aria-pressed={pair.second === !!i}
+                      onClick={() => switchRun(!!i)}
+                      title={
+                        "Select run " +
+                        (i ? "B" : "A") +
+                        " for inspection and sound"
+                      }
+                    >
+                      <b>{i ? "B" : "A"}</b>
+                      <span>{getMachine(run.id).name}</span>
+                      <em>{Math.floor(f.angle)}°</em>
+                    </button>
+                  ))}
+                </div>
+              )}
               {renderError && (
                 <p className="no3d">
                   WebGL 2 is unavailable. The solver, dyno and data tools remain
@@ -916,6 +1001,11 @@ function App() {
               e={experiment}
               select={step}
               switchRun={switchRun}
+              toggleDual={() =>
+                setPair((run) =>
+                  run ? { ...run, dual: run.dual ? undefined : 1 } : run,
+                )
+              }
             />
           ) : page === 0 ? (
             <Telemetry

@@ -54,6 +54,10 @@ Select a **Speed**, **Torque** or **Power** gauge to inspect the calculation. On
 
 Open **Experiments → Firing patterns** or [try the two-cut lesson](http://localhost:5173/#i4?v=1&d=1&cut=3&compare=i4&b.cut=9&rpm=3600&angle=405&view=Cutaway&overlay=Studio). Both inline-fours make 40.81 N·m and 15.38 kW at 3,600 rpm. Compare the gaps between pulses, predict which fires unevenly, then identify the cold exhaust ports. Try **View B**, **Orders** and **Dyno curves**. Click or drag across the chart or use the arrow keys on its slider. The cutaway follows the same angle. Listening is optional.
 
+![Two inline-fours with different cold exhaust ports and the same 405° crank angle](docs/dual.jpg)
+
+Select **Dual 3D** or [open the paired thermal view](http://localhost:5173/#i4?v=1&d=1&cut=3&compare=i4&b.cut=9&rpm=3600&angle=405&view=Cutaway&overlay=Thermal&dual=1). Drag either engine to orbit both. The crank angle, speed and zoom stay linked. Click a pane or use **View A** and **View B** to choose which engine to tune, hear and inspect. On narrow screens, B sits below A. Link and report exports remember the paired view and the active engine.
+
 On a shaft machine, **Free shaft** lets the brake and inertia determine acceleration. **Hold speed** replaces the brake with a dynamometer. Click the speed value to type an exact rpm. Changing throttle now changes mean torque at that speed. Use **Experiments → Compare your own cuts** to keep a second four-stroke setup at the same speed. The **Report** contains both sets of inputs, solver revision, angle, orders, port temperatures and mean readings. Export either plot as SVG or CSV.
 
 In [Engine balance](http://localhost:5173/#i4?v=1&d=1&rpm=3600&angle=0&lab=balance), switch between the two firing orders. The torque curves agree, yet the second crank has a primary rocking moment of 406.98 N·m. **Tune crank** changes the firing sequence, rod length, speed and V angle where applicable. Try a custom layout from **Build engine**. **Ripple** follows the flywheel over two revolutions.

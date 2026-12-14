@@ -2,6 +2,7 @@ import { overlay, type Effect, type Overlay } from "./paths";
 import { LightingRig, baseLight, type Lighting } from "./lighting";
 import { placeLabels } from "./labels";
 import { fit } from "./framing";
+import { Peer, planes, paneBox, type PeerSetup } from "./paired";
 import { batchRigid } from "./batch";
 import { Finish } from "./finish";
 import * as T from "three";
@@ -41,7 +42,9 @@ export class Stage {
   ray = new T.Raycaster();
   dirty = true;
   selected = new Map<T.Mesh, T.Material>();
-  plane = new T.Plane();
+  peer?: Peer;
+  distance = 1;
+  stacked = false;
   clip: T.Plane[] = [];
   highlight(name: string, index?: number) {
     for (const [obj, base] of this.selected) {
@@ -100,18 +103,26 @@ export class Stage {
       )
         return;
       const rect = canvas.getBoundingClientRect();
-      this.ray.setFromCamera(
-        new T.Vector2(
-          ((e.clientX - rect.left) / rect.width) * 2 - 1,
-          1 - ((e.clientY - rect.top) / rect.height) * 2,
-        ),
-        this.camera,
-      );
+      const pane = this.peer
+        ? paneBox(
+            rect.width,
+            rect.height,
+            this.stacked,
+            this.peer.config.activeB,
+          )
+        : { left: 0, top: 0, width: rect.width, height: rect.height };
+      const x = (e.clientX - rect.left - pane.left) / pane.width;
+      const y = (e.clientY - rect.top - pane.top) / pane.height;
+      if (x < 0 || x > 1 || y < 0 || y > 1) {
+        this.peer?.config.select();
+        return;
+      }
+      this.ray.setFromCamera(new T.Vector2(2 * x - 1, 1 - 2 * y), this.camera);
       let o: T.Object3D | null =
         this.ray.intersectObject(this.rig.root).find((hit) => {
           if (hit.object instanceof T.Points) return false;
           // A part hidden by the section plane cannot be picked.
-          if (this.clip.length && this.plane.distanceToPoint(hit.point) < 0)
+          if (this.clip.length && this.clip[0].distanceToPoint(hit.point) < 0)
             return false;
           let obj: T.Object3D | null = hit.object;
           while (obj) {
@@ -142,27 +153,40 @@ export class Stage {
   // The plane keeps the half-space below its position on the chosen axis.
   // Cut faces stay open: this is a look inside, not a capped solid.
   section() {
-    const { section, cut } = this.lighting;
-    if (section === "Off" || !this.rig) {
-      this.clip = [];
-      return;
+    this.clip = this.rig ? planes(this.rig, this.lighting) : [];
+    if (this.peer) this.peer.clip = planes(this.peer.rig, this.lighting);
+  }
+  compare(config?: PeerSetup) {
+    const before = this.peer;
+    if (!config && !before) return;
+    before?.destroy();
+    this.peer = config ? new Peer(config, this.scene) : undefined;
+    this.renderer.shadowMap.enabled = !this.peer;
+    this.section();
+    if (!!this.peer !== !!before) this.resize();
+    else if (this.peer) {
+      // A control hand-off keeps the same orbit direction.
+      const direction = this.camera.position.clone().sub(this.orbit.target);
+      const zoom = direction.length() / this.distance;
+      this.home(direction);
+      this.camera.position
+        .sub(this.orbit.target)
+        .multiplyScalar(zoom)
+        .add(this.orbit.target);
+      this.orbit.update();
     }
-    const axis = section === "X" ? "x" : section === "Y" ? "y" : "z";
-    const box = new T.Box3().setFromObject(this.rig.root);
-    const centre = (box.min[axis] + box.max[axis]) / 2,
-      half = (box.max[axis] - box.min[axis]) / 2;
-    this.plane.set(
-      vec(axis === "x" ? -1 : 0, axis === "y" ? -1 : 0, axis === "z" ? -1 : 0),
-      centre + (cut / 100) * half,
-    );
-    this.clip = [this.plane];
+    this.dirty = true;
   }
   resize() {
     const { clientWidth: w, clientHeight: h } = this.canvas;
     if (!w || !h) return;
     this.renderer.setPixelRatio(this.lights.resolution(this.lighting, w, h));
     this.renderer.setSize(w, h, false);
-    this.camera.aspect = w / h;
+    this.stacked = window.matchMedia("(max-width:640px)").matches;
+    const pane = this.peer
+      ? paneBox(w, h, this.stacked, false)
+      : { width: w, height: h };
+    this.camera.aspect = pane.width / pane.height;
     this.camera.updateProjectionMatrix();
     this.home();
   }
@@ -175,7 +199,17 @@ export class Stage {
   }
   home(direction = this.orientation) {
     if (!this.rig) return;
-    const dist = fit(this.rig, this.camera, this.canvas, direction);
+    const pane = this.peer
+      ? paneBox(
+          this.canvas.clientWidth,
+          this.canvas.clientHeight,
+          this.stacked,
+          false,
+        )
+      : undefined;
+    if (this.peer && pane) this.peer.fit(this.canvas, direction, pane);
+    const dist = fit(this.rig, this.camera, this.canvas, direction, pane);
+    this.distance = dist;
     this.orbit.target.copy(this.rig.focus);
     this.camera.position
       .copy(direction)
@@ -259,7 +293,7 @@ export class Stage {
     );
     this.dirty = true;
   }
-  draw(f: Frame, animate: boolean) {
+  draw(f: Frame, animate: boolean, other?: Frame) {
     if (!this.rig) return;
     this.orbit.update();
     if (!animate && !this.dirty) return;
@@ -281,10 +315,20 @@ export class Stage {
       }
     }
     this.renderer.clippingPlanes = this.clip;
-    this.finish.draw(this.renderer, this.scene, this.camera);
+    if (this.peer && other)
+      this.peer.render(
+        this.renderer,
+        this.rig,
+        this.camera,
+        this.distance,
+        other,
+        this.stacked,
+      );
+    else this.finish.draw(this.renderer, this.scene, this.camera);
     if (this.labels) placeLabels(this.rig, this.camera, this.layer);
   }
   destroy() {
+    this.peer?.destroy();
     this.highlight("");
     this.effect?.dispose();
     this.observer.disconnect();

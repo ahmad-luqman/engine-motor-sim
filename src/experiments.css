@@ -909,3 +909,151 @@ a.mission {
   font: inherit;
   border-bottom: 1px dotted currentColor;
 }
+
+/* Dual firing comparisons share a canvas and a single orbit target.
+   Each layer uses exactly the same split as the GL scissor rectangles. */
+.viewport.paired {
+  --top-pair: 134px;
+  --bottom-pair: 82px;
+  --right-pair: 80px;
+  --left-pair: 16px;
+  --pair-width: calc(100% - var(--left-pair) - var(--right-pair));
+  --pair-height: max(96px, calc(100% - var(--top-pair) - var(--bottom-pair)));
+}
+.paired .maps {
+  top: 86px;
+}
+.paired .maps .mapButtons {
+  flex-direction: row;
+}
+.viewport.paired .maps .liveProbe,
+.paired .shadow {
+  display: none;
+}
+.paired > canvas,
+.paired .paneNames,
+.paired .labels {
+  position: absolute;
+  inset: var(--top-pair) auto auto var(--left-pair);
+  width: var(--pair-width);
+  height: var(--pair-height);
+}
+.paired .labels {
+  width: calc(var(--pair-width) / 2);
+}
+.paired.activeB .labels {
+  left: calc(var(--left-pair) + var(--pair-width) / 2);
+}
+.paneNames {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  z-index: 2;
+  pointer-events: none;
+}
+.paneNames:after {
+  content: "";
+  position: absolute;
+  width: 1px;
+  height: 100%;
+  left: 50%;
+  background: linear-gradient(
+    transparent,
+    #707e947d 10%,
+    #707e947d 90%,
+    transparent
+  );
+}
+.paneNames button {
+  pointer-events: auto;
+  min-width: 0;
+  max-width: calc(100% - 16px);
+  height: 29px;
+  justify-self: center;
+  gap: 9px;
+  font-size: 12px;
+  line-height: 1;
+  color: #c5ccd6;
+  border: 1px solid #434957;
+  border-radius: 7px;
+  padding: 3px 9px;
+  background: #191c22ed;
+}
+.paneNames button[aria-pressed="true"] {
+  border-color: #ee793e;
+}
+.paneNames button span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.paneNames button em {
+  font: 11px var(--mono);
+  min-width: 4ch;
+  text-align: right;
+}
+.paneNames button b {
+  color: var(--hot);
+}
+.paneNames button:last-child b {
+  color: #5db7ff;
+}
+@media (min-width: 781px) and (max-width: 1050px) {
+  .viewport.paired {
+    --right-pair: 62px;
+    --left-pair: 10px;
+  }
+}
+@media (min-width: 781px) and (max-height: 750px) {
+  .viewport.paired {
+    --top-pair: 114px;
+    --bottom-pair: 73px;
+  }
+  .paired .maps {
+    top: 72px;
+  }
+  .paired .mapButtons button {
+    padding-block: 5px;
+  }
+}
+@media (max-width: 780px) {
+  .viewport.paired {
+    --top-pair: 110px;
+    --bottom-pair: 92px;
+    --left-pair: 10px;
+    --right-pair: 10px;
+  }
+  .paired .maps {
+    top: 68px;
+  }
+}
+@media (max-width: 640px) {
+  .viewport.paired {
+    height: clamp(562px, 77svh, 740px);
+  }
+  .paired .paneNames {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr 1fr;
+  }
+  .paired .paneNames:after {
+    height: 1px;
+    width: 100%;
+    left: 0;
+    top: calc(50% - 5px);
+    background: linear-gradient(
+      90deg,
+      transparent,
+      #707e947d 15%,
+      #707e947d 85%,
+      transparent
+    );
+  }
+  .paired .labels {
+    width: var(--pair-width);
+    height: calc(var(--pair-height) / 2);
+  }
+  .paired.activeB .labels {
+    left: var(--left-pair);
+    top: calc(var(--top-pair) + var(--pair-height) / 2);
+  }
+}
