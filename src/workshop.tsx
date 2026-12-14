@@ -355,19 +355,21 @@ function BenchPage({
           ))}
         </div>
         <aside className="benchSide">
-          {bench.controls.map((section) => (
-            <section className="benchControls" key={section.title}>
-              <h3>{section.title}</h3>
-              {section.items.map((c) => (
-                <Adjustment
-                  key={c.key}
-                  c={c}
-                  v={p[c.key]}
-                  change={(v) => change(c.key, v)}
-                />
-              ))}
-            </section>
-          ))}
+          {bench.controls
+            .filter((s) => s.visible?.(p) ?? true)
+            .map((section) => (
+              <section className="benchControls" key={section.title}>
+                <h3>{section.title}</h3>
+                {section.items.map((c) => (
+                  <Adjustment
+                    key={c.key}
+                    c={c}
+                    v={p[c.key]}
+                    change={(v) => change(c.key, v)}
+                  />
+                ))}
+              </section>
+            ))}
           <section>
             <h3>Readings</h3>
             <dl className="benchReadings">

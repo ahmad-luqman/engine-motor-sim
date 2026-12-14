@@ -43,3 +43,20 @@ The CSV includes the rotating components separately. The primary columns already
 npm run --silent bench -- balance single rpm=3600 cwMass=173 cwRadius=40
 npm run --silent bench -- link single lab=balance rpm=3600 cwMass=173 cwRadius=40
 ```
+
+## Torque roll
+
+![Shaft-end view of the inline-four on two mounts with alternating support forces](torque-roll.jpg)
+
+In **Engine block on its mounts** choose **Torque roll**. Compare [cut 1 and 2](http://localhost:5173/#lab/engine-mounts?v=1&motion=1&cutMode=2) with [cut 1 and 4](http://localhost:5173/#lab/engine-mounts?v=1&motion=1&cutMode=3) at the firing lesson's 3,600 rpm and 65% throttle. Both shafts deliver 40.81 N·m on average. The first has a 0.5× torque amplitude of 89.39 N·m. The second has none. Peak alternating roll is 0.03185° against 0.01100° with the default mounts. Static roll is equal.
+
+The [roll solver](../src/sim/workshop/roll.ts) uses the opposite of the crank torque from the 720-sample firing trace at imposed speed. It retains the mean and 48 half-order components through 24× crank frequency. The reaction about the crank is separate from the inertia couple across the engine. The diagram shows the alternating motion about static equilibrium at the displayed magnification. The angle readout includes static roll.
+
+For block mass m, bounce frequency f, damping ratio ζ, left–right half-spacing a and roll radius of gyration r, use I = mr², K = m(2πf)²a² and C = 2ζm(2πf)a². Solve I φ″ + C φ′ + K φ = −T for the mean and each harmonic. The transmitted moment is C φ′ + K φ. Each support carries half the static weight plus or minus that moment divided by 2a. Both mounts can carry tension in this idealization. The model omits coupled modes, nonlinear rubber and transient starts.
+
+The [tests](../tests/roll.test.ts) check constant torque, the analytic half-order resonance response, the two firing cuts, dynamic equilibrium and work dissipated per cycle.
+
+```sh
+npm run --silent bench -- point engine-mounts motion=1 cutMode=2
+npm run --silent bench -- sweep engine-mounts motion=1 cutMode=3 plot=2
+```

@@ -105,7 +105,7 @@ export type Bench = {
   cyclePeriod?: (p: Params) => number; // seconds per illustrated cycle at this setting
   period_s?: number; // seconds per animation cycle at 1× (default 4)
   limits: string[]; // what the model leaves out
-  controls: Section[];
+  controls: (Section & { visible?: (p: Params) => boolean })[];
   solve(p: Params): Output;
   plots(p: Params): Plot[]; // one to three
   draw(p: Params, phase: number): Shape[]; // phase in [0, 1)
