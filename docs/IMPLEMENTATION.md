@@ -92,10 +92,12 @@ Run `npm run build` followed by `npm run profile:comparison -- --dist --subpath`
 
 - **Knock onset.** An [iso-octane replay](KNOCK.md) calculates unburned gas temperature and compares autoignition timing with six published pressure records. Its mean absolute error is 0.43° at that test condition. Engine limits stay unchanged.
 
+- **Solver API.** The [local v1 interface](SOLVER.md) accepts typed requests or JSON for discovery, control descriptions, points and sweeps. All presets and benches use the existing validators and share links.
+
 **What stays open.**
 
 - **Further calibration.** Turbine and motor benches still need independent test records.
-- **A stable solver API, model exports and external integrations** still need their own proposals.
+- **Model exports and external integrations** still need separate proposals.
 - **Flight conditions.** Inlet and high-speed flight effects wait for supporting data.
 - **The economy line has no interior optimum.** In the inline-four model, fuel at fixed power rises with speed, so the best point always rests on a constraint. The bench reports which one.
 

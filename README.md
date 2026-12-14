@@ -235,6 +235,14 @@ Replace an ID with an exported setup file ending in `.json` or a quoted experime
 - Workshop bench IDs from `list` work with `controls`, `point`, `sweep` and `link`. A point prints the readings, every physics check with its evidence, and the limits. A sweep prints one plot as CSV. Choose it with `plot=1`, `2` or `3`. A quoted `#lab/…` link can replace the ID.
 - History CSV headers include units. A snapshot contains up to one minute sampled at up to 20 Hz of simulated time.
 
+### Solver API
+
+Use the [versioned local API](docs/SOLVER.md) from TypeScript or JSON. It lists all presets and benches, describes controls and returns one point or a sweep with units and links. For example, compare three ballast settings.
+
+```sh
+npm run --silent solver -- '{"version":1,"action":"sweep","id":"research-submersible","control":"ballast","values":[600,700,800]}'
+```
+
 ## Verify and build
 
 ```sh
