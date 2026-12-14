@@ -15,7 +15,7 @@ import { marine } from "./slices/marine";
 import { loads } from "./slices/loads";
 
 export { labPrefix, isLabLink } from "./link";
-export { encodeLab, type LabLink } from "./codec";
+export { encodeLab, encodeVessel, type LabLink } from "./codec";
 export { validateBench, plotTable, benchReport } from "./report";
 
 // The CLI and tests use this synchronous registry. Vite derives the search
@@ -41,5 +41,5 @@ export const benchById = (id: string) => benches.find((b) => b.id === id);
 
 export function decodeLab(fragment: string) {
   const target = parseLab(fragment);
-  return resolveLab(target, benchById(target.id));
+  return resolveLab(target, benchById(target.id), marine);
 }

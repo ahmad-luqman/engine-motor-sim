@@ -1,8 +1,8 @@
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { ArrowRight, Ship, Waves, Zap } from "lucide-react";
-import { encodeLab } from "./sim/workshop/codec";
+import { encodeVessel, vesselSettings } from "./sim/workshop/codec";
 import { marine } from "./sim/workshop/slices/marine";
-import { benchDefaults, type Bench, type Params } from "./sim/workshop/types";
+import type { Bench, Params } from "./sim/workshop/types";
 import { shipDieselPoint } from "./sim/workshop/marine/diesel";
 import { shipPower } from "./sim/workshop/marine/electricShip";
 import { researchDive } from "./sim/workshop/marine/submersible";
@@ -14,43 +14,18 @@ const vessels = [
   { name: "Nuclear-electric", Icon: Zap },
 ];
 
-// Preserve vessel-specific edits during a tour. Every destination is a
-// complete, independently shareable link including the common settings.
-export type MarineMemory = Record<string, Params>;
-export function transfer(to: Bench, p: Params, memory: MarineMemory) {
-  const next = { ...benchDefaults(to), ...memory[to.id] };
-  for (const key of ["density", "pitch", "fouling", "rpm"])
-    if (key in p && key in next) next[key] = p[key];
-  return next;
-}
-
 export function vesselLink(
   id: string,
-  bench: Bench,
-  p: Params,
-  memory: MarineMemory,
+  settings: Params,
+  model: boolean,
+  embed = false,
 ) {
-  const to = marine.find((b) => b.id === id)!;
-  return encodeLab(to, to === bench ? p : transfer(to, p, memory));
+  return encodeVessel(marine, id, settings, model, embed);
 }
 
-type Cruise = {
-  bench: Bench;
-  p: Params;
-  memory: MarineMemory;
-};
+type Cruise = { bench: Bench; href: (id: string) => string };
 
-export function MarineNav({ bench, p, memory }: Cruise) {
-  useEffect(() => {
-    memory[bench.id] = p;
-    // A visit to the submersible preserves the last surface conditions.
-    if ("rpm" in p) {
-      const other = marine.find(
-        (b) => b !== bench && b.id !== "research-submersible",
-      )!;
-      memory[other.id] = transfer(other, p, memory);
-    }
-  }, [bench, p, memory]);
+export function MarineNav({ bench, href }: Cruise) {
   return (
     <nav className="vesselTabs" aria-label="Marine collection">
       {marine.map((b, i) => {
@@ -59,7 +34,7 @@ export function MarineNav({ bench, p, memory }: Cruise) {
           <a
             key={b.id}
             aria-current={bench === b ? "page" : undefined}
-            href={vesselLink(b.id, bench, p, memory)}
+            href={href(b.id)}
           >
             <Icon />
             {name}
@@ -73,19 +48,17 @@ export function MarineNav({ bench, p, memory }: Cruise) {
 export function MarineComparison({
   bench,
   p,
-  memory,
+  href,
   trim,
-}: Cruise & { trim: (value: number) => void }) {
+}: Cruise & { p: Params; trim: (value: number) => void }) {
   const study = useMemo(() => {
     if (bench.id === "research-submersible") {
       const now = researchDive(p);
       const neutral = researchDive({ ...p, ballast: now.neutral });
       return { kind: "trim" as const, now, neutral };
     }
-    const dieselSettings =
-      bench === marine[0] ? p : transfer(marine[0], p, memory);
-    const electricSettings =
-      bench === marine[2] ? p : transfer(marine[2], p, memory);
+    const dieselSettings = vesselSettings(marine[0], p);
+    const electricSettings = vesselSettings(marine[2], p);
     const diesel = shipDieselPoint(dieselSettings);
     const electric = shipPower(electricSettings);
     return {
@@ -95,7 +68,7 @@ export function MarineComparison({
       dieselSettings,
       electricSettings,
     };
-  }, [bench, p, memory]);
+  }, [bench, p]);
   if (study.kind === "trim") {
     const { now, neutral } = study;
     return (
@@ -139,7 +112,7 @@ export function MarineComparison({
                   {bench === other ? (
                     vessels[i * 2].name
                   ) : (
-                    <a href={encodeLab(other, transfer(other, p, memory))}>
+                    <a href={href(other.id)}>
                       {vessels[i * 2].name}
                       <ArrowRight />
                     </a>

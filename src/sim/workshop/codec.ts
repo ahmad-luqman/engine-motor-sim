@@ -3,7 +3,31 @@ import { isLabLink, labPrefix } from "./link";
 import { validateBench } from "./report";
 import { benchDefaults, type Bench, type Params } from "./types";
 
-export type LabLink = { bench?: Bench; p: Params; embed: boolean };
+export type LabLink = {
+  bench?: Bench;
+  p: Params;
+  embed: boolean;
+  view?: "3d";
+  fleet?: Params;
+};
+
+// The vessels deliberately use identical control keys and ranges for shared
+// conditions. Keep one value for each physical input across the whole tour.
+export function vesselSettings(bench: Bench, all: Params) {
+  const p = benchDefaults(bench);
+  for (const key of Object.keys(p))
+    if (Object.hasOwn(all, key)) p[key] = all[key];
+  return validateBench(bench, p);
+}
+function fleetSettings(vessels: Bench[], overrides: Params) {
+  const fleet: Params = {};
+  for (const b of vessels) Object.assign(fleet, vesselSettings(b, overrides));
+  for (const key of Object.keys(overrides)) {
+    if (!Object.hasOwn(fleet, key))
+      throw Error("Unknown fleet parameter " + key);
+  }
+  return fleet;
+}
 
 export function parseLab(fragment: string) {
   if (fragment.length > 4096) throw Error("Workshop link is too long.");
@@ -18,11 +42,14 @@ export function parseLab(fragment: string) {
 export function resolveLab(
   { id, search }: ReturnType<typeof parseLab>,
   bench?: Bench,
+  vessels: Bench[] = [],
 ): LabLink {
   if (!id) return { p: {}, embed: false };
   if (!bench || bench.id !== id) throw Error("Unknown workshop bench: " + id);
   const p = benchDefaults(bench);
   let embed = false;
+  const extra: Params = Object.create(null);
+  let model = false;
   if (search !== undefined) {
     const query = new URLSearchParams(search);
     const keys = new Set<string>();
@@ -35,11 +62,23 @@ export function resolveLab(
       if (key === "embed") {
         if (value !== "1") throw Error("Use embed=1.");
         embed = true;
+      } else if (bench.family === "Marine" && key === "view") {
+        if (value !== "3d") throw Error("Use view=3d.");
+        model = true;
+      } else if (bench.family === "Marine" && key.startsWith("fleet.")) {
+        const name = key.slice(6);
+        if (Object.hasOwn(p, name))
+          throw Error("Duplicate vessel control " + name);
+        extra[name] = numeric(name, value);
       } else if (Object.hasOwn(p, key)) p[key] = numeric(key, value);
       else throw Error("Unknown parameter " + key);
     }
   }
-  return { bench, p: validateBench(bench, p), embed };
+  const link: LabLink = { bench, p: validateBench(bench, p), embed };
+  if (model) link.view = "3d";
+  if (Object.keys(extra).length)
+    link.fleet = fleetSettings(vessels, { ...extra, ...p });
+  return link;
 }
 
 export function encodeLab(b: Bench, p: Params, embed = false) {
@@ -48,4 +87,25 @@ export function encodeLab(b: Bench, p: Params, embed = false) {
     query.set(key, String(value));
   if (embed) query.set("embed", "1");
   return `${labPrefix}/${b.id}?${query}`;
+}
+
+// A copied marine comparison includes every input once. The selected
+// vessel uses normal bench keys. The remaining inputs have a fleet. prefix.
+export function encodeVessel(
+  vessels: Bench[],
+  id: string,
+  settings: Params,
+  model: boolean,
+  embed = false,
+) {
+  const b = vessels.find((v) => v.id === id);
+  if (b?.family !== "Marine") throw Error("Unknown vessel " + id);
+  const fleet = fleetSettings(vessels, settings);
+  const p = vesselSettings(b, fleet);
+  const extra = new URLSearchParams();
+  if (model) extra.set("view", "3d");
+  if (!embed)
+    for (const [key, value] of Object.entries(fleet))
+      if (!Object.hasOwn(p, key)) extra.set("fleet." + key, String(value));
+  return encodeLab(b, p, embed) + (extra.size ? "&" + extra : "");
 }

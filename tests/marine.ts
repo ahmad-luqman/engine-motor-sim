@@ -122,6 +122,45 @@ await withChrome(async (browser, base) => {
   await page.goBack();
   await page.getByRole("slider", { name: "Fuel rack limit" }).waitFor();
   assert.equal(params().rack, 60);
+  // The saved comparison must also work outside the current tab.
+  await button("3D model");
+  await cutaway.waitFor();
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await button("Copy link");
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  assert.equal(copied, page.url());
+  const snapshot = decodeLab(new URL(copied).hash);
+  assert.equal(snapshot.view, "3d");
+  assert.equal(snapshot.fleet?.heat, 8);
+  assert.equal(snapshot.fleet?.ballast, 200);
+  const table = await page.locator(".shipStudy").innerText();
+  const other = await browser.newPage({ serviceWorkers: "block" });
+  other.setDefaultTimeout(actionTimeout);
+  other.on("pageerror", (err) => errors.push(err.message));
+  await other.goto(copied);
+  await other.locator(".vesselView canvas").waitFor();
+  assert.equal(await other.locator(".shipStudy").innerText(), table);
+  await other
+    .locator(".vesselTabs")
+    .getByRole("link", { name: "Nuclear-electric" })
+    .click();
+  await other
+    .getByRole("slider", { name: "Heat budget", exact: true })
+    .waitFor();
+  await other.locator(".vesselView canvas").waitFor();
+  assert.equal(decodeLab(new URL(other.url()).hash).p.heat, 8);
+  await other
+    .locator(".vesselTabs")
+    .getByRole("link", { name: "Research sub" })
+    .click();
+  await other.getByRole("button", { name: "Balanced" }).waitFor();
+  await other.locator(".vesselView canvas").waitFor();
+  assert.equal(decodeLab(new URL(other.url()).hash).p.ballast, 200);
+  await other.close();
+  await page.bringToFront();
+  await button("Diagram");
+  assert.equal(decodeLab(new URL(page.url()).hash).view, undefined);
+
   for (const id of [
     "ship-diesel",
     "research-submersible",
@@ -168,6 +207,6 @@ await withChrome(async (browser, base) => {
   }
   assert.deepEqual(errors, []);
   console.log(
-    "Verified vessel transfers, trim, mobile layout and all three 3D cutaways",
+    "Verified copied vessel comparisons, transfers, trim, mobile layout and all three 3D cutaways",
   );
 });
