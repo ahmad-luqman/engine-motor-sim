@@ -220,6 +220,10 @@ test("the PM motor, battery and road load match hand calculations", () => {
   assert.equal(braking.copper_W.toFixed(2), "1199.11");
   assert.equal(braking.input_W.toFixed(1), "-17801.2");
   assert.ok(braking.phase_V < braking.limit_V);
+  const limited = pmAt(-100, 6000);
+  assert.equal(limited.command_pct.toFixed(2), "-72.65");
+  assert.ok(Math.abs(limited.phase_V - limited.limit_V) < 1e-8);
+  assert.deepEqual(pmDeliver(-500, 6000), limited);
   // A request beyond the current limit is clamped, and at a crawl the
   // motor coasts instead of spending battery power on braking.
   assert.ok(Math.abs(pmDeliver(-500, 3000).command_pct + 100) < 1e-12);
