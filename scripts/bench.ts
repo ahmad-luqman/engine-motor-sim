@@ -50,10 +50,12 @@ import { balance } from "../src/sim/balance";
 import { noWeights, checkedWeight } from "../src/sim/counterweight";
 import {
   benches,
+  benchGroups,
   benchById,
   benchReport,
   decodeLab,
   encodeLab,
+  encodeVessel,
   isLabLink,
   plotTable,
   validateBench,
@@ -84,9 +86,10 @@ function csv(rows: object[]) {
 function workshop(command: string, target: string, args: string[]) {
   const at = target.indexOf("#");
   const link = at >= 0 && isLabLink(target.slice(at)) ? target.slice(at) : "";
-  const bench = link ? decodeLab(link).bench : benchById(target);
+  const saved = link ? decodeLab(link) : undefined;
+  const bench = saved?.bench ?? benchById(target);
   if (!bench) return false;
-  const p = link ? decodeLab(link).p : benchDefaults(bench);
+  const p = saved?.p ?? benchDefaults(bench);
   let plot = 1;
   const seen = new Set<string>();
   for (const arg of args) {
@@ -124,7 +127,17 @@ function workshop(command: string, target: string, args: string[]) {
       );
       break;
     case "link":
-      console.log(encodeLab(bench, p));
+      console.log(
+        saved?.fleet || saved?.view
+          ? encodeVessel(
+              benchGroups.marine,
+              bench.id,
+              { ...saved.fleet, ...p },
+              saved.view === "3d",
+              saved.embed,
+            )
+          : encodeLab(bench, p, saved?.embed),
+      );
       break;
     default:
       fail("Workshop benches support point, sweep, controls and link.");

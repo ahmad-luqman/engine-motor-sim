@@ -2,7 +2,9 @@
 
 Choose **Experiments → Marine collection** or search for a vessel in the Workshop. Each vessel has a moving diagram and a **3D model**. Pause, scrub **Cycle phase**, orbit with a drag, inspect the machinery and close the hull to see its position. The cutaways are illustrations and the animation is slowed down for inspection.
 
-Water density follows you between all three vessels. The surface ships also share requested rpm, blade pitch and extra skin friction. A visit to the submersible keeps the last ship settings. Each vessel remembers its own other controls while the Workshop stays open. A copied link saves the selected vessel and its settings. A new tab starts the other vessels at their own defaults.
+Water density follows you between all three vessels. The surface ships also share requested rpm, blade pitch and extra skin friction. A visit to the submersible keeps the last ship settings. **Copy link** records every vessel’s controls and the selected Diagram or 3D view. Switch with the tabs, the comparison table or the Workshop sidebar to keep the entire collection together. A fresh tab or Back restores the same comparison. The camera and animation restart at their home positions. Embeds include only the selected vessel.
+
+Try [a shared 3D comparison](http://localhost:5173/#lab/ship-diesel?v=1&view=3d&rpm=115&pitch=120&rack=60&fleet.heat=8&fleet.ballast=600). The diesel starts with a 60% fuel rack limit, the electric ship has an 8 MW thermal budget and the research vehicle starts 100 kg light. Unspecified inputs take their defaults. The `fleet.` prefix carries values belonging to the other vessels. Shared water and propeller controls appear only once.
 
 ## One propeller, two drives
 

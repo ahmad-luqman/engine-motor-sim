@@ -1,4 +1,5 @@
 import test from "node:test";
+import { decodeLab, encodeVessel, benchGroups } from "../src/sim/workshop";
 import assert from "node:assert/strict";
 import { atShaft, gravity, hull, screw } from "../src/sim/workshop/marine/hull";
 import {
@@ -143,4 +144,55 @@ test("trim and hover account for water density, buoyancy, vertical drag and batt
   close(rise.hours * rise.load_W, 80000);
   close(researchDive({ ...vehicle, speed: 4 }).cruise_W, 8 * rise.cruise_W);
   assert.ok(researchDive(vehicle).range_nm > rise.range_nm);
+});
+
+test("every vessel link restores one consistent snapshot of all three rigs", () => {
+  const marine = benchGroups.marine;
+  const settings = {
+    ...ship,
+    ...vehicle,
+    rpm: 115,
+    rack: 60,
+    heat: 8,
+    density: 1000,
+    ballast: 200,
+  };
+  const shared = new Map();
+  for (const b of marine) {
+    for (const c of b.controls.flatMap((s) => s.items)) {
+      if (shared.has(c.key)) assert.deepEqual(shared.get(c.key), c);
+      shared.set(c.key, c);
+    }
+    const hash = encodeVessel(marine, b.id, settings, true);
+    const link = decodeLab(hash);
+    assert.equal(link.bench, b);
+    assert.deepEqual(link.fleet, settings);
+    assert.equal(link.view, "3d");
+    assert.equal(link.p.density, 1000);
+    assert.ok(!hash.includes("fleet.density"));
+    assert.equal(encodeVessel(marine, b.id, link.fleet!, true), hash);
+    const embedded = decodeLab(
+      encodeVessel(marine, b.id, settings, true, true),
+    );
+    assert.deepEqual(embedded.p, link.p);
+    assert.equal(embedded.embed, true);
+    assert.equal(embedded.view, "3d");
+    assert.equal(embedded.fleet, undefined);
+  }
+});
+test("fleet snapshots validate hidden controls and isolate nonmarine links", () => {
+  for (const invalid of [
+    "fleet.heat=999",
+    "fleet.rpm=1",
+    "fleet.ballast=3",
+    "fleet.typo=1",
+    "fleet.heat=5&fleet.heat=6",
+    "view=4d",
+    "fleet.__proto__=0",
+  ]) {
+    assert.throws(() => decodeLab("#lab/ship-diesel?v=1&" + invalid));
+  }
+  assert.throws(() => decodeLab("#lab/centrifugal-pump?v=1&view=3d"));
+  assert.throws(() => decodeLab("#lab/centrifugal-pump?v=1&fleet.heat=5"));
+  assert.equal(decodeLab("#lab/ship-diesel?v=1&pitch=60").fleet, undefined);
 });

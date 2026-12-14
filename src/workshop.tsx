@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import {
   ArrowUpRight,
   Box,
@@ -36,7 +36,6 @@ import {
 import { Adjustment, csv, fmt } from "./widgets";
 import { Range } from "./range";
 import { TracePlot } from "./tracePlot";
-import type { MarineMemory } from "./marineCollection";
 import "./workshop.css";
 
 const tones: Record<Tone, string> = {
@@ -140,13 +139,16 @@ function Schematic({
   bench,
   p,
   paused,
+  model,
+  setModel,
 }: {
   bench: Bench;
   p: Params;
   paused: boolean;
+  model: boolean;
+  setModel: (value: boolean) => void;
 }) {
   const [phase, setPhase] = useState(0);
-  const [model, setModel] = useState(false);
   const [play, setPlay] = useState(!paused);
   const period = useMemo(
     () => bench.cyclePeriod?.(p) ?? bench.period_s ?? 4,
@@ -279,15 +281,21 @@ function Chart({ plot, file }: { plot: Plot; file: string }) {
 function BenchPage({
   bench,
   link,
-  memory,
   marine,
 }: {
   bench: Bench;
   link: LabLink;
-  memory: MarineMemory;
   marine?: typeof import("./marineCollection");
 }) {
   const [p, setParams] = useState(link.p);
+  const [model, setModel] = useState(link.view === "3d");
+  const fleet = useMemo(() => ({ ...link.fleet, ...p }), [link.fleet, p]);
+  const href = (id: string) =>
+    marine ? marine.vesselLink(id, fleet, model) : labPrefix + "/" + id;
+  const currentLink = (next = p, view = model, embed = link.embed) =>
+    marine
+      ? marine.vesselLink(bench.id, { ...link.fleet, ...next }, view, embed)
+      : encodeLab(bench, next, embed);
   const [copied, setCopied] = useState("");
   const output = useMemo(() => bench.solve(p), [bench, p]);
   const plots = useMemo(() => bench.plots(p), [bench, p]);
@@ -296,7 +304,7 @@ function BenchPage({
     const next = { ...p, [key]: value };
     setParams(next);
     setCopied("");
-    history.replaceState(null, "", encodeLab(bench, next, link.embed));
+    history.replaceState(null, "", currentLink(next));
   };
   const source = bench.sourceFor?.(p) ?? bench.source;
   const companion = benches.find((b) => b.id === bench.companion);
@@ -309,7 +317,7 @@ function BenchPage({
           current={bench}
           destination={(target) =>
             marine && target.family === "Marine"
-              ? marine.vesselLink(target.id, bench, p, memory)
+              ? href(target.id)
               : labPrefix + "/" + target.id
           }
         />
@@ -317,7 +325,7 @@ function BenchPage({
       <div className="benchPage">
         <div className="benchMain">
           {marine && !link.embed && (
-            <marine.MarineNav bench={bench} p={p} memory={memory} />
+            <marine.MarineNav bench={bench} href={href} />
           )}
           <div className="benchTitle">
             <span>{bench.family}</span>
@@ -331,12 +339,22 @@ function BenchPage({
               {output.warning}
             </div>
           )}
-          <Schematic bench={bench} p={p} paused={location.hash.includes("?")} />
+          <Schematic
+            bench={bench}
+            p={p}
+            paused={location.hash.includes("?")}
+            model={model}
+            setModel={(value) => {
+              setModel(value);
+              setCopied("");
+              history.replaceState(null, "", currentLink(p, value));
+            }}
+          />
           {marine && !link.embed && (
             <marine.MarineComparison
               bench={bench}
-              p={p}
-              memory={memory}
+              p={fleet}
+              href={href}
               trim={(value) => change("ballast", value)}
             />
           )}
@@ -419,7 +437,7 @@ function BenchPage({
             <button
               className="primary"
               onClick={() => {
-                void navigator.clipboard?.writeText(page + encodeLab(bench, p));
+                void navigator.clipboard?.writeText(page + currentLink());
                 setCopied("Link copied");
               }}
             >
@@ -431,7 +449,7 @@ function BenchPage({
               title="Copy an iframe that shows only this bench"
               onClick={() => {
                 void navigator.clipboard?.writeText(
-                  `<iframe src="${page + encodeLab(bench, p, true)}" title="${bench.name}" width="960" height="720" loading="lazy"></iframe>`,
+                  `<iframe src="${page + currentLink(p, model, true)}" title="${bench.name}" width="960" height="720" loading="lazy"></iframe>`,
                 );
                 setCopied("Embed code copied");
               }}
@@ -447,7 +465,7 @@ function BenchPage({
                 history.replaceState(
                   null,
                   "",
-                  encodeLab(bench, benchDefaults(bench), link.embed),
+                  currentLink(benchDefaults(bench)),
                 );
               }}
             >
@@ -532,7 +550,7 @@ async function read(hash: string): Promise<Page> {
       entry.family === "Marine" ? import("./marineCollection") : undefined,
     ]);
     const bench = group[entry.slice].find((b) => b.id === target.id);
-    return { link: resolveLab(target, bench), marine };
+    return { link: resolveLab(target, bench, group[entry.slice]), marine };
   } catch (e) {
     return {
       link: { p: {}, embed: false },
@@ -543,7 +561,6 @@ async function read(hash: string): Promise<Page> {
 
 export default function Workshop() {
   const [state, setState] = useState<Page & { visit: number }>();
-  const memory = useRef<MarineMemory>({});
   useEffect(() => {
     // Sliders replace the URL without a hashchange. External navigation
     // always starts a fresh bench, even for two links to the same machine.
@@ -583,12 +600,7 @@ export default function Workshop() {
   if (bench && link.embed)
     return (
       <div className="workshop embed" key={visit}>
-        <BenchPage
-          bench={bench}
-          link={link}
-          memory={memory.current}
-          marine={marine}
-        />
+        <BenchPage bench={bench} link={link} marine={marine} />
       </div>
     );
   return (
@@ -626,12 +638,7 @@ export default function Workshop() {
           </div>
         )}
         {bench ? (
-          <BenchPage
-            bench={bench}
-            link={link}
-            memory={memory.current}
-            marine={marine}
-          />
+          <BenchPage bench={bench} link={link} marine={marine} />
         ) : (
           <>
             <div className="benchTitle intro">

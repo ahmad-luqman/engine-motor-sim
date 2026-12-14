@@ -151,11 +151,11 @@ A bench is a reduced-order model with a 2D diagram. Constants are assumed unless
 
 ![Two-stroke ship diesel and its controllable-pitch propeller](docs/ship-diesel.jpg)
 
-Choose **Experiments → Marine collection**. Toggle **Diagram** and **3D model**, drag to orbit, close the hull or zoom in on the machinery. Scrub **Cycle phase** to inspect a single revolution. The three vessels share the water density setting. On the two surface ships, the tabs carry over the requested shaft speed, blade pitch and hull fouling.
+Choose **Experiments → Marine collection**. Toggle **Diagram** and **3D model**, drag to orbit, close the hull or zoom in on the machinery. Scrub **Cycle phase** to inspect a single revolution. The three vessels share the water density setting. On the two surface ships, the tabs carry over the requested shaft speed, blade pitch and hull fouling. **Copy link** preserves the comparison, the other vessels’ settings and the selected view.
 
-- [Ship diesel](http://localhost:5173/#lab/ship-diesel?v=1&rpm=115&pitch=120) shows six crossheads driving one shaft. Reduce blade pitch until the governor recovers 115 rpm.
-- [Research submersible](http://localhost:5173/#lab/research-submersible?v=1&ballast=600) uses battery power to hold depth. Choose **Trim to neutral**, then switch from seawater to fresh water and compare range.
-- [Nuclear-electric ship](http://localhost:5173/#lab/nuclear-electric-ship?v=1&heat=10) follows an external heat supply through a steam turbine, generator and propulsion motor. Increase ship services and watch the remaining shaft power fall.
+- [Ship diesel](http://localhost:5173/#lab/ship-diesel?v=1&view=3d&rpm=115&pitch=120) shows six crossheads driving one shaft. Reduce blade pitch until the governor recovers 115 rpm.
+- [Research submersible](http://localhost:5173/#lab/research-submersible?v=1&view=3d&ballast=600) uses battery power to hold depth. Choose **Trim to neutral**, then switch from seawater to fresh water and compare range.
+- [Nuclear-electric ship](http://localhost:5173/#lab/nuclear-electric-ship?v=1&view=3d&heat=10) follows an external heat supply through a steam turbine, generator and propulsion motor. Increase ship services and watch the remaining shaft power fall.
 
 The [marine guide](docs/MARINE.md) gives the equations, assumptions and repeatable runs. Run `npm run test:marine -- --dist --subpath` after building to check vessel switching, trim, responsive layouts and all three WebGL cutaways.
 
