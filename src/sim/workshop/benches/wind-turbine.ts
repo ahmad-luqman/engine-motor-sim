@@ -152,6 +152,7 @@ const inductions = Array.from({ length: 51 }, (_, i) => i / 100),
 
 export const windTurbine: Bench = {
   id: "wind-turbine",
+  companion: "wind-calibration",
   name: "Horizontal-axis wind turbine",
   family: "Turbines and compressors",
   question:
