@@ -42,6 +42,7 @@ const scenes: [string, string, string?, ...string[]][] = [
   ["sail", "sail", "Particles"],
   ["rockets", "liquid", "", "Compare rockets"],
   ["gas-lab", "liquid", "", "Gas lab"],
+  ["torque-roll", "lab/engine-mounts?v=1&motion=1&cutMode=2"],
   ["workshop", "lab/centrifugal-pump?v=1&speed=1080"],
   ["ship-diesel", "lab/ship-diesel?v=1&rpm=115&pitch=120"],
   ["research-submersible", "lab/research-submersible?v=1&ballast=600"],

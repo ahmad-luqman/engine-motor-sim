@@ -13,8 +13,11 @@ import {
   type Vec,
 } from "../types";
 
-// The shaking force and moment come from the existing balance solver, which
-// is left unchanged. This file puts the block it shakes on mounts.
+import { forced, harmonic, type Harmonic } from "../oscillator";
+export { forced, harmonic, type Harmonic } from "../oscillator";
+import { rollStudy } from "../roll";
+
+// Reuse the two crank layouts from the balance experiment.
 const stock = getMachine("i4");
 // The same engine with its crank built for a 1 → 2 → 3 → 4 firing order,
 // as the balance experiment builds it.
@@ -30,21 +33,6 @@ export const halfSpan_m = 0.25;
 // Assumed radius of gyration about the transverse axis through that point.
 export const gyration_m = 0.22;
 const gravity_m_s2 = 9.80665;
-
-export type Harmonic = { amplitude: number; phase: number };
-// A · cos(order × crank angle − phase), by projection over the solver's rows.
-export function harmonic(values: number[], order: number): Harmonic {
-  let a = 0,
-    b = 0;
-  values.forEach((v, i) => {
-    const angle = (2 * Math.PI * order * i) / 360;
-    a += v * Math.cos(angle);
-    b += v * Math.sin(angle);
-  });
-  a *= 2 / values.length;
-  b *= 2 / values.length;
-  return { amplitude: Math.hypot(a, b), phase: Math.atan2(b, a) };
-}
 
 // First- and second-order vertical force and rocking moment at 3,600 rpm.
 // Both scale with speed squared, so one solver call serves every speed.
@@ -65,30 +53,6 @@ export function shaking(order: number): Shaking {
       });
     return { force: pick("Fy_N"), moment: pick("Mz_Nm") };
   })());
-}
-
-// Steady response of m ẍ + c ẋ + k x = F cos Ωt. Works for a moment on a
-// pitch inertia as well. Lengths are in metres or radians.
-export function forced(
-  force: number,
-  mass: number,
-  natural_rad_s: number,
-  zeta: number,
-  forcing_rad_s: number,
-) {
-  const stiffness = mass * natural_rad_s ** 2;
-  const r = natural_rad_s > 0 ? forcing_rad_s / natural_rad_s : 0;
-  const through = Math.hypot(1, 2 * zeta * r),
-    dynamic = Math.max(1e-12, Math.hypot(1 - r * r, 2 * zeta * r));
-  return {
-    ratio: r,
-    amplitude: force / stiffness / dynamic,
-    lag: Math.atan2(2 * zeta * r, 1 - r * r),
-    transmitted: (force * through) / dynamic,
-    transmissibility: through / dynamic,
-    // The transmitted force leads the displacement by this angle.
-    lead: Math.atan2(2 * zeta * r, 1),
-  };
 }
 
 export type MountSetup = {
@@ -286,6 +250,8 @@ const states = memo<ReturnType<typeof build>>(8);
 const state = (p: Params) => states(p, () => build(p));
 
 const marches = memo<ReturnType<typeof marchForced>>(8);
+const rolls = memo<ReturnType<typeof rollStudy>>(4);
+const roll = (p: Params) => rolls(p, () => rollStudy(engines[p.order], p));
 
 const micro = 1e6;
 const fixed = (v: number, digits = 1) => v.toFixed(digits);
@@ -299,7 +265,7 @@ export const engineMounts: Bench = {
   question:
     "How far does an engine block move on its mounts, and at what speed does it shake worst?",
   summary:
-    "The inline-four's second-order force bounces the block twice per turn. Sweep the speed and find the resonance, which soft mounts keep below idle. Stiffen the mounts to bring it into the running range, add damping to flatten it, and note what the damping does to the force reaching the body at high speed. Then pick the 1-2-3-4 crank and a rocking motion appears.",
+    "Compare the vertical bounce and pitch of two inline-four cranks. Switch to Torque roll to look along the shaft, then cut a cylinder and watch the left and right mount forces change over 720°.",
   source: {
     label: "NPTEL · Machine foundations, vibration isolation",
     url: "https://archive.nptel.ac.in/content/storage2/courses/105108069/mod09/lec09.pdf#page=54",
@@ -308,16 +274,33 @@ export const engineMounts: Bench = {
   period_s: 4,
   limits: [
     "The mounts are linear springs with viscous dampers and the block is rigid. Real rubber stiffens with frequency and amplitude, and hydraulic mounts change their damping with both.",
-    "Only the reciprocating forces of the balance solver excite the block: first and second order, with no rotating unbalance, counterweights or higher orders. Combustion torque reaction, which rolls the block about the crank axis, is not included.",
-    "The block bounces vertically and rocks about the transverse axis through its centre of mass, taken at the crank midpoint, so the two motions do not couple. The 0.25 m mount half-span, the 0.22 m radius of gyration and the block mass are assumed.",
+    "Bounce and pitch use the first two piston orders. Roll uses the opposite of the shaft torque at fixed speed, including the mean and harmonics through order 24. The three modes are independent.",
+    "The block bounces vertically and rocks about the transverse axis through its centre of mass, taken at the crank midpoint, so the two motions do not couple. Pitch assumes a 0.25 m half-span and 0.22 m radius of gyration. Roll has its own spacing and radius. Its animation magnifies motion about the static angle.",
     "Each speed is a steady state. Running through a resonance during a start or stop is not followed in time.",
   ],
   controls: [
     {
       title: "Engine",
       items: [
+        choice("motion", "Motion", ["Bounce and pitch", "Torque roll"]),
         control("speed", "Engine speed", 3600, 600, 7200, "rpm", 100),
         choice("order", "Firing order", orderNames),
+      ],
+    },
+    {
+      title: "Torque reaction",
+      visible: (p) => p.motion === 1,
+      items: [
+        choice("cutMode", "Fuel cut", [
+          "All firing",
+          "Cut 1",
+          "Cut 1 and 2",
+          "Cut 1 and 4",
+          "All cut",
+        ]),
+        control("throttle", "Throttle", engine.throttle, 0, 100, "%", 5),
+        control("width", "Left–right mount spacing", 50, 35, 75, "cm"),
+        control("rollRadius", "Roll radius of gyration", 20, 15, 35, "cm"),
       ],
     },
     {
@@ -330,6 +313,7 @@ export const engineMounts: Bench = {
     },
   ],
   solve(p) {
+    if (p.motion) return roll(p).output;
     const { s, now, worstBounce, worstPitch, worstBody } = state(p);
     const second = now.orders[1],
       first = now.orders[0];
@@ -435,6 +419,7 @@ export const engineMounts: Bench = {
     };
   },
   plots(p) {
+    if (p.motion) return roll(p).plots;
     const { s, grid, sweep } = state(p);
     const series = (label: string, pick: (i: number) => number) => ({
       label,
@@ -497,6 +482,7 @@ export const engineMounts: Bench = {
     ];
   },
   draw(p, phase) {
+    if (p.motion) return roll(p).draw(phase);
     const { s, now } = state(p);
     const angle = 2 * Math.PI * phase;
     const live = now.at(angle);
@@ -678,6 +664,7 @@ export const engineMounts: Bench = {
     return shapes;
   },
   checks(p) {
+    if (p.motion) return roll(p).checks;
     const { s, now } = state(p);
     const natural = 2 * Math.PI * s.natural_Hz;
     const source = shaking(s.order);
