@@ -119,6 +119,16 @@ try {
       await page.locator(".benchReadings").innerText(),
       /Delivery\s+6\.45 L\/s/,
     );
+    // Neither the real-gas tables nor the marine group and its optional
+    // 3D model have been requested by either tab while online.
+    await page.goto(base + "#lab/supercritical-co2?v=1");
+    await page
+      .getByRole("heading", { name: "Supercritical CO₂ cycle" })
+      .waitFor();
+    assert.match(await page.locator(".benchReadings").innerText(), /32\.73 %/);
+    await page.goto(base + "#lab/research-submersible?v=1");
+    await page.getByRole("button", { name: "3D model" }).click();
+    await page.locator(".vesselView canvas").waitFor();
     await page.goto(base + firingExample);
     await page.locator(".means").waitFor();
     assert.match(await page.locator(".means").innerText(), /40\.81 N·m/);

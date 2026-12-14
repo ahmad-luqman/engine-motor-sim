@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from "react";
 import { ArrowRight, Ship, Waves, Zap } from "lucide-react";
-import { encodeLab } from "./sim/workshop";
+import { encodeLab } from "./sim/workshop/codec";
 import { marine } from "./sim/workshop/slices/marine";
 import { benchDefaults, type Bench, type Params } from "./sim/workshop/types";
 import { shipDieselPoint } from "./sim/workshop/marine/diesel";
@@ -22,6 +22,16 @@ export function transfer(to: Bench, p: Params, memory: MarineMemory) {
   for (const key of ["density", "pitch", "fouling", "rpm"])
     if (key in p && key in next) next[key] = p[key];
   return next;
+}
+
+export function vesselLink(
+  id: string,
+  bench: Bench,
+  p: Params,
+  memory: MarineMemory,
+) {
+  const to = marine.find((b) => b.id === id)!;
+  return encodeLab(to, to === bench ? p : transfer(to, p, memory));
 }
 
 type Cruise = {
@@ -49,7 +59,7 @@ export function MarineNav({ bench, p, memory }: Cruise) {
           <a
             key={b.id}
             aria-current={bench === b ? "page" : undefined}
-            href={encodeLab(b, b === bench ? p : transfer(b, p, memory))}
+            href={vesselLink(b.id, bench, p, memory)}
           >
             <Icon />
             {name}

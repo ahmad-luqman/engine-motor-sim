@@ -13,19 +13,20 @@ import {
   X as Fail,
 } from "lucide-react";
 import { getMachine } from "./sim/catalog";
+import benches from "virtual:workshop-catalog";
 import {
-  benches,
-  decodeLab,
   encodeLab,
-  isLabLink,
-  labPrefix,
-  plotTable,
+  parseLab,
+  resolveLab,
   type LabLink,
-} from "./sim/workshop";
+} from "./sim/workshop/codec";
+import { isLabLink, labPrefix } from "./sim/workshop/link";
+import { plotTable } from "./sim/workshop/report";
 import {
   benchDefaults,
   families,
   type Bench,
+  type BenchSummary,
   type Params,
   type Plot,
   type Shape,
@@ -35,12 +36,7 @@ import {
 import { Adjustment, csv, fmt } from "./widgets";
 import { Range } from "./range";
 import { TracePlot } from "./tracePlot";
-import {
-  MarineNav,
-  MarineComparison,
-  transfer,
-  type MarineMemory,
-} from "./marineCollection";
+import type { MarineMemory } from "./marineCollection";
 import "./workshop.css";
 
 const tones: Record<Tone, string> = {
@@ -284,12 +280,13 @@ function BenchPage({
   bench,
   link,
   memory,
+  marine,
 }: {
   bench: Bench;
   link: LabLink;
   memory: MarineMemory;
+  marine?: typeof import("./marineCollection");
 }) {
-  const marine = bench.family === "Marine";
   const [p, setParams] = useState(link.p);
   const [copied, setCopied] = useState("");
   const output = useMemo(() => bench.solve(p), [bench, p]);
@@ -312,10 +309,7 @@ function BenchPage({
           current={bench}
           destination={(target) =>
             marine && target.family === "Marine"
-              ? encodeLab(
-                  target,
-                  target === bench ? p : transfer(target, p, memory),
-                )
+              ? marine.vesselLink(target.id, bench, p, memory)
               : labPrefix + "/" + target.id
           }
         />
@@ -323,7 +317,7 @@ function BenchPage({
       <div className="benchPage">
         <div className="benchMain">
           {marine && !link.embed && (
-            <MarineNav bench={bench} p={p} memory={memory} />
+            <marine.MarineNav bench={bench} p={p} memory={memory} />
           )}
           <div className="benchTitle">
             <span>{bench.family}</span>
@@ -339,7 +333,7 @@ function BenchPage({
           )}
           <Schematic bench={bench} p={p} paused={location.hash.includes("?")} />
           {marine && !link.embed && (
-            <MarineComparison
+            <marine.MarineComparison
               bench={bench}
               p={p}
               memory={memory}
@@ -472,7 +466,7 @@ function Index({
   destination,
 }: {
   current?: Bench;
-  destination?: (target: Bench) => string;
+  destination?: (target: BenchSummary) => string;
 }) {
   const [query, search] = useState("");
   const shown = benches.filter((b) =>
@@ -503,8 +497,8 @@ function Index({
                 <a
                   key={b.id}
                   href={destination ? destination(b) : labPrefix + "/" + b.id}
-                  className={b === current ? "active" : ""}
-                  aria-current={b === current ? "page" : undefined}
+                  className={b.id === current?.id ? "active" : ""}
+                  aria-current={b.id === current?.id ? "page" : undefined}
                 >
                   <b>{b.name}</b>
                   <span>{b.question}</span>
@@ -519,9 +513,26 @@ function Index({
   );
 }
 
-function read(): { link: LabLink; error?: string } {
+const slices = import.meta.glob<Record<string, Bench[]>>(
+  "./sim/workshop/slices/*.ts",
+);
+type Page = {
+  link: LabLink;
+  marine?: typeof import("./marineCollection");
+  error?: string;
+};
+
+async function read(hash: string): Promise<Page> {
   try {
-    return { link: decodeLab(location.hash) };
+    const target = parseLab(hash);
+    const entry = benches.find((b) => b.id === target.id);
+    if (!entry) return { link: resolveLab(target) };
+    const [group, marine] = await Promise.all([
+      slices[`./sim/workshop/slices/${entry.slice}.ts`](),
+      entry.family === "Marine" ? import("./marineCollection") : undefined,
+    ]);
+    const bench = group[entry.slice].find((b) => b.id === target.id);
+    return { link: resolveLab(target, bench), marine };
   } catch (e) {
     return {
       link: { p: {}, embed: false },
@@ -531,38 +542,52 @@ function read(): { link: LabLink; error?: string } {
 }
 
 export default function Workshop() {
-  const [state, setState] = useState(read);
-  // A hash change is an outside navigation, even to the same bench with
-  // other settings. Slider edits replace the URL without firing it.
-  const [visit, revisit] = useState(0);
-  const top = useRef<HTMLDivElement>(null);
+  const [state, setState] = useState<Page & { visit: number }>();
   const memory = useRef<MarineMemory>({});
   useEffect(() => {
+    // Sliders replace the URL without a hashchange. External navigation
+    // always starts a fresh bench, even for two links to the same machine.
+    // A slow import cannot overwrite a newer selection or a Back action.
+    let visit = 0;
     const restore = () => {
-      if (!isLabLink(location.hash)) return;
-      setState(read());
-      revisit((v) => v + 1);
-      top.current?.scrollTo(0, 0);
+      const hash = location.hash;
+      const ticket = ++visit;
+      if (!isLabLink(hash)) return;
+      setState(undefined);
+      void read(hash).then((page) => {
+        if (ticket === visit && location.hash === hash)
+          setState({ ...page, visit: ticket });
+      });
     };
     window.addEventListener("hashchange", restore);
-    return () => window.removeEventListener("hashchange", restore);
+    restore();
+    return () => {
+      visit++;
+      window.removeEventListener("hashchange", restore);
+    };
   }, []);
-  const { link, error } = state;
-  const { bench } = link;
+  const bench = state?.link.bench;
   useEffect(() => {
     document.title = (bench ? bench.name + " · " : "") + "TorqueLab workshop";
     return () => {
       document.title = "TorqueLab — Engine & Motor Simulator";
     };
   }, [bench]);
+  if (!state)
+    return (
+      <div className="workshopLoading" role="status">
+        Loading Workshop… <a href={labPrefix}>All benches</a>
+      </div>
+    );
+  const { visit, link, error, marine } = state;
   if (bench && link.embed)
     return (
-      <div className="workshop embed" ref={top}>
+      <div className="workshop embed" key={visit}>
         <BenchPage
-          key={visit}
           bench={bench}
           link={link}
           memory={memory.current}
+          marine={marine}
         />
       </div>
     );
@@ -592,7 +617,7 @@ export default function Workshop() {
         className={
           "workshopBody" + (bench?.family === "Marine" ? " marineBody" : "")
         }
-        ref={top}
+        key={visit}
       >
         {error && (
           <div className="benchWarning" role="alert">
@@ -601,14 +626,12 @@ export default function Workshop() {
           </div>
         )}
         {bench ? (
-          <>
-            <BenchPage
-              key={visit}
-              bench={bench}
-              link={link}
-              memory={memory.current}
-            />
-          </>
+          <BenchPage
+            bench={bench}
+            link={link}
+            memory={memory.current}
+            marine={marine}
+          />
         ) : (
           <>
             <div className="benchTitle intro">
