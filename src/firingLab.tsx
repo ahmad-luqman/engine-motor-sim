@@ -21,11 +21,13 @@ export function FiringPlot({
   e,
   select,
   switchRun,
+  toggleDual,
 }: {
   data: Comparison;
   e: Experiment;
   select: (angle: number) => void;
   switchRun: (second: boolean) => void;
+  toggleDual: () => void;
 }) {
   const side = Number(e.active === "b");
   const [sweep, showSweep] = useState(false);
@@ -52,17 +54,27 @@ export function FiringPlot({
       }))}
       controls={
         <>
-          <div className="pills runs">
-            {labels.map((label, i) => (
-              <button
-                key={label}
-                aria-pressed={side === i}
-                className={side === i ? "selected" : ""}
-                onClick={() => switchRun(!!i)}
-              >
-                View {label}
-              </button>
-            ))}
+          <div className="pills">
+            <div className="pills runs" role="group" aria-label="Active run">
+              {labels.map((label, i) => (
+                <button
+                  key={label}
+                  aria-pressed={side === i}
+                  className={side === i ? "selected" : ""}
+                  onClick={() => switchRun(!!i)}
+                >
+                  View {label}
+                </button>
+              ))}
+            </div>
+            <button
+              title="Show both engines at one angle. View A or B selects controls and sound."
+              aria-pressed={!!e.dual}
+              className={e.dual ? "selected" : ""}
+              onClick={toggleDual}
+            >
+              Dual 3D
+            </button>
           </div>
           <div className="pills">
             {common && (

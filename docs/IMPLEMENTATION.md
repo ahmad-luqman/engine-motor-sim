@@ -43,7 +43,7 @@ A bench is one headless module in [`src/sim/workshop/benches`](../src/sim/worksh
 | 7. Roadmap physics | [Boost response](http://localhost:5173/#lab/boost-response?v=1) · [valve timing](http://localhost:5173/#lab/valve-timing?v=1) · [governor and mill load](http://localhost:5173/#lab/governor-mill-load?v=1) · [marine propeller load](http://localhost:5173/#lab/marine-propeller-load?v=1) · [clearance volume](http://localhost:5173/#lab/clearance-volume?v=1) · [boiler storage](http://localhost:5173/#lab/boiler-storage?v=1) · [spool response](http://localhost:5173/#lab/spool-response?v=1) | Done |
 | 8. Systems and cycles | [Turbine generator](http://localhost:5173/#lab/turbine-generator?v=1) · [assist and regeneration](http://localhost:5173/#lab/hybrid-assist-regen?v=1) · [combined cycle](http://localhost:5173/#lab/combined-cycle?v=1) · [recuperated microturbine](http://localhost:5173/#lab/recuperated-microturbine?v=1) · [thermoacoustic engine](http://localhost:5173/#lab/thermoacoustic-engine?v=1) · [heat pump](http://localhost:5173/#lab/heat-pump?v=1) · [cryocooler](http://localhost:5173/#lab/cryocooler?v=1) · [energy and exergy](http://localhost:5173/#lab/energy-exergy?v=1) · [mystery fault](http://localhost:5173/#lab/mystery-fault?v=1) | Done |
 | 9. Gaps in the first four sections | [Standing start](http://localhost:5173/#lab/standing-start?v=1) with clutch slip, a grip limit and gear changes · [engine block on its mounts](http://localhost:5173/#lab/engine-mounts?v=1) · [economy line](http://localhost:5173/#lab/economy-line?v=1), a constrained least-fuel search | Done |
-| 10. App features | Embedding, offline use and a movable section plane. Synchronized dual 3D views are not started. | Done except dual views |
+| 10. App features | Embedding, offline use, a movable section plane and synchronized firing comparisons. | Done |
 
 **What a passing check establishes.** Every bench's checks pass at both ends of every control. Most checks compare two routes through the same model, such as shaft power against itemised losses. A few are identities of the model, and their detail text says so. None compares the model with a real machine. Four benches go further and reproduce fetched public figures.
 
@@ -58,6 +58,14 @@ A bench is one headless module in [`src/sim/workshop/benches`](../src/sim/worksh
 
 Three connected [marine benches](MARINE.md) share water and propulsion settings. All three offer a 3D model alongside the animated diagram. The 36 original presets and their identifiers stay unchanged.
 
+### Paired firing comparisons
+
+The [paired view](../src/scene/paired.ts) uses two scissor rectangles in one WebGL canvas. Each engine has its own geometry, section plane, gas state and solid temperatures. One orbit drives both cameras around the corresponding machine centres at matching relative zoom. The active run supplies the common crank angle, including its speed ripple. The second run integrates heat and work at the imposed mean rpm. Switching controls exchanges the two frame histories. The link stores configurations and cursor, so reopening it starts fresh thermal histories.
+
+Dual mode uses direct multisampled rendering with the selected lighting and resolution. It skips the single-view shadow map and screen-space finishing pass. Selecting one view restores them. The [browser test](../tests/paired.ts) checks rendered pixels in both panes, camera movement, switching after a cylinder edit, playback, links and five viewport sizes from 340 to 1,440 pixels.
+
+Run `npm run build` followed by `npm run profile:comparison -- --dist --subpath`. On an Apple M4 Max, Chrome with ANGLE Metal at 1,440 × 900 delivered 60 fps in all three passes. The single view used 737 GL submissions per frame, both views together used 748, and closing the pair restored 737. The 95th percentile frame interval was 16.8 ms for the first two passes. The [script](../scripts/profile-comparison.ts) samples 75 frames per pass after 15 frames of warm-up. Performance depends on the hardware, scene and browser.
+
 ### Pump calibration
 
 [Compare fitted curves](CALIBRATION.md) with an experimental pump test and the Wilo product curve. At three held-out laboratory flows, the quadratic model has 0.099 m head RMSE and 6.16 W power RMSE. The original centrifugal pump keeps its synthetic curves and saved links.
@@ -70,7 +78,6 @@ Three connected [marine benches](MARINE.md) share water and propulsion settings.
 
 **What stays open.**
 
-- **Synchronized dual 3D views.** The roadmap gates them on profiling. A second live viewport is not started.
 - **Supercritical cycles.** The cryocooler uses ideal-gas helium and warns below 40 K. The repository has no real-gas properties beyond water.
 - **Further calibration.** Turbine and motor benches still need independent test records.
 - **A stable solver API, model exports and external integrations** still need their own proposals.

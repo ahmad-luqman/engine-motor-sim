@@ -45,10 +45,14 @@ export function readLocation() {
 export function activeRun(e: Experiment) {
   return e.active === "b" ? e.b! : e.a;
 }
-export type Pair = { other: Configuration; second: boolean };
+export type Pair = { other: Configuration; second: boolean; dual?: 1 };
 export const pairFor = (e: Experiment): Pair | undefined =>
   e.b
-    ? { other: e.active === "b" ? e.a : e.b, second: e.active === "b" }
+    ? {
+        other: e.active === "b" ? e.a : e.b,
+        second: e.active === "b",
+        dual: e.dual,
+      }
     : undefined;
 
 export function snapshotExperiment(
@@ -64,6 +68,7 @@ export function snapshotExperiment(
   return {
     a: pair?.second ? pair.other : current,
     ...(pair && { b: pair.second ? current : pair.other }),
+    ...(pair?.dual && { dual: pair.dual }),
     ...(pair?.second && { active: "b" as const }),
     ...(f.heldRpm !== undefined
       ? { rpm: f.heldRpm }

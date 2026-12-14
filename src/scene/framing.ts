@@ -71,9 +71,10 @@ export function fit(
   camera: T.PerspectiveCamera,
   canvas: HTMLCanvasElement,
   direction: T.Vector3,
+  pane?: { width: number; height: number },
 ) {
-  const w = canvas.clientWidth,
-    h = canvas.clientHeight;
+  const w = pane?.width ?? canvas.clientWidth,
+    h = pane?.height ?? canvas.clientHeight;
   if (!w || !h) return rig.size * 2.42;
   const viewport = canvas.parentElement!;
   const rect = canvas.getBoundingClientRect();
@@ -89,40 +90,47 @@ export function fit(
     ?.querySelector(".machine")
     ?.getBoundingClientRect();
   const mobile = window.matchMedia("(max-width:780px)").matches;
-  const left = mobile
-    ? 10
+  const left =
+    pane || mobile
+      ? 10
+      : Math.max(
+          14,
+          Math.min(
+            0.275 * w,
+            Math.max(
+              values?.width ? values.right : 0,
+              viewport.matches(".void,.steamViewport") || !values?.width
+                ? (map?.right ?? 0)
+                : 0,
+            ) -
+              rect.left +
+              11,
+          ),
+        );
+  const right =
+    pane || mobile
+      ? w - 10
+      : Math.min(w - 14, (tools?.left ?? rect.right) - rect.left - 12);
+  const top = pane
+    ? Math.min(38, h * 0.22)
     : Math.max(
-        14,
+        12,
         Math.min(
-          0.275 * w,
-          Math.max(
-            values?.width ? values.right : 0,
-            viewport.matches(".void,.steamViewport") || !values?.width
-              ? (map?.right ?? 0)
-              : 0,
-          ) -
-            rect.left +
-            11,
+          h * 0.2,
+          ((mobile ? map : machine)?.bottom ?? rect.top) - rect.top + 9,
         ),
       );
-  const right = mobile
-    ? w - 10
-    : Math.min(w - 14, (tools?.left ?? rect.right) - rect.left - 12);
-  const top = Math.max(
-    12,
-    Math.min(
-      h * 0.2,
-      ((mobile ? map : machine)?.bottom ?? rect.top) - rect.top + 9,
-    ),
-  );
-  const bottom = Math.min(
-    h - 12,
-    (play?.top ?? rect.bottom) - rect.top - 12,
-    mobile && status?.height ? status.top - rect.top - 7 : h,
-  );
+  const bottom = pane
+    ? h - 9
+    : Math.min(
+        h - 12,
+        (play?.top ?? rect.bottom) - rect.top - 12,
+        mobile && status?.height ? status.top - rect.top - 7 : h,
+      );
   const focal = (h * 0.5) / Math.tan(camera.fov * 0.5 * rad);
   const points = cloud(rig, direction);
-  let d = rig.size * 2.31 * (mobile ? Math.max(1, 1.22 / camera.aspect) : 1);
+  let d =
+    rig.size * 2.31 * (mobile && !pane ? Math.max(1, 1.22 / camera.aspect) : 1);
   let l = 0,
     r = 0,
     t = 0,

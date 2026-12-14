@@ -5,6 +5,7 @@ import { firingExample } from "../src/sim/experiment";
 const scenes: [string, string, string?, ...string[]][] = [
   ["bench", "i4"],
   ["firing", firingExample.slice(1)],
+  ["dual", firingExample.slice(1).replace("Studio", "Thermal") + "&dual=1"],
   [
     "balance",
     "custom-inline-petrol-0-1.2.3.4?v=1&d=1&lab=balance&rpm=3600&angle=0",
@@ -82,7 +83,11 @@ await withChrome(async (browser, base) => {
       await title("Pause");
       await title("Restart");
     }
-    if (id.startsWith("lab/") && name !== "workshop") {
+    if (
+      ["ship-diesel", "research-submersible", "nuclear-electric-ship"].includes(
+        name,
+      )
+    ) {
       await page.getByRole("button", { name: "3D model", exact: true }).click();
       await page.locator(".vesselView canvas").waitFor();
       await page
