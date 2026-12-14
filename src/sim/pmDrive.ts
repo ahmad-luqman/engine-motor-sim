@@ -41,39 +41,39 @@ export function pmDrive(
     return Math.hypot(d, q) <= limit ? d : undefined;
   }
 
-  const off = command === 0 && (previousQ ?? 0) < 1e-8;
+  // With zero q available, the projection of the two intersecting disks
+  // onto the q axis is an interval containing zero. Its ends are generally
+  // asymmetric because resistance shifts the voltage circle towards −q.
+  function feasibleQ(requested: number) {
+    const q = clamp(requested, -limit, limit);
+    if (direct(q) !== undefined) return q;
+    if (!p.weakening) {
+      const root = Math.sqrt(Math.max(0, A * voltage ** 2 - (X * E) ** 2));
+      return (Math.sign(q) * root - R * E) / A;
+    }
+    let inside = 0,
+      outside = q;
+    for (let i = 0; i < 46; i++) {
+      const mid = (inside + outside) / 2;
+      if (direct(mid) === undefined) outside = mid;
+      else inside = mid;
+    }
+    return inside;
+  }
+
+  const off = command === 0 && Math.abs(previousQ ?? 0) < 1e-8;
   const unavailable = !off && direct(0) === undefined;
   let id = 0,
     iq = 0;
   if (!off && !unavailable) {
-    // Retain the first-order q-current response after edits. The feasible
-    // interval contains zero and shrinks monotonically as q increases.
-    let cap = Math.min(limit, Math.max(command, previousQ ?? 0));
-    if (direct(cap) === undefined) {
-      if (!p.weakening) {
-        cap = Math.max(
-          0,
-          (Math.sqrt(Math.max(0, A * voltage ** 2 - (X * E) ** 2)) - R * E) / A,
-        );
-      } else {
-        let low = 0,
-          high = cap;
-        for (let i = 0; i < 46; i++) {
-          const mid = (low + high) / 2;
-          if (direct(mid) === undefined) high = mid;
-          else low = mid;
-        }
-        cap = low;
-      }
-    }
-    const target = Math.min(command, cap);
+    const target = feasibleQ(command);
+    // Preserve the sign of stored q current through reversals. If a speed
+    // or bus change made the old point infeasible, limit the step too.
     iq =
       previousQ === undefined
         ? target
-        : clamp(
+        : feasibleQ(
             previousQ + (target - previousQ) * -Math.expm1((-dt * R) / L),
-            0,
-            cap,
           );
     id = p.weakening ? direct(iq)! : 0;
   }
@@ -97,7 +97,7 @@ export function pmDrive(
     weakening: id < -1e-8,
     limited:
       !unavailable &&
-      iq < command - 1e-7 &&
+      Math.abs(iq) < Math.abs(command) - 1e-7 &&
       Math.hypot(vd, vq) >= voltage - 1e-7,
   };
 }

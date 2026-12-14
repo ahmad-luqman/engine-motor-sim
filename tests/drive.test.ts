@@ -204,3 +204,74 @@ test("field weakening links require a compatible motor and controlled speed", ()
     decodeExperiment("#induction?v=1&d=1&lab=drive&rpm=1200"),
   );
 });
+
+test("regeneration uses the negative voltage root and returns net electrical power", () => {
+  const rpm = 6000;
+  const r = motor(m, { ...base, throttle: -100 }, rpm, 25);
+  const { resistance: R, reactance: X, emf: E, drive } = r.field!;
+  const d = drive!;
+  const A = R * R + X * X;
+  const q = (-R * E - Math.sqrt(A * d.limit_V ** 2 - (X * E) ** 2)) / A;
+  near(d.command_A, -280);
+  near(d.iq_A, q);
+  near(d.phase_V, d.limit_V);
+  assert.ok(d.limited && !d.unavailable);
+  assert.ok(r.input < 0 && r.power < r.input);
+  near(r.input, r.power + r.heat + 0.012 * (rpm * rpmRad) ** 2);
+  near(r.efficiency, r.input / r.power);
+  const coast = motor(m, { ...base, throttle: -100 }, 8000, 25);
+  assert.ok(coast.field!.drive!.unavailable);
+  near(coast.current, 0);
+  near(coast.input, 0);
+});
+
+test("both PM controllers bound signed current through reversal, braking and release", () => {
+  for (const weakening of [0, 1]) {
+    const settings = { ...base, weakening };
+    for (const rpm of [0, 3000, 5250, 6000, 7500, 8000, 11000]) {
+      for (const temp of [-20, 25, 180]) {
+        for (const throttle of [-100, -65, -5]) {
+          const r = motor(m, { ...settings, throttle }, rpm, temp);
+          const B = r.field!;
+          const d = B.drive!;
+          assert.ok(
+            Object.values(d).every(
+              (v) => typeof v !== "number" || Number.isFinite(v),
+            ),
+          );
+          assert.ok(d.id_A <= 0 && d.iq_A <= 0 && d.iq_A >= d.command_A - 1e-7);
+          assert.ok(r.current <= d.limit_A + 1e-7);
+          if (d.unavailable) {
+            near(r.current, 0);
+            continue;
+          }
+          near(r.input, 1.5 * (d.vd_V * d.id_A + d.vq_V * d.iq_A));
+          assert.ok(d.phase_V <= d.limit_V + 1e-7);
+          // At any clipped point, even the best d for a slightly stronger
+          // braking request would exceed the phase-voltage budget.
+          if (d.iq_A - 0.001 > d.command_A) {
+            const q = d.iq_A - 0.001;
+            const bestD = weakening
+              ? Math.max(d.centerD_A, -Math.sqrt(d.limit_A ** 2 - q ** 2))
+              : 0;
+            assert.ok(
+              Math.hypot(
+                B.resistance * bestD - B.reactance * q,
+                B.resistance * q + B.reactance * bestD + B.emf,
+              ) > d.limit_V,
+            );
+            assert.ok(d.limited);
+          }
+        }
+      }
+    }
+    const step = (prev: number, throttle: number, dt: number) =>
+      motor(m, { ...settings, throttle }, 3000, 25, Math.abs(prev), dt, prev)
+        .field!.drive!;
+    near(step(-80, 100, 0).iq_A, -80);
+    const release = step(-80, 0, 0.001);
+    assert.ok(!release.off && release.iq_A < 0 && release.iq_A > -80);
+    assert.ok(step(80, -100, 0.1).iq_A < -279);
+    assert.ok(step(-80, 100, 0.1).iq_A > 279);
+  }
+});

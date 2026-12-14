@@ -54,12 +54,16 @@ A bench is one headless module in [`src/sim/workshop/benches`](../src/sim/worksh
 | [Archimedes screw](http://localhost:5173/#lab/archimedes-screw?v=1) | Two pocket volumes from the [Caltech report](https://authors.library.caltech.edu/records/y9skc-3z683) the survey links: 0.1703 × πR² × pitch ÷ blades for the worked example, and 0.0460 m³ for a second geometry. |
 | [Hydraulic ram](http://localhost:5173/#lab/hydraulic-ram?v=1) | The worked example on the [NC State page](https://content.ces.ncsu.edu/hydraulic-ram-pumps): 2,880 gallons a day. Efficiency is an input, so this checks the definition and the units. |
 
+### Solver updates
+
+- **PM regeneration.** Both controllers now enforce current and voltage limits for signed q current. The regeneration bench uses the shared controller, including when braking. [Regression tests](../tests/drive.test.ts) cover the negative voltage root, losses, field weakening and current reversal.
+
 **What stays open.**
 
 - **Synchronized dual 3D views.** The roadmap gates them on profiling. A second live viewport is not started.
 - **Supercritical cycles.** The cryocooler uses ideal-gas helium and warns below 40 K. The repository has no real-gas properties beyond water.
 - **Calibration.** No pump, turbine or motor bench is fitted to a measured record. The [Wilo pump records](FUTURE-MACHINES.md#same-flow-different-pump-power) remain a candidate.
-- **Solver gaps found on the way.** The PM solver applies no voltage limit at negative throttle, so the regeneration bench reduces its own command. The turbofan model has no static sea-level point below about 87% throttle, so the spool bench compares static and cruise thrust at full throttle. Both solvers are unchanged.
+- **Turbofan.** The model has no static sea-level point below about 87% throttle, so the spool bench compares static and cruise thrust at full throttle.
 - **A stable solver API, model exports and external integrations** still need their own proposals.
 - **Smaller roadmap conditions.** Counterweight effects need a stated mass and eccentricity. Inlet and high-speed flight effects wait for supporting data. The standing start caps wheel force at the grip limit and has no wheelspin, weight transfer or downshifts. The mounts bench leaves out combustion torque roll about the crank axis.
 - **The economy line has no interior optimum.** In the inline-four model, fuel at fixed power rises with speed, so the best point always rests on a constraint. The bench reports which one.

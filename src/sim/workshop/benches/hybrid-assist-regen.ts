@@ -30,16 +30,14 @@ const base = defaults(machine);
 const detail = (r: ReturnType<typeof evaluate>, name: string) =>
   r.details.find((d) => d[0] === name)![1];
 
-// The existing PM synchronous preset at a signed current command. Its
-// controls stop at zero command, but the solver accepts a negative one and
-// returns negative torque and negative electrical input. That path has no
-// voltage check of its own, so pmDeliver applies one below.
+// The standard preset exposes motoring in its controls. The same current
+// controller accepts signed commands here and enforces both limits.
 export function pmAt(command_pct: number, rpm: number) {
   const r = evaluate(machine, { ...base, throttle: command_pct }, rpm);
   const drive = r.field!.drive!;
   const w = rpm * rpmRad;
   return {
-    command_pct,
+    command_pct: (100 * drive.iq_A) / drive.limit_A,
     torque_Nm: r.torque,
     input_W: r.input,
     // Itemised from the reported current rather than from the input.
@@ -67,18 +65,8 @@ export function pmDeliver(request_Nm: number, rpm: number): MotorPoint {
   );
   if (request_Nm >= 0) return command > 0 ? pmAt(command, rpm) : idle;
   // Braking. Bearing and windage drag alone may already exceed the request.
-  if (command >= 0 || idle.blocked) return idle;
-  let point = pmAt(command, rpm);
-  if (point.phase_V > point.limit_V) {
-    let low = 0,
-      high = -command;
-    for (let i = 0; i < 30; i++) {
-      const mid = (low + high) / 2;
-      if (pmAt(-mid, rpm).phase_V > point.limit_V) high = mid;
-      else low = mid;
-    }
-    point = pmAt(-low, rpm);
-  }
+  if (command >= 0) return idle;
+  const point = pmAt(command, rpm);
   // At a crawl the winding loss exceeds the recovered power. Braking
   // electrically would then drain the battery, so the motor coasts.
   return point.input_W < 0 ? point : idle;
@@ -343,7 +331,7 @@ export const hybridAssistRegen: Bench = {
   related: "pmsm",
   limits: [
     "The vehicle, gear ratio, road load, 97% inverter efficiency and constant 400 V open-circuit voltage are assumed. No engine is modelled, so the motor carries the whole cycle.",
-    "Regeneration runs the existing PM motor solver at a negative current command. Its controls stop at zero, so that path is checked here against the phase-voltage limit and an itemised loss balance, not against a measured machine.",
+    "Regeneration asks the PM motor for negative current. Its controller limits current and phase voltage. At very low speed the motor coasts if electrical braking would draw battery power.",
     "The motor’s voltage limit uses the fixed 400 V bus even while the battery terminal voltage sags or rises.",
     "Battery charge acceptance, temperature, tyre grip, brake blending between axles and winding heating are left out.",
   ],
