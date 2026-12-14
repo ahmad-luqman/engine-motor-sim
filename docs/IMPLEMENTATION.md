@@ -58,6 +58,10 @@ A bench is one headless module in [`src/sim/workshop/benches`](../src/sim/worksh
 
 Three connected [marine benches](MARINE.md) share water and propulsion settings. All three offer a 3D model alongside the animated diagram. The 36 original presets and their identifiers stay unchanged.
 
+### Vehicle and engine dynamics
+
+[Wheelspin and load transfer](DYNAMICS.md) adds wheel inertia, frictional heating, dynamic normal loads, torque intervention and a 50 km/h downshift test alongside the original standing start.
+
 ### Paired firing comparisons
 
 The [paired view](../src/scene/paired.ts) uses two scissor rectangles in one WebGL canvas. Each engine has its own geometry, section plane, gas state and solid temperatures. One orbit drives both cameras around the corresponding machine centres at matching relative zoom. The active run supplies the common crank angle, including its speed ripple. The second run integrates heat and work at the imposed mean rpm. Switching controls exchanges the two frame histories. The link stores configurations and cursor, so reopening it starts fresh thermal histories.
@@ -81,7 +85,7 @@ Run `npm run build` followed by `npm run profile:comparison -- --dist --subpath`
 - **Supercritical cycles.** The cryocooler uses ideal-gas helium and warns below 40 K. The repository has no real-gas properties beyond water.
 - **Further calibration.** Turbine and motor benches still need independent test records.
 - **A stable solver API, model exports and external integrations** still need their own proposals.
-- **Smaller roadmap conditions.** Counterweight effects need a stated mass and eccentricity. Inlet and high-speed flight effects wait for supporting data. The standing start caps wheel force at the grip limit and has no wheelspin, weight transfer or downshifts. The mounts bench leaves out combustion torque roll about the crank axis.
+- **Smaller roadmap conditions.** Counterweight effects need a stated mass and eccentricity. Inlet and high-speed flight effects wait for supporting data. The mounts bench leaves out combustion torque roll about the crank axis.
 - **The economy line has no interior optimum.** In the inline-four model, fuel at fixed power rises with speed, so the best point always rests on a constraint. The bench reports which one.
 - **One download for all benches.** The Workshop loads as a single lazy chunk of about 640 kB, or 228 kB compressed. The 3D app does not import it, though the service worker caches it for offline use. Splitting it per family would need the index to stop importing every solver.
 

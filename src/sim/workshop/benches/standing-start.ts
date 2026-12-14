@@ -645,9 +645,10 @@ export const standingStart: Bench = {
     url: "https://www.engineeringtoolbox.com/tractive-effort-d_1783.html",
   },
   related: "i4",
+  companion: "wheelspin",
   period_s: 10,
   limits: [
-    "The tyres never spin. Wheel force is capped at friction coefficient × the static weight on the driven wheels, with no weight transfer, no slip curve and no wheel inertia. When the engine could exceed the cap, fuel is cut on a share of firing events, and the engine model's own cylinder cut gives the torque and fuel.",
+    "This reference holds the tyres at rolling speed. Open Wheelspin and load transfer to release that constraint. Wheel force is capped at friction coefficient × the static weight on the driven wheels, with no weight transfer, no slip curve and no wheel inertia. When the engine could exceed the cap, fuel is cut on a share of firing events, and the engine model's own cylinder cut gives the torque and fuel.",
     "The clutch control is the torque it passes while slipping. Once the speeds meet it is taken to hold any engine torque. While it slips the engine is held from speeding up, and it is eased at an assumed 1,000 rpm floor so the engine cannot stall.",
     "The overall ratios of 13, 8, 5 and 3.6 are assumed. In a shift the clutch opens for the set time with fuel cut, and fuel stays cut until the clutch has pulled the engine down to the next gear. Synchronisers and gear inertia are left out.",
     "The car is the road model's: 1,400 kg, 0.31 m wheels, 93% transmission efficiency, drag area 0.65 m², rolling coefficient 0.012, on a level road. The engine runs at full throttle on steady-state torque and fuel flow, tabulated every 100 rpm.",
