@@ -391,6 +391,7 @@ export const salientPmDrive: Bench = {
     url: "https://www.mathworks.com/help/mcb/ug/pmsm-characteristics-constraint-curves.html",
   },
   related: "pmsm",
+  companion: "motor-calibration",
   limits: [
     "Inductances are constant. Real interior-magnet motors saturate, so Lq falls as iq rises and the saliency ratio shrinks at high current.",
     "Steady state and motoring only. Current-regulator dynamics, inverter switching, core loss, magnet temperature and regeneration are left out.",

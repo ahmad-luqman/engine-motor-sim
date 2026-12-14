@@ -93,6 +93,7 @@ test("the drives slice lists its benches in order", () => {
     drives.map((b) => b.id),
     [
       "salient-pm-drive",
+      "motor-calibration",
       "airgap-shear",
       "switched-reluctance",
       "stepper-motor",
@@ -106,7 +107,7 @@ test("the drives slice lists its benches in order", () => {
   assert.equal(stepperMotor.family, "Motors and drives");
   assert.equal(axialFluxMotor.family, "Motors and drives");
   assert.equal(linearMotor.family, "Motors and drives");
-  assert.equal(new Set(drives.map((b) => b.id)).size, 6);
+  assert.equal(new Set(drives.map((b) => b.id)).size, drives.length);
 });
 
 // The PM preset at its stock 65% command with 25 °C copper windings:
