@@ -143,6 +143,7 @@ const power = (W: number) =>
 
 export const cryocoolerBench: Bench = {
   id: "cryocooler",
+  companion: "real-helium",
   name: "Reverse-Brayton cryocooler",
   family: "Heat engines and cycles",
   question:
@@ -155,7 +156,7 @@ export const cryocoolerBench: Bench = {
   },
   limits: [
     "Helium is an ideal gas with cp = 5R/2. The bench sets no absolute pressure. Against NIST data at 1 MPa, taken as the highest high-side pressure, that holds within 0.4% above 100 K and 2.3% at 40 K, but is 10% off at 20 K. Below about 40 K read the results as a trend only.",
-    "Supercritical cycles are not attempted. They need real-gas properties near the critical point, which this repository does not have. The same gap rules out helium liquefaction and Joule–Thomson stages.",
+    "Open Real-gas helium refrigerator for a comparison using tabulated properties. Both examples exclude liquefaction and Joule–Thomson stages.",
     "The recuperator is balanced, with one effectiveness that does not change with temperature or flow. Axial conduction, radiation and heat leaks into the cold end are left out.",
     "Turbine work is returned to the compressor shaft. Many small coolers dissipate it instead, and then the input is the compressor power alone. Motor and electronics losses are not included.",
   ],

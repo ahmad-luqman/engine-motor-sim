@@ -80,9 +80,10 @@ Run `npm run build` followed by `npm run profile:comparison -- --dist --subpath`
 
 - **Turbofan.** An assumed idle fuel schedule and variable fan loading permit a static sea-level step from 50% to 100%. [Tests](../tests/flight.test.ts) check every whole-percent setting, momentum, shaft work and fuel. [Model limits](PHYSICS.md#aviation) still apply.
 
+- **Real gases.** The [helium refrigerator and supercritical CO₂ cycle](REAL-GAS.md) use offline properties with NIST checks. The original ideal-gas cryocooler remains available for comparison.
+
 **What stays open.**
 
-- **Supercritical cycles.** The cryocooler uses ideal-gas helium and warns below 40 K. The repository has no real-gas properties beyond water.
 - **Further calibration.** Turbine and motor benches still need independent test records.
 - **A stable solver API, model exports and external integrations** still need their own proposals.
 - **Flight conditions.** Inlet and high-speed flight effects wait for supporting data.

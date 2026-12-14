@@ -1,3 +1,5 @@
+import { realHelium } from "../benches/real-helium";
+import { supercriticalCO2 } from "../benches/supercritical-co2";
 import { cryocoolerBench } from "../benches/cryocooler";
 import { heatPumpBench } from "../benches/heat-pump";
 import { recuperatedMicroturbine } from "../benches/recuperated-microturbine";
@@ -9,4 +11,6 @@ export const cycles: Bench[] = [
   thermoacousticEngine,
   heatPumpBench,
   cryocoolerBench,
+  realHelium,
+  supercriticalCO2,
 ];
