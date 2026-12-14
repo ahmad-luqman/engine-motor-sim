@@ -123,7 +123,7 @@ In **Explore field**, drag the white probe around the [air gap map](docs/field.j
 
 ![Centrifugal pump bench with its cross-section, pump and system curves, readings and physics checks](docs/workshop.jpg)
 
-Open **Experiments → Workshop** or go to [`#lab`](http://localhost:5173/#lab). Each bench asks one question. It answers with an animated cross-section, up to three plots, a set of readings and a list of physics checks evaluated at the current settings. Search by name or browse the eight families.
+Open **Experiments → Workshop** or go to [`#lab`](http://localhost:5173/#lab). Each bench asks one question. It answers with an animated cross-section, up to three plots, a set of readings and a list of physics checks evaluated at the current settings. Search by name or browse the eight families. The [index](docs/IMPLEMENTATION.md#workshop-loading) loads the selected group on demand. The offline cache includes all groups.
 
 | Family | Benches |
 | --- | --- |
@@ -256,7 +256,7 @@ See [the physics notes](docs/PHYSICS.md) for equations, units, reference values 
 - `src/main.tsx`, `widgets.tsx`, `builder.tsx`, `instruments.tsx` and `pages.tsx` implement the interface.
 - `src/science.tsx`, `flowLab.tsx`, `fieldLab.tsx`, `steamLab.tsx`, `pumpLab.tsx`, `spaceLab.tsx` and `materialLab.tsx` implement the inspectors, comparisons and probes.
 - `src/experimentControls.tsx` opens the five experiments. `src/firingLab.tsx`, `balanceLab.tsx`, `roadLab.tsx`, `mapLab.tsx` and `driveLab.tsx` provide the controls and plots. `src/sim/registry.ts` describes the operating axes and supported experiments.
-- `src/sim/workshop/` holds the Workshop. `benches/` has one headless file per bench, `slices/` orders them and `index.ts` reads and writes `#lab` links. `src/workshop.tsx` draws the page.
+- `src/sim/workshop/` holds the Workshop. `benches/` has one headless file per bench, `slices/` groups them, `index.ts` orders the groups and `codec.ts` reads and writes `#lab` links. `src/workshop.tsx` draws the page.
 - `src/audio.ts` synthesizes exhaust harmonics, steam pulses, airflow noise and motor tones.
 - `scripts/bench.ts` and `tests/` exercise the models independently of the renderer.
 

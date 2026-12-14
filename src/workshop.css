@@ -540,3 +540,14 @@
     order: 3;
   }
 }
+
+.workshopLoading {
+  display: grid;
+  place-content: center;
+  gap: 1rem;
+  height: 100dvh;
+  text-align: center;
+}
+.workshopLoading a {
+  color: var(--hot);
+}

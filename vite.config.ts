@@ -2,6 +2,35 @@ import { createHash } from "node:crypto";
 import { readdirSync } from "node:fs";
 import { defineConfig, type Plugin } from "vite";
 
+import { benchGroups } from "./src/sim/workshop";
+import type { BenchSummary } from "./src/sim/workshop/types";
+
+// Keep the search index in the Workshop chunk. A solver update automatically
+// regenerates the metadata in development and for production builds.
+function workshopCatalog(): Plugin {
+  const module = "virtual:workshop-catalog";
+  return {
+    name: "torquelab-workshop-catalog",
+    resolveId(id) {
+      if (id === module) return "\0" + module;
+    },
+    load(id) {
+      if (id !== "\0" + module) return;
+      const index: BenchSummary[] = Object.entries(benchGroups).flatMap(
+        ([slice, group]) =>
+          group.map(({ id, name, family, question }) => ({
+            id,
+            name,
+            family,
+            question,
+            slice,
+          })),
+      );
+      return "export default " + JSON.stringify(index);
+    },
+  };
+}
+
 // Offline use: precache the built app under a name derived from its files.
 // Hashed assets are served from the cache. A navigation tries the network
 // first, so a new build replaces the old one on the next online visit.
@@ -74,7 +103,7 @@ self.addEventListener("fetch", (e) => {
 
 export default defineConfig({
   base: "./",
-  plugins: [offline()],
+  plugins: [workshopCatalog(), offline()],
   build: {
     rollupOptions: {
       output: {

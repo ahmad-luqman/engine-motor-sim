@@ -112,6 +112,11 @@ export type Bench = {
   checks(p: Params): Check[];
 };
 
+export type BenchSummary = Pick<
+  Bench,
+  "id" | "name" | "family" | "question"
+> & { slice: string };
+
 export const benchDefaults = (b: Bench): Params =>
   Object.fromEntries(
     b.controls.flatMap((s) => s.items.map((c) => [c.key, c.value])),

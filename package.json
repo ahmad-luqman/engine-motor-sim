@@ -17,9 +17,10 @@
     "test:paired": "tsx tests/paired.ts",
     "test:experiments": "tsx tests/experiments.ts",
     "test:workshop": "tsx tests/workshop.ts",
+    "test:loading": "tsx tests/workshopLoading.ts",
     "test:marine": "tsx tests/marine.ts",
     "test:offline": "tsx tests/offline.ts",
-    "check": "npm run typecheck && npm test && npm run build && npm run test:browser -- --dist && npm run test:experiments -- --dist --subpath && npm run test:paired -- --dist --subpath && npm run test:workshop -- --dist --subpath && npm run test:marine -- --dist --subpath && npm run test:offline -- --dist --subpath"
+    "check": "npm run typecheck && npm test && npm run build && npm run test:browser -- --dist && npm run test:experiments -- --dist --subpath && npm run test:paired -- --dist --subpath && npm run test:workshop -- --dist --subpath && npm run test:loading -- --dist --subpath && npm run test:marine -- --dist --subpath && npm run test:offline -- --dist --subpath"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.2.6",
