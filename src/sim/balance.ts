@@ -1,3 +1,4 @@
+import { rotatingMasses, type Weights } from "./counterweight";
 import { bank, offset, type Machine, type Params } from "./catalog";
 import { evaluate } from "./bench";
 import { rad, rpmRad } from "./common";
@@ -21,11 +22,13 @@ export function harmonics(p: Params) {
   return { primary, secondary };
 }
 
-export function balance(m: Machine, p: Params, rpm: number) {
+export function balance(m: Machine, p: Params, rpm: number, weights?: Weights) {
   if (!experiments(m).balance)
     throw Error("Balance requires a four-stroke bench engine.");
   const r = evaluate(m, p, checkSpeed(m, rpm));
-  const wheel = cycleWheel(m, p, r);
+  const { unbalance_kgm, added_kgm2 } = rotatingMasses(m, p, weights);
+  const wheel = cycleWheel(m, { ...p, inertia: p.inertia + added_kgm2 }, r);
+  const radial = unbalance_kgm * (rpm * rpmRad) ** 2;
   const mass_kg = reciprocatingMass(m, p);
   const split = m.layout !== "inline";
   // The rig is built at 86 mm per scene unit. X follows the crank. Y is
@@ -41,6 +44,7 @@ export function balance(m: Machine, p: Params, rpm: number) {
       1000;
     return {
       x,
+      tilt,
       y: Math.cos(tilt),
       z: Math.sin(tilt),
       phase: offset(m, i) * rad,
@@ -64,6 +68,24 @@ export function balance(m: Machine, p: Params, rpm: number) {
     }
     return { fy, fz, my, mz };
   }
+  function rotating(angle: number) {
+    let fy = 0,
+      fz = 0,
+      my = 0,
+      mz = 0;
+    if (radial)
+      for (const { x, tilt, phase } of cylinders) {
+        // The throw follows the same angle about X as the crank in pistonRig.
+        const a = angle + tilt - phase;
+        const y = radial * Math.cos(a),
+          z = radial * Math.sin(a);
+        fy += y;
+        fz += z;
+        my -= x * z;
+        mz += x * y;
+      }
+    return { fy, fz, my, mz };
+  }
   const peak = {
     primaryForce: 0,
     secondaryForce: 0,
@@ -72,6 +94,11 @@ export function balance(m: Machine, p: Params, rpm: number) {
   };
   const rows = wheel.torque.map((torque_Nm, angle_deg) => {
     const a = reaction(1, angle_deg * rad, coeff.primary);
+    const spin = rotating(angle_deg * rad);
+    a.fy += spin.fy;
+    a.fz += spin.fz;
+    a.my += spin.my;
+    a.mz += spin.mz;
     const b = reaction(2, angle_deg * rad, coeff.secondary);
     peak.primaryForce = Math.max(peak.primaryForce, Math.hypot(a.fy, a.fz));
     peak.secondaryForce = Math.max(peak.secondaryForce, Math.hypot(b.fy, b.fz));
@@ -96,10 +123,16 @@ export function balance(m: Machine, p: Params, rpm: number) {
       Mz_Nm: a.mz + b.mz,
       torque_Nm,
       rpm: wheel.speed[angle_deg],
+      rotating_Fy_N: spin.fy,
+      rotating_Fz_N: spin.fz,
+      rotating_My_Nm: spin.my,
+      rotating_Mz_Nm: spin.mz,
     };
   });
   return {
     mass_kg,
+    unbalance_kgm,
+    added_kgm2,
     pitch_mm,
     stagger_mm,
     peak,

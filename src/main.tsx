@@ -127,6 +127,7 @@ function App() {
   const [reference, pin] = useState(startup.experiment.reference);
   const [crown, setCrown] = useState(startup.experiment.crown);
   const [lab, setLab] = useState(startup.experiment.lab);
+  const [weights, setWeights] = useState(startup.experiment.weights);
   const [pair, setPair] = useState(() => pairFor(startup.experiment));
   const [reading, setReading] = useState<ShaftReading>();
   const [fragment, freezeLink] = useState("");
@@ -203,14 +204,15 @@ function App() {
     [lab, m, p, f.temp, f.heldRpm],
   );
   const reactions = useMemo(
-    () => (lab === "balance" ? balance(m, p, f.heldRpm!) : undefined),
-    [lab, m, p, f.heldRpm],
+    () => (lab === "balance" ? balance(m, p, f.heldRpm!, weights) : undefined),
+    [lab, m, p, f.heldRpm, weights],
   );
   const trial = lab === "road" || lab === "map";
   const separate = trial && !page;
   const currentExperiment = (state: typeof f): Experiment => ({
     ...snapshotExperiment(m, p, state, view, mode, pair),
     lab,
+    ...(lab === "balance" && weights ? { weights } : {}),
     crown,
     ...(trial && { road, reference, start: undefined }),
     ...(lab === "map"
@@ -253,6 +255,7 @@ function App() {
     partner.current = undefined;
     setPair(pairFor(e));
     setLab(e.lab);
+    setWeights(e.weights);
     setRoad(e.road);
     pin(e.reference);
     setCrown(e.crown);
@@ -553,13 +556,19 @@ function App() {
       update(frame.current);
       paint(true);
     }
+    // Apply the same added shaft inertia as the balance experiment's
+    // speed-ripple trace, without changing any saved engine control.
+    const runningParams = reactions?.added_kgm2
+      ? { ...p, inertia: p.inertia + reactions.added_kgm2 }
+      : p;
     let id = 0,
       last = performance.now(),
       report = 0;
     const tick = (t: number) => {
       const dt = Math.max(0, Math.min(0.1, (t - last) / 1000));
       last = t;
-      if (play) frame.current = advance(m, p, frame.current, dt, rate);
+      if (play)
+        frame.current = advance(m, runningParams, frame.current, dt, rate);
       recorder.current.add(frame.current, p);
       if (!page) paint(play);
       if (t - report > 65) {
@@ -577,7 +586,19 @@ function App() {
     };
     id = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(id);
-  }, [m, p, play, rate, audio, page, pair, f.heldRpm, instance, separate]);
+  }, [
+    m,
+    p,
+    play,
+    rate,
+    audio,
+    page,
+    pair,
+    f.heldRpm,
+    instance,
+    separate,
+    reactions,
+  ]);
   function screenshot() {
     if (stage.current) {
       paint(true);
@@ -1075,6 +1096,7 @@ function App() {
             p={p}
             data={reactions}
             e={experiment}
+            weights={setWeights}
             alter={alterCrank}
             set={setParams}
             hold={hold}

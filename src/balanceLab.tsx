@@ -9,6 +9,7 @@ import {
   type Params,
 } from "./sim/catalog";
 import { type Balance } from "./sim/balance";
+import { weightControls, noWeights, type Weights } from "./sim/counterweight";
 import { solverRevision, type Experiment } from "./sim/experiment";
 import { TracePlot } from "./tracePlot";
 import { Adjustment, colors, csv, fmt } from "./widgets";
@@ -304,6 +305,7 @@ export function BalancePanel({
   p,
   data,
   e,
+  weights,
   alter,
   set,
   hold,
@@ -314,6 +316,7 @@ export function BalancePanel({
   p: Params;
   data: Balance;
   e: Experiment;
+  weights: (value?: Weights) => void;
   alter: (machine: Machine) => void;
   set: (p: Params) => void;
   hold: (rpm: number) => void;
@@ -322,6 +325,7 @@ export function BalancePanel({
 }) {
   const [tune, edit] = useState(false);
   const { peak } = data;
+  const selected = e.weights ?? noWeights;
   const four = m.n === 4 && m.layout === "inline";
   const stock = getMachine(m.kind === "diesel" ? "d4" : "i4");
   const stockOrder = m.order.join() === stock.order.join();
@@ -370,15 +374,54 @@ export function BalancePanel({
           </button>
         </div>
         {tune ? (
-          <LayoutControls
-            key={m.order.join()}
-            m={m}
-            p={p}
-            rpm={e.rpm!}
-            alter={alter}
-            set={set}
-            hold={hold}
-          />
+          <>
+            <section>
+              <h3>Rotating masses per throw</h3>
+              {weightControls.map((c) => (
+                <Adjustment
+                  key={c.key}
+                  c={c}
+                  v={selected[c.key]}
+                  change={(v) => weights({ ...selected, [c.key]: v })}
+                />
+              ))}
+              <div className="means">
+                <div>
+                  <b>1× peak</b>
+                  <span>{fmt(peak.primaryForce)} N</span>
+                  <span>{fmt(peak.primaryMoment)} N·m</span>
+                </div>
+              </div>
+              <p>
+                The pin is at {fmt(p.stroke / 2, 1)} mm. The counterweight is
+                opposite it. Their signed mass moment is{" "}
+                {fmt(data.unbalance_kgm * 1000, 2)} kg·mm per throw.
+              </p>
+              <p>
+                Equal weights can cancel across a symmetric crank.{" "}
+                <a href="#single?v=1&d=1&lab=balance&rpm=3600&cwMass=173&cwRadius=40&angle=0">
+                  Try one cylinder at half balance
+                </a>
+                .
+              </p>
+              <button
+                className="text"
+                onClick={() => weights()}
+                disabled={!e.weights}
+              >
+                Reset rotating masses
+              </button>
+            </section>
+            <LayoutControls
+              key={m.order.join()}
+              m={m}
+              p={p}
+              rpm={e.rpm!}
+              alter={alter}
+              set={set}
+              hold={hold}
+            />
+          </>
         ) : (
           <>
             <section>
@@ -417,9 +460,14 @@ export function BalancePanel({
                 mm pitch · {fmt(data.stagger_mm, 2)} mm stagger
               </p>
               <p>
-                First two harmonics of slider motion at uniform mean speed.
-                Rotating masses and illustrated counterweights are excluded.
-                Predicting block motion would require mounts and damping.
+                First two harmonics at uniform mean speed. Set added pin and
+                counterweight masses in Tune crank. Their 1× forces rotate with
+                the crank. The cutaway shows illustrative webs.
+              </p>
+              <p>
+                {selected.pinMass} g pin · {selected.cwMass} g counterweight at{" "}
+                {selected.cwRadius} mm · {fmt(data.added_kgm2, 5)} kg·m² added
+                inertia.
               </p>
             </section>
           </>

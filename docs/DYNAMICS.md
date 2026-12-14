@@ -28,3 +28,18 @@ npm run --silent bench -- point wheelspin control=1
 npm run --silent bench -- point wheelspin start=2
 npm run --silent bench -- sweep wheelspin start=2 plot=3
 ```
+
+## Rotating masses
+
+In **Engine balance → Tune crank**, set an added rotating pin mass at the crank radius and an opposing counterweight at a selected eccentricity. Both inputs are totals per throw, in grams. The eccentricity is in millimetres. The defaults add zero mass, preserving the original calculations. These are user-supplied point masses. The illustrated crank webs have no inferred mass.
+
+For crank angle θ, bank tilt β and firing phase φ, a throw points in the Y–Z direction (cos α, sin α), where α = θ + β − φ. In SI units the [rotating reaction](../src/sim/balance.ts) is this unit vector times (mₚ r − m꜀ e) ω². Each throw also contributes a transverse moment (−x Fz, x Fy) and adds mₚ r² + m꜀ e² to [shaft inertia](../src/sim/counterweight.ts). Matching the two mass moments cancels their force. Both still contribute inertia. Shaft torque and the second-order piston forces are unchanged.
+
+[Try the single cylinder](http://localhost:5173/#single?v=1&d=1&lab=balance&rpm=3600&angle=0&cwMass=173&cwRadius=40). Without a counterweight the primary peak is 1,963.64 N. With 173 g at 40 mm, the vertical component peaks at 980.15 N and the lateral component at 983.49 N. The symmetric inline-four cancels the equal rotating contributions. Switch its firing order to 1 → 2 → 3 → 4 and inspect the rocking couple.
+
+The CSV includes the rotating components separately. The primary columns already include them. See the [balance tests](../tests/balance.test.ts) for the speed-squared law and mass moment checks.
+
+```sh
+npm run --silent bench -- balance single rpm=3600 cwMass=173 cwRadius=40
+npm run --silent bench -- link single lab=balance rpm=3600 cwMass=173 cwRadius=40
+```

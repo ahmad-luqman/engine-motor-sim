@@ -47,6 +47,7 @@ import {
 import { checkWinding, mapDefinition, mapSetup } from "../src/sim/mapSpec";
 import { driveSweep } from "../src/sim/driveSweep";
 import { balance } from "../src/sim/balance";
+import { noWeights, checkedWeight } from "../src/sim/counterweight";
 import {
   benches,
   benchById,
@@ -187,6 +188,9 @@ function main() {
         "rpm",
         "start",
         "crown",
+        "cwMass",
+        "cwRadius",
+        "pinMass",
         "cell",
         "at",
         "metric",
@@ -243,6 +247,7 @@ function main() {
   let measurements: string | undefined;
   let metric: string | undefined = shared?.metric;
   let winding = shared?.winding;
+  const weights = { ...(shared?.weights ?? noWeights) };
   let crown = shared?.crown;
   let rpm = shared?.rpm;
   if (shared?.lab === "map" && command === "point") {
@@ -274,6 +279,13 @@ function main() {
       continue;
     }
     const v = numeric(key, value);
+    if (
+      command === "balance" &&
+      (key === "pinMass" || key === "cwMass" || key === "cwRadius")
+    ) {
+      weights[key] = checkedWeight(key, v);
+      continue;
+    }
     if (
       key === "rpm" &&
       experiments(machine).shaft &&
@@ -369,7 +381,7 @@ function main() {
       break;
     }
     case "balance": {
-      csv(balance(machine, p, x).rows);
+      csv(balance(machine, p, x, weights).rows);
       break;
     }
     case "orders": {

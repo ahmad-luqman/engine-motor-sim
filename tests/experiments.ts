@@ -251,6 +251,9 @@ await withChrome(async (browser, base) => {
   assert.equal(await page.getByLabel("Shaft angle").inputValue(), "719");
   await button("Ripple").click();
   await button("Tune crank").click();
+  await page.getByLabel("Rotating pin mass").fill("220");
+  await page.getByLabel("Counterweight mass").fill("190");
+  await page.getByLabel("Counterweight radius").fill("42");
   await page.getByLabel("Rod length").press("ArrowRight");
   await title("Cut fuel to cylinder 2").click();
   await button("Share").click();
@@ -259,6 +262,7 @@ await withChrome(async (browser, base) => {
   assert.equal(input.a.id, "custom-inline-petrol-0-1.2.3.4");
   assert.equal(input.a.p.cut, 2);
   assert.equal(input.a.p.rod, 146);
+  assert.deepEqual(input.weights, { pinMass: 220, cwMass: 190, cwRadius: 42 });
   assert.equal(input.lab, "balance");
   await title("Close").click();
   await page.goto(balanced);
@@ -266,6 +270,8 @@ await withChrome(async (browser, base) => {
   const csvBalance = await download(() => button("CSV").click());
   assert.equal(csvBalance.split("\n").length, 721);
   assert.match(csvBalance, /primary_My_Nm/);
+  assert.match(csvBalance, /rotating_Mz_Nm/);
+  assert.match(await text(".labSide"), /190 g counterweight at 42 mm/);
   await page.setViewportSize({ width: 360, height: 812 });
   await check();
   await page.goto(base + "#v12?v=1&d=1&lab=balance&rpm=7800");
