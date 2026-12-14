@@ -149,9 +149,10 @@ export const centrifugalPump: Bench = {
     label: "KSB · System characteristic curve",
     url: "https://www.ksb.com/en-global/centrifugal-pump-lexicon/article/system-characteristic-curve-1116274",
   },
+  companion: "pump-calibration",
   related: "induction",
   limits: [
-    "The pump and pipe curves are synthetic. Calibrate against a published pump record before quoting savings.",
+    "The pump and pipe curves are synthetic. Use Pump calibration to compare fitted curves with published data.",
     "Shaft power at shutoff is an assumed fraction of rated power. Real radial pumps draw roughly 30–50%.",
     "The motor comparison holds volts per hertz constant and ignores drive losses, cavitation and water hammer.",
   ],

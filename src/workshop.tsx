@@ -301,6 +301,8 @@ function BenchPage({
     setCopied("");
     history.replaceState(null, "", encodeLab(bench, next, link.embed));
   };
+  const source = bench.sourceFor?.(p) ?? bench.source;
+  const companion = benches.find((b) => b.id === bench.companion);
   const related = bench.related ? getMachine(bench.related) : undefined;
   const page = location.href.split("#")[0];
   return (
@@ -400,10 +402,16 @@ function BenchPage({
                 <li key={s}>{s}</li>
               ))}
             </ul>
-            <a href={bench.source.url} target="_blank" rel="noreferrer">
-              {bench.source.label}
+            <a href={source.url} target="_blank" rel="noreferrer">
+              {source.label}
               <ArrowUpRight />
             </a>
+            {companion && (
+              <a href={labPrefix + "/" + companion.id}>
+                Open {companion.name}
+                <ArrowUpRight />
+              </a>
+            )}
             {related && (
               <a href={"#" + related.id}>
                 Open {related.name} on the 3D bench

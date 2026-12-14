@@ -16,6 +16,7 @@ export type Line = {
   label: string;
   points: { x: number; y: number }[];
   color?: string;
+  dots?: boolean;
 };
 
 // A fixed-height plot leaves room for the cutaway. The SVG also stands on
@@ -251,22 +252,35 @@ export function TracePlot({
           {low <= 0 && high >= 0 && (
             <path d={`M54 ${Y(0)}h${w}`} stroke="#616875" strokeWidth="1" />
           )}
-          {lines.map((l, i) => (
-            <polyline
-              key={l.label}
-              stroke={l.color ?? colors[i]}
-              strokeWidth="2"
-              strokeDasharray={i === 1 ? "6 3" : undefined}
-              strokeLinejoin="round"
-              fill="none"
-              points={(period
-                ? [...l.points, { x: period, y: l.points[0].y }]
-                : l.points
-              )
-                .map(({ x, y }) => X(x).toFixed(2) + "," + Y(y).toFixed(2))
-                .join(" ")}
-            />
-          ))}
+          {lines.map((l, i) =>
+            l.dots ? (
+              <g
+                key={l.label}
+                fill="#15171c"
+                stroke={l.color ?? colors[i]}
+                strokeWidth={2}
+              >
+                {l.points.map(({ x, y }, j) => (
+                  <circle key={j} cx={X(x)} cy={Y(y)} r={3.2} />
+                ))}
+              </g>
+            ) : (
+              <polyline
+                key={l.label}
+                stroke={l.color ?? colors[i]}
+                strokeWidth="2"
+                strokeDasharray={i === 1 ? "6 3" : undefined}
+                strokeLinejoin="round"
+                fill="none"
+                points={(period
+                  ? [...l.points, { x: period, y: l.points[0].y }]
+                  : l.points
+                )
+                  .map(({ x, y }) => X(x).toFixed(2) + "," + Y(y).toFixed(2))
+                  .join(" ")}
+              />
+            ),
+          )}
           <path
             d={`M${X(point.x)} 25v${h + 13}`}
             stroke="#dfe5ef"

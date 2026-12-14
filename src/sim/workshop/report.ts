@@ -44,6 +44,6 @@ export function benchReport(b: Bench, p: Params) {
     warning: warning ?? "",
     checks: b.checks(p),
     limits: b.limits,
-    source: b.source.url,
+    source: (b.sourceFor?.(p) ?? b.source).url,
   };
 }
