@@ -1,6 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { machines, getMachine, defaults, controls } from "../src/sim/catalog";
+import {
+  machines,
+  getMachine,
+  defaults,
+  controls,
+  type Params,
+} from "../src/sim/catalog";
 import { flight, atmosphere, disk } from "../src/sim/flight";
 import { advance, initial, sweep } from "../src/sim/bench";
 test("ISA, static momentum limit, propulsive efficiency", () => {
@@ -97,4 +103,64 @@ test("high ram recovery at low heat release cannot create energy", () => {
         Math.abs((mass + r.fuel) * h4 - mass * h3 - r.input * 0.99) < 1e-5,
       );
     }
+});
+
+test("static turbofan meters idle fuel, unloads the fan and balances both nozzles", () => {
+  const m = getMachine("fan"),
+    p: Params = { ...defaults(m), alt: 0, mach: 0 };
+  const run = (throttle: number) => flight(m, { ...p, throttle });
+  assert.equal(run(0).fuel, 0);
+  assert.equal(run(0).thrust, 0);
+  let previous = 0;
+  for (let throttle = 1; throttle <= 100; throttle++) {
+    const r = run(throttle);
+    assert.ok(
+      r.thrust > previous,
+      `static ${throttle}%: ${r.thrust} vs ${previous}`,
+    );
+    previous = r.thrust;
+    assert.equal(r.power, 0);
+    assert.ok(r.input > 0);
+    const at = (s: string) => r.stations!.find((row) => row.label === s)!;
+    const d = (s: string) => r.details.find(([label]) => s === label)![1];
+    const stream = r.stream!;
+    assert.ok(
+      at("Core turbine").pressure > 101325 && at("Fan").pressure > 101325,
+    );
+    assert.ok(at("Burner").temp <= p.tit);
+    assert.ok(
+      Math.abs(d("Core turbine") * 0.99 - d("Compressor + fan")) < 1e-7,
+    );
+    assert.ok(
+      Math.abs(
+        stream.out * stream.velocity! +
+          stream.bypass! * stream.bypassVelocity! -
+          r.thrust,
+      ) < 1e-7,
+    );
+    assert.ok(
+      Math.abs(
+        stream.out * stream.gasCp! * at("Burner").temp -
+          stream.air * 3.5 * 287.05 * at("Compressor").temp -
+          r.input * 0.99,
+      ) < 1e-5,
+    );
+    if (throttle < 95)
+      assert.ok(Math.abs(stream.velocity! - stream.bypassVelocity!) < 1e-5);
+  }
+  assert.equal(run(100).thrust.toFixed(0), "149752");
+  const cruise = flight(m, defaults(m));
+  assert.equal(cruise.thrust.toFixed(0), "27098");
+  const impossible = flight(m, {
+    ...p,
+    bypass: 14,
+    recovery: 65,
+    tit: 1150,
+    etaT: 70,
+    etaC: 65,
+  });
+  assert.equal(impossible.rpm, 0);
+  assert.equal(impossible.thrust, 0);
+  assert.equal(impossible.fuel, 0);
+  assert.match(impossible.warning, /Insufficient/);
 });

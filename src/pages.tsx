@@ -942,7 +942,7 @@ function lessons({ m, p, f }: Props): Lesson[] {
       "F = ṁout Vout − ṁin Vflight",
       "Net thrust accounts for incoming air momentum and the extra fuel mass. " +
         (k === "turbofan"
-          ? "A separate bypass stream accelerates additional air. Change bypass ratio and check the turbine work penalty."
+          ? "At part power the model can reduce the fan pressure ratio until the bypass and core jets leave at the same speed. Compare the scheduled and actual fan pressure ratios in Details. Below 50% throttle a lit-idle fuel schedule keeps the compressor turning. Zero cuts fuel."
           : "At static conditions useful flight power is zero even when thrust is large."),
     ],
     [

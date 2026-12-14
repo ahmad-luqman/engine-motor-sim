@@ -26,7 +26,7 @@ npm run --silent bench -- point '#i4?v=1&d=1&lab=map&throttle=100&ratio=5&grade=
 | High-bypass turbofan | `mach`, 0–0.95 | `altitude_m`, 0–16,000 | `thrust_N` at the selected throttle |
 | Triple expansion | `rpm`, 0 to rated speed | `cutoff_pct`, 20–80 | `steam_kg_s`, `net_kW`, `power_kW`, `pump_kW` |
 
-All points are model predictions with speed or flight conditions imposed. A cell has no operating history. Motor resistance uses the stated winding temperature. Marine net output subtracts feed-pump work from shaft power. Positive static thrust is possible with zero flight power. Insufficient turbine work leaves thrust blank.
+All points are model predictions with speed or flight conditions imposed. A cell has no operating history. Motor resistance uses the stated winding temperature. Marine net output subtracts feed-pump work from shaft power. At the stock 85% throttle, sea-level static thrust is 128.39 kN with zero flight power. Insufficient turbine work or bypass pressure leaves thrust blank.
 
 - Brake specific fuel consumption is fuel mass flow in kg/s times 3.6 × 10⁹ divided by shaft power in watts. Specific consumption and motoring efficiency require positive shaft output and positive input. The default inline-four leaves 273 points empty. Signed power remains available. Specific consumption colors saturate at the 95th percentile to show the useful range. The values in the inspector and CSV retain the full magnitude.
 - Contours interpolate only along edges of squares with four available corners. They show 20%, 40%, 60% and 80% of the displayed color range. **Torque axis** plots discrete samples where only one command on the sampled, piecewise-linear characteristic gives that torque. It omits plateaus and crossings.

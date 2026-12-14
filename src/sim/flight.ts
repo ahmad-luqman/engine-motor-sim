@@ -33,6 +33,11 @@ export function disk(
 
 const cp = airCp,
   lhv = 43e6;
+// An illustrative lit-idle schedule for the turbofan. Fuel off is a
+// distinct state. The low setting joins the linear branch with equal slope.
+export const fanHeatFraction = (drive: number) =>
+  drive > 0 && drive < 0.5 ? 0.25 + drive ** 2 : drive;
+
 export function flight(m: Machine, p: Params) {
   const { T, P, rho, speed } = atmosphere(p.alt, p.mach);
   const k = m.kind,
@@ -78,22 +83,80 @@ export function flight(m: Machine, p: Params) {
     ? rho * speed * p.area
     : ((fan ? 58 : prop || shaft ? 5 : 32) * spool * (p2 / 101325)) /
       Math.sqrt(t2 / 288.15);
-  const fpr = fan ? 1 + (p.fpr - 1) * spool ** 2 : 1;
-  const tf = t2 * (1 + (fpr ** (2 / 7) - 1) / 0.9);
+  const scheduled = fan ? 1 + (p.fpr - 1) * spool ** 2 : 1;
   const pr = ram ? 1 : 1 + (p.pr - 1) * spool ** 2;
-  const t3 = ram ? t2 : tf * (1 + ((pr / fpr) ** (2 / 7) - 1) / (p.etaC / 100));
   const p3 = p2 * pr,
-    t4 = t3 + drive * Math.max(0, p.tit - t3),
     p4 = 0.95 * p3;
-  // Blend the hot-gas heat capacity continuously from cold flow.
-  // Refer both sensible enthalpies to the same zero when balancing the burner.
-  const cpGas = cp + (1150 - cp) * clamp((t4 - t3) / 900);
-  const ratio = (cpGas * t4 - cp * t3) / (0.99 * lhv - cpGas * t4);
-  const compressor = cp * (t3 - t2 + b * (tf - t2));
-  const t5 = t4 - compressor / (0.99 * (1 + ratio) * cpGas);
   const eta = ram ? 1 : p.etaT / 100;
-  const p5 = p4 * Math.max(0, 1 - (t4 - t5) / (eta * t4)) ** (cpGas / airR);
-  const available = p5 > P ? cpGas * t5 * (1 - (P / p5) ** (airR / cpGas)) : 0;
+  const heat = fan ? fanHeatFraction(drive) : drive;
+
+  // Recompute the entire gas path for each fan loading. Overall pressure
+  // ratio stays on the spool schedule, so core compressor work changes too.
+  function cycle(fpr: number) {
+    const tf = t2 * (1 + (fpr ** (2 / 7) - 1) / 0.9);
+    const t3 = ram
+      ? t2
+      : tf * (1 + ((pr / fpr) ** (2 / 7) - 1) / (p.etaC / 100));
+    const t4 = t3 + heat * Math.max(0, p.tit - t3);
+    // Refer both sensible enthalpies to the same zero in the burner.
+    const cpGas = cp + (1150 - cp) * clamp((t4 - t3) / 900);
+    const ratio = (cpGas * t4 - cp * t3) / (0.99 * lhv - cpGas * t4);
+    const compressor = cp * (t3 - t2 + b * (tf - t2));
+    const t5 = t4 - compressor / (0.99 * (1 + ratio) * cpGas);
+    const p5 = p4 * Math.max(0, 1 - (t4 - t5) / (eta * t4)) ** (cpGas / airR);
+    const available =
+      p5 > P ? cpGas * t5 * (1 - (P / p5) ** (airR / cpGas)) : 0;
+    const bypassDrop = cp * tf * Math.max(0, 1 - (P / (p2 * fpr)) ** (2 / 7));
+    return {
+      fpr,
+      tf,
+      t3,
+      t4,
+      cpGas,
+      ratio,
+      compressor,
+      t5,
+      p5,
+      available,
+      bypassDrop,
+    };
+  }
+
+  // Variable fan loading: take the scheduled pressure rise as a ceiling.
+  // If the bypass jet would outrun the core, unload the fan until both
+  // jets have the same exit speed or there is no fan work left to shed.
+  // Never manufacture pressure by clipping the turbine exit to ambient.
+  let point = cycle(scheduled);
+  const minimum = Math.max(1, P / p2);
+  if (
+    fan &&
+    drive > 0 &&
+    scheduled > minimum &&
+    0.96 * point.available < 0.97 * point.bypassDrop
+  ) {
+    let high = scheduled;
+    point = cycle(minimum);
+    if (0.96 * point.available > 0.97 * point.bypassDrop) {
+      for (let i = 0; i < 36; i++) {
+        const mid = cycle((point.fpr + high) / 2);
+        if (0.96 * mid.available >= 0.97 * mid.bypassDrop) point = mid;
+        else high = mid.fpr;
+      }
+    }
+  }
+  const {
+    fpr,
+    tf,
+    t3,
+    t4,
+    cpGas,
+    ratio,
+    compressor,
+    t5,
+    p5,
+    available,
+    bypassDrop,
+  } = point;
   const extracted = prop || shaft ? ((available * p.extract) / 100) * eta : 0;
   const shaftPower = core * (1 + ratio) * extracted * 0.98;
   // Free turbine expansion precedes the remaining nozzle expansion.
@@ -102,10 +165,9 @@ export function flight(m: Machine, p: Params) {
     p5 * Math.max(0, 1 - extracted / (eta * cpGas * t5)) ** (cpGas / airR);
   const remaining = p6 > P ? cpGas * t6 * (1 - (P / p6) ** (airR / cpGas)) : 0;
   const ve = Math.sqrt(2 * 0.96 * remaining),
-    vf = Math.sqrt(
-      2 * 0.97 * cp * tf * Math.max(0, 1 - (P / (p2 * fpr)) ** (2 / 7)),
-    );
-  const valid = p5 > P && core > 0 && drive > 0 && ratio > 0;
+    vf = Math.sqrt(2 * 0.97 * bypassDrop);
+  const valid =
+    p5 > P && core > 0 && drive > 0 && ratio > 0 && (!fan || p2 * fpr > P);
   const fuel = valid ? core * ratio : 0;
   const propT = prop
     ? disk((shaftPower * p.propEff) / 100, rho, speed, p.diameter)
@@ -136,6 +198,8 @@ export function flight(m: Machine, p: Params) {
     );
   if (fan)
     details.push(
+      ["Scheduled fan pressure ratio", scheduled, ""],
+      ["Fan pressure ratio", fpr, ""],
       ["Bypass thrust", valid ? core * b * (vf - speed) : 0, "N"],
       ["Fan stream speed", valid ? vf : 0, "m/s"],
       ["Bypass flow", core * b, "kg/s"],
@@ -200,7 +264,9 @@ export function flight(m: Machine, p: Params) {
           ? "Fuel off"
           : ram
             ? "Insufficient ram pressure"
-            : "Insufficient turbine work",
+            : fan && p2 * fpr <= P
+              ? "Insufficient bypass pressure"
+              : "Insufficient turbine work",
     },
   );
 }

@@ -1,7 +1,7 @@
 import { evaluate } from "../../bench";
 import { defaults, getMachine } from "../../catalog";
 import { rpmRad } from "../../common";
-import { airCp, atmosphere } from "../../flight";
+import { airCp, atmosphere, fanHeatFraction } from "../../flight";
 import { arrow, line, polygon, rect, text, tracers } from "../shapes";
 import {
   check,
@@ -14,10 +14,9 @@ import {
   type Vec,
 } from "../types";
 
-// The engine is the existing high-bypass turbofan, called through evaluate()
-// and left unchanged. Its steady model ties spool speed to the throttle and
-// always balances the turbine against the compressor and fan, so the
-// transient below adds one rule of its own. It is stated at spoolState().
+// The turbofan preset ties steady spool speed to the throttle and balances
+// the turbine against the compressor and fan. The transient adds one rule
+// of its own, stated at spoolState().
 const machine = getMachine("fan");
 const base = defaults(machine);
 const rated_rad_s = machine.limit * rpmRad;
@@ -194,7 +193,7 @@ export function lowestThrottle(flight: Flight) {
 // The transient rule. At spool fraction N the compressor and fan absorb the
 // power the steady model gives at the throttle whose steady speed is N.
 // Burner temperature follows the commanded throttle at once, by the steady
-// model's own rule T4 = T3 + throttle × (limit − T3). The turbine keeps the
+// model's own rule T4 = T3 + heat fraction × (limit − T3). The turbine keeps the
 // expansion ratio and flow of that steady point, so its power and the core
 // jet's kinetic energy scale with burner temperature.
 export function spoolState(flight: Flight, fraction: number, command: number) {
@@ -203,7 +202,8 @@ export function spoolState(flight: Flight, fraction: number, command: number) {
   const { stations } = here;
   const burner_K =
     stations.compressor.temp +
-    (command / 100) * Math.max(0, base.tit - stations.compressor.temp);
+    fanHeatFraction(command / 100) *
+      Math.max(0, base.tit - stations.compressor.temp);
   const ratio = burner_K / stations.burner.temp;
   const turbine_W = here.turbine_W * ratio;
   const coreGain =
@@ -218,6 +218,7 @@ export function spoolState(flight: Flight, fraction: number, command: number) {
     fanThrust: here.fanThrust,
     coreJet: here.coreJet * Math.sqrt(ratio),
     fanJet: here.fanJet,
+    fanRatio: stations.fan.pressure / stations.diffuser.pressure,
     air: stations.air,
     bypass: stations.bypass,
   };
@@ -433,8 +434,8 @@ export const spoolResponse: Bench = {
   period_s: 10,
   limits: [
     "A thrust map alone cannot establish an aircraft flight envelope. There is no airframe drag, lift or weight here, so nothing follows about climb, ceiling or top speed.",
-    "The steady model has no operating point where its turbine would have to expand below ambient pressure. Standing still at sea level that is everything below about 87% throttle, so the step is limited to the range that exists and a warning says so.",
-    "The transient is one lumped spool with an assumed inertia. Burner temperature follows the throttle at once, and the turbine keeps the expansion ratio and flow of the steady point at the current speed. There are no component maps, no surge or temperature limits and no fuel control schedule.",
+    "The fan can unload until the core and bypass jet speeds match. Below half throttle a lit-idle fuel schedule sustains the compressor. These are illustrative schedules. The model rejects points without enough pressure for both nozzles.",
+    "The transient is one lumped spool with an assumed inertia. Burner temperature follows the throttle at once, and the turbine keeps the expansion ratio and flow of the steady point at the current speed. There are no component maps, no surge or temperature limits and no closed-loop fuel controller.",
     "Both nozzles expand fully to ambient pressure in the steady model, so pressure thrust is zero. Nozzle areas are not exposed and choking is not modelled.",
   ],
   controls: [
@@ -547,10 +548,10 @@ export const spoolResponse: Bench = {
           digits: 2,
         },
         {
-          label: "Lowest throttle with an operating point",
-          value: run.floor,
-          unit: "%",
-          digits: 1,
+          label: "Fan pressure ratio before the step",
+          value: run.before.fanRatio,
+          unit: "",
+          digits: 3,
         },
       ],
       warning: run.clamped
