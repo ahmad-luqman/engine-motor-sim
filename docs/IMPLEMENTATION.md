@@ -56,7 +56,11 @@ A bench is one headless module in [`src/sim/workshop/benches`](../src/sim/worksh
 
 ### Marine collection
 
-Three connected [marine benches](MARINE.md) bring the Workshop to 61 benches. All three offer a 3D model alongside the animated diagram. The 36 original presets and their identifiers stay unchanged.
+Three connected [marine benches](MARINE.md) share water and propulsion settings. All three offer a 3D model alongside the animated diagram. The 36 original presets and their identifiers stay unchanged.
+
+### Pump calibration
+
+[Compare fitted curves](CALIBRATION.md) with an experimental pump test and the Wilo product curve. At three held-out laboratory flows, the quadratic model has 0.099 m head RMSE and 6.16 W power RMSE. The original centrifugal pump keeps its synthetic curves and saved links.
 
 ### Solver updates
 
@@ -68,7 +72,7 @@ Three connected [marine benches](MARINE.md) bring the Workshop to 61 benches. Al
 
 - **Synchronized dual 3D views.** The roadmap gates them on profiling. A second live viewport is not started.
 - **Supercritical cycles.** The cryocooler uses ideal-gas helium and warns below 40 K. The repository has no real-gas properties beyond water.
-- **Calibration.** No pump, turbine or motor bench is fitted to a measured record. The [Wilo pump records](FUTURE-MACHINES.md#same-flow-different-pump-power) remain a candidate.
+- **Further calibration.** Turbine and motor benches still need independent test records.
 - **A stable solver API, model exports and external integrations** still need their own proposals.
 - **Smaller roadmap conditions.** Counterweight effects need a stated mass and eccentricity. Inlet and high-speed flight effects wait for supporting data. The standing start caps wheel force at the grip limit and has no wheelspin, weight transfer or downshifts. The mounts bench leaves out combustion torque roll about the crank axis.
 - **The economy line has no interior optimum.** In the inline-four model, fuel at fixed power rises with speed, so the best point always rests on a constraint. The bench reports which one.

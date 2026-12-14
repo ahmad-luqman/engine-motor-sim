@@ -67,7 +67,11 @@ export type Plot = {
   title: string;
   axis: string; // x label including its unit, e.g. "Flow (L/s)"
   unit: string; // y unit
-  lines: { label: string; points: { x: number; y: number }[] }[];
+  lines: {
+    label: string;
+    dots?: boolean;
+    points: { x: number; y: number }[];
+  }[];
   marker?: { x: number; label: string };
 };
 
@@ -95,6 +99,8 @@ export type Bench = {
   question: string; // what the learner should be able to answer afterwards
   summary: string; // what to try, in one or two sentences
   source: { label: string; url: string };
+  sourceFor?: (p: Params) => Bench["source"];
+  companion?: string; // another Workshop bench
   related?: string; // a 3D preset to open next, by catalog id
   cyclePeriod?: (p: Params) => number; // seconds per illustrated cycle at this setting
   period_s?: number; // seconds per animation cycle at 1× (default 4)
