@@ -29,3 +29,23 @@ npm run --silent bench -- sweep pump-calibration record=1 model=2 plot=3
 ```
 
 [Regression tests](../tests/pumpCalibration.test.ts) compare all six fits against independent least-squares values and perturb every held-out output to check that predictions stay fixed.
+
+## Wind turbine output
+
+Open [Wind turbine calibration](http://localhost:5173/#lab/wind-calibration?v=1&point=9). At 14 m/s, a 1 kW fixed-pitch turbine delivered a measured 1,430 W. The adjacent training bins at 13.49 and 14.50 m/s give 1,400.10 W by linear interpolation. At higher speeds electrical output falls, even as the available wind power grows.
+
+The [48 measurements](../src/sim/workshop/data/swift-power.ts) come from I. Mendoza and J. Hur, [NREL/TP-5000-56499, Table 6](https://docs.nlr.gov/docs/fy13osti/56499.pdf#page=18). The report gives one-minute bin means normalized to 1.225 kg/m³ for a 2.1 m SWIFT rotor. Both electrical power and combined standard uncertainty are converted from kW to W. Negative output means standby consumption. The original [actuator-disk bench](http://localhost:5173/#lab/wind-turbine) still describes an ideal disk and an assumed rotor.
+
+The [fit](../src/sim/workshop/windFit.ts) removes every third bin from 4 through 46. It compares two estimates on the same 15 excluded wind speeds.
+
+| Model | Training procedure | Test RMSE |
+| --- | --- | ---: |
+| Local interpolation | Connect the 33 remaining points using the actual mean speeds. | 20.56 W |
+| Fixed capture and cap | Estimate the −10 W standby offset below 4 m/s. Fit 29.19% capture against incident wind power from 5 to 11 m/s. Cap the result at 1,000 W. | 352.99 W |
+
+The capture factor includes conversion losses. It cannot be read as aerodynamic efficiency. The second plot shows the signed residual against one reported standard uncertainty in either direction. Fourteen of the 15 local residuals fall within that band. This describes interpolation on a single power curve. It does not predict a new site or another turbine.
+
+```sh
+npm run --silent bench -- point wind-calibration point=9 model=1
+npm run --silent bench -- sweep wind-calibration plot=2
+```

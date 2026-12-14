@@ -78,9 +78,11 @@ Dual mode uses direct multisampled rendering with the selected lighting and reso
 
 Run `npm run build` followed by `npm run profile:comparison -- --dist --subpath`. On an Apple M4 Max, Chrome with ANGLE Metal at 1,440 × 900 delivered 60 fps in all three passes. The single view used 737 GL submissions per frame, both views together used 748, and closing the pair restored 737. The 95th percentile frame interval was 16.8 ms for the first two passes. The [script](../scripts/profile-comparison.ts) samples 75 frames per pass after 15 frames of warm-up. Performance depends on the hardware, scene and browser.
 
-### Pump calibration
+### Pump and turbine calibration
 
 [Compare fitted curves](CALIBRATION.md) with an experimental pump test and the Wilo product curve. At three held-out laboratory flows, the quadratic model has 0.099 m head RMSE and 6.16 W power RMSE. The original centrifugal pump keeps its synthetic curves and saved links.
+
+[Wind turbine calibration](CALIBRATION.md#wind-turbine-output) compares a fixed capture factor and rating with a local fit to NREL’s SWIFT test. Across 15 excluded bins the two estimates give 352.99 W and 20.56 W RMSE.
 
 ### Solver updates
 
@@ -96,7 +98,7 @@ Run `npm run build` followed by `npm run profile:comparison -- --dist --subpath`
 
 **What stays open.**
 
-- **Further calibration.** Turbine and motor benches still need independent test records.
+- **Further calibration.** Motor benches still need independent test records.
 - **Model exports and external integrations** still need separate proposals.
 - **Flight conditions.** Inlet and high-speed flight effects wait for supporting data.
 - **The economy line has no interior optimum.** In the inline-four model, fuel at fixed power rises with speed, so the best point always rests on a constraint. The bench reports which one.
