@@ -56,7 +56,7 @@ The four strokes occupy 0–180°, 180–360°, 360–540° and 540–720°. Eve
 
 Spark ignition throttles manifold pressure. Diesel retains unthrottled air pressure while metering fuel by command. Boost is an external pressure source without a compressor map or drive penalty. A speed-dependent fuel cut begins above rated speed.
 
-Compression and expansion use a closed, single-zone ideal gas. The heat-capacity ratio is 1.32 for spark ignition and 1.34 for diesel. Fractions of chemical energy retained by the gas are 0.73 for spark ignition, 0.76 for diesel and 0.65 for rotary. A lean stability penalty reduces heat release above λ = 1.1 on spark engines. No knock, flame propagation, injector spray, dissociation or detailed wall heat transfer is resolved.
+Compression and expansion use a closed, single-zone ideal gas. The heat-capacity ratio is 1.32 for spark ignition and 1.34 for diesel. Fractions of chemical energy retained by the gas are 0.73 for spark ignition, 0.76 for diesel and 0.65 for rotary. A lean stability penalty reduces heat release above λ = 1.1 on spark engines. No knock, flame propagation, injector spray, dissociation or detailed wall heat transfer is resolved in these presets. The separate [knock onset experiment](KNOCK.md) follows an unburned parcel using measured pressure histories.
 
 A normalized Wiebe curve distributes heat. For elapsed burn fraction z clipped to [0,1],
 
