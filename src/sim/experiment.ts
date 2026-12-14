@@ -1,4 +1,10 @@
 import {
+  checkedWeight,
+  noWeights,
+  weightControls,
+  type Weights,
+} from "./counterweight";
+import {
   checkWinding,
   mapDefinition,
   mapHeight,
@@ -37,6 +43,7 @@ export type Experiment = {
   a: Configuration;
   b?: Configuration;
   active?: "b";
+  weights?: Weights;
   dual?: 1; // paired 3D firing comparison
   lab?: "balance" | "road" | "map" | "drive";
   winding?: number;
@@ -157,6 +164,14 @@ export function decodeExperiment(fragment: string): Experiment {
       case "v":
       case "d":
       case "compare":
+        break;
+      case "pinMass":
+      case "cwMass":
+      case "cwRadius":
+        if (query.get("lab") !== "balance")
+          throw Error(key + " requires the balance experiment.");
+        e.weights ??= { ...noWeights };
+        e.weights[key] = checkedWeight(key, numeric(key, value));
         break;
       case "dual":
         if (!b || value !== "1")
@@ -298,6 +313,9 @@ export function encodeExperiment(e: Experiment) {
     "overlay",
   ] as const)
     if (e[key] !== undefined) query.set(key, String(e[key]));
+  if (e.weights)
+    for (const { key } of weightControls)
+      query.set(key, String(e.weights[key]));
   if (e.road) writeRoad(query, e.road);
   if (e.reference) {
     if (!e.road) throw Error("A pinned reference needs a road test.");

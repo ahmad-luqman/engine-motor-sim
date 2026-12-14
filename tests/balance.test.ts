@@ -68,3 +68,64 @@ test("opposed pistons cancel net force but stagger leaves a couple", () => {
   assert.ok(b.peak.secondaryMoment > 0);
   assert.throws(() => model(getMachine("prop")));
 });
+
+import { decodeExperiment, encodeExperiment } from "../src/sim/experiment";
+
+test("a point counterweight trades vertical primary shaking for lateral force", () => {
+  const m = getMachine("single"),
+    p = defaults(m);
+  const bare = model(m),
+    weights = { pinMass: 0, cwMass: 173, cwRadius: 40 };
+  const r = balance(m, p, 3600, weights);
+  const force = 0.173 * 0.04 * (3600 * rpmRad) ** 2;
+  near(r.rows[0].rotating_Fy_N, -force);
+  near(r.rows[90].rotating_Fz_N, -force);
+  near(r.rows[0].primary_Fy_N, bare.rows[0].primary_Fy_N - force);
+  near(r.rows[90].primary_Fz_N, -force);
+  near(r.peak.secondaryForce, bare.peak.secondaryForce);
+  near(r.peak.primaryForce, 983.48633936);
+  near(r.peak.primaryMoment, 0);
+  near(r.added_kgm2, 0.173 * 0.04 ** 2);
+  assert.notEqual(r.rows[0].rpm, bare.rows[0].rpm);
+  r.rows.forEach((row, i) => near(row.torque_Nm, bare.rows[i].torque_Nm));
+  near(balance(m, p, 1800, weights).peak.primaryForce * 4, r.peak.primaryForce);
+});
+
+test("matched rotating mass moments cancel through every angle but both add inertia", () => {
+  const m = getMachine("v6"),
+    p = defaults(m);
+  const w = { pinMass: 200, cwMass: 200, cwRadius: p.stroke / 2 };
+  const equal = balance(m, p, 3000, w);
+  const bare = model(m, 3000);
+  near(equal.unbalance_kgm, 0);
+  near(equal.added_kgm2, m.n * 0.4 * (p.stroke / 2000) ** 2);
+  equal.rows.forEach((r, i) => {
+    near(r.rotating_Fy_N, 0);
+    near(r.rotating_My_Nm, 0);
+    near(r.primary_Mz_Nm, bare.rows[i].primary_Mz_Nm);
+    near(r.primary_Fz_N, bare.rows[i].primary_Fz_N);
+  });
+  const straight = customMachine("inline", "petrol", [1, 2, 3, 4], 0)!;
+  const r = balance(straight, defaults(straight), 3600, {
+    ...w,
+    pinMass: 0,
+    cwRadius: 40,
+  });
+  near(r.rows[0].rotating_Fy_N, 0);
+  near(
+    Math.abs(r.rows[0].rotating_Mz_Nm),
+    ((2 * r.pitch_mm) / 1000) * 0.2 * 0.04 * (3600 * rpmRad) ** 2,
+  );
+});
+test("counterweight links accept only physical integer controls on balance experiments", () => {
+  const base = "#single?v=1&d=1&rpm=3000";
+  const e = decodeExperiment(base + "&lab=balance&cwMass=170");
+  assert.deepEqual(e.weights, { pinMass: 0, cwMass: 170, cwRadius: 40 });
+  assert.deepEqual(decodeExperiment(encodeExperiment(e)), e);
+  assert.throws(() => decodeExperiment(base + "&cwMass=170"), /requires/);
+  for (const value of ["cwMass=-1", "cwMass=0.5", "pinMass=1001", "cwRadius=0"])
+    assert.throws(
+      () => decodeExperiment(base + "&lab=balance&" + value),
+      /integer/,
+    );
+});

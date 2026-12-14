@@ -1057,3 +1057,7 @@ a.mission {
     top: calc(var(--top-pair) + var(--pair-height) / 2);
   }
 }
+
+.labSide p a {
+  color: #74c8ff;
+}
