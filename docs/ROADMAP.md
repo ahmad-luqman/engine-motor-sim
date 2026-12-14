@@ -2,7 +2,9 @@
 
 **Original proposal · December 2026** · [Current features](../README.md) · [Reproduce the feasibility checks](ROADMAP-CHECKS.md)
 
-**Implementation update** — The first four experiments and PM field weakening are available from **Experiments**. [Open the examples, view screenshots and reproduce the checks](IMPLEMENTATION.md#try-the-experiments). The deeper physics directions, the later candidates and the 25 surveyed machines are available as [Workshop benches](IMPLEMENTATION.md#workshop-plan), along with offline use, embedding and a section plane. Three more benches cover the standing start, block movement on mounts and a constrained fuel optimum that sections 2 to 4 leave for later. Firing comparisons also support [paired 3D views](IMPLEMENTATION.md#paired-firing-comparisons). A knock limit, a license and public hosting remain open. The proposal below records the original priorities.
+**Implementation update** — TorqueLab has 36 presets and 68 Workshop benches. The first four experiments and PM field weakening are available from **Experiments**. [Open the examples and reproduce the checks](IMPLEMENTATION.md#try-the-experiments). The original proposal below records the priorities at the start of the project.
+
+Recent additions include the [marine collection](MARINE.md), [paired 3D firing comparisons](IMPLEMENTATION.md#paired-firing-comparisons), [vehicle and engine dynamics](DYNAMICS.md), [calibration with measured records](CALIBRATION.md), [real-gas cycles](REAL-GAS.md) and [iso-octane ignition timing](KNOCK.md). The [local solver API](SOLVER.md) supports points and sweeps. See [what stays open](IMPLEMENTATION.md#what-stays-open) for the remaining model and release decisions.
 
 **If two engines make exactly the same average torque, can you tell which one fires unevenly?** The first release would let someone share that experiment, predict the answer, listen and use the cutaway to find the cause.
 
