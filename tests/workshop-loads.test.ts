@@ -70,10 +70,10 @@ const i4 = getMachine("i4");
 const preset = defaults(i4);
 const fullThrottle = { ...preset, throttle: 100 };
 
-test("the slice lists the three benches in order", () => {
+test("the load benches keep their published order", () => {
   assert.deepEqual(
     loads.map((b) => b.id),
-    ["standing-start", "engine-mounts", "economy-line"],
+    ["standing-start", "engine-mounts", "economy-line", "wheelspin"],
   );
   assert.equal(loads[0], standingStart);
   assert.equal(loads[1], engineMounts);
