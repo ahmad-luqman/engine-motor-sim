@@ -58,12 +58,13 @@ A bench is one headless module in [`src/sim/workshop/benches`](../src/sim/worksh
 
 - **PM regeneration.** Both controllers now enforce current and voltage limits for signed q current. The regeneration bench uses the shared controller, including when braking. [Regression tests](../tests/drive.test.ts) cover the negative voltage root, losses, field weakening and current reversal.
 
+- **Turbofan.** An assumed idle fuel schedule and variable fan loading permit a static sea-level step from 50% to 100%. [Tests](../tests/flight.test.ts) check every whole-percent setting, momentum, shaft work and fuel. [Model limits](PHYSICS.md#aviation) still apply.
+
 **What stays open.**
 
 - **Synchronized dual 3D views.** The roadmap gates them on profiling. A second live viewport is not started.
 - **Supercritical cycles.** The cryocooler uses ideal-gas helium and warns below 40 K. The repository has no real-gas properties beyond water.
 - **Calibration.** No pump, turbine or motor bench is fitted to a measured record. The [Wilo pump records](FUTURE-MACHINES.md#same-flow-different-pump-power) remain a candidate.
-- **Turbofan.** The model has no static sea-level point below about 87% throttle, so the spool bench compares static and cruise thrust at full throttle.
 - **A stable solver API, model exports and external integrations** still need their own proposals.
 - **Smaller roadmap conditions.** Counterweight effects need a stated mass and eccentricity. Inlet and high-speed flight effects wait for supporting data. The standing start caps wheel force at the grip limit and has no wheelspin, weight transfer or downshifts. The mounts bench leaves out combustion torque roll about the crank axis.
 - **The economy line has no interior optimum.** In the inline-four model, fuel at fixed power rises with speed, so the best point always rests on a constraint. The bench reports which one.

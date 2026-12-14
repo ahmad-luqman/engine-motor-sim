@@ -200,6 +200,10 @@ Flight models are quasi-steady. The atmosphere uses a 6.5 K/km lapse rate throug
 
 The compressor schedule scales design pressure rise with squared normalized spool speed. Corrected flow is referenced to 58 kg/s for the turbofan core, 32 for the turbojet and 5 for shaft machines. A ramjet instead captures ρVA with no driven compressor. Its zero-speed thrust is zero. Dry air uses γ = 1.4, R = 287.05 J/kg·K and cp = 3.5R = 1,004.675 J/kg·K. The hot-gas value rises linearly with burner temperature rise to 1,150 J/kg·K over 900 K. The assumed burner pressure loss is 5%, combustion efficiency 99%, and fuel LHV 43 MJ/kg.
 
+For the turbofan, zero throttle cuts fuel. At a positive command u expressed as a fraction below 0.5, the burner takes a fraction 0.25 + u² of the rise from compressor exit to the inlet temperature limit. Above 0.5 it takes u. The two branches have the same value and slope at half throttle. This assumes a lit idle and excludes starting and windmilling.
+
+The scheduled fan pressure ratio is a ceiling. If the bypass jet would be faster than the core jet, the model reduces fan loading until both speeds agree or the fan pressure rise reaches zero. Each trial recomputes compression, fuel, turbine work and nozzle energy at the prescribed overall pressure ratio. Both streams must still have enough pressure to discharge. This rule stands in for component maps and a controller. It does not predict surge margin. At standard sea level and zero airspeed, 50%, 85% and 100% throttle give 74.99, 128.39 and 149.75 kN. Useful flight power is zero at rest.
+
 The core turbine drives the compressor and fan with 99% mechanical efficiency. A free turbine can extract additional work for a propeller or output shaft before the remaining gas expands in the nozzle. A fully expanded nozzle omits pressure thrust. With bypass ratio β,
 
     F = ṁcore [(1 + f) Ve − V + β (Vfan − V)] + Fprop

@@ -410,27 +410,21 @@ test("the spool bench reads the existing turbofan at static and at cruise", () =
   close(0.99 * cruise.turbine_W, cruise.compressor_W, 1e-3);
   close(burnerFuel_kg_s(cruise.stations), direct.fuel, 1e-9);
 
-  // Standing still there is no ram drag. The steady model has no operating
-  // point at the preset's 85% throttle, and one at full throttle.
+  // The fan unloads at part power without borrowing turbine work.
   const ground = { alt_m: 0, mach: 0 };
-  assert.equal(steadyPoint(ground, p.throttle).valid, false);
-  assert.equal(steadyPoint(ground, p.throttle).thrust, 0);
-  const full = steadyPoint(ground, 100);
-  assert.ok(full.valid);
-  assert.equal(full.speed, 0);
-  assert.equal(thrustFromEnergy(full.stations).ram, 0);
-  close(thrustFromPressure(full.stations).net, full.thrust, 1e-6);
-  close(full.stations.diffuser.temp, 288.15, 1e-9);
-  const floor = lowestThrottle(ground);
-  assert.ok(floor > 85 && floor < 90, String(floor));
-  assert.ok(steadyPoint(ground, floor).valid);
-  assert.equal(steadyPoint(ground, floor - 0.01).valid, false);
-  // At sea level and Mach 0.78 the model has no operating point at all.
-  assert.equal(lowestThrottle({ alt_m: 0, mach: 0.78 }), 101);
-  assert.equal(
-    spoolRun({ alt_m: 0, mach: 0.78, from: 50, to: 100, inertia: 60 }).valid,
-    false,
-  );
+  for (const command of [1, 25, 40, 50, p.throttle, 100]) {
+    const point = steadyPoint(ground, command);
+    assert.ok(point.valid);
+    assert.equal(point.speed, 0);
+    assert.equal(thrustFromEnergy(point.stations).ram, 0);
+    close(thrustFromPressure(point.stations).net, point.thrust, 1e-6);
+    close(point.stations.diffuser.temp, 288.15, 1e-9);
+    close(point.turbine_W * 0.99, point.compressor_W, 1e-5);
+    close(spoolState(ground, point.fraction, command)!.net_W, 0, 1e-5);
+  }
+  assert.equal(steadyPoint(ground, 0).valid, false);
+  assert.ok(lowestThrottle(ground) < 1);
+  assert.ok(steadyPoint({ alt_m: 0, mach: 0.78 }, 85).valid);
 });
 
 test("the spool follows the power imbalance to the steady model's speed", () => {
@@ -478,7 +472,7 @@ test("the spool follows the power imbalance to the steady model's speed", () => 
   // Returning the throttle brings the spool back towards where it started.
   close(run.down.samples.at(-1)!.fraction, run.first.fraction, 2e-3);
 
-  // Standing still the step is confined to the range that exists.
+  // The full 50–100% step is now available at rest.
   const ground = spoolRun({
     alt_m: 0,
     mach: 0,
@@ -486,7 +480,9 @@ test("the spool follows the power imbalance to the steady model's speed", () => 
     to: 100,
     inertia: 60,
   });
-  assert.ok(ground.valid && ground.clamped);
-  assert.equal(ground.from, ground.floor);
+  assert.ok(ground.valid && !ground.clamped);
+  assert.equal(ground.from, 50);
+  close(ground.up.work, ground.gained_J, 1e-4 * ground.gained_J);
+  close(ground.final.thrust, steadyPoint(ground.flight, 100).thrust, 20);
   assert.equal(ground.to, 100);
 });

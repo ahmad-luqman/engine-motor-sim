@@ -60,11 +60,15 @@ test("a turbofan has useful static thrust, and marine net output excludes the fe
     marine = getMachine("marine");
   const f = operatingMap(fan, defaults(fan)),
     steam = operatingMap(marine, defaults(marine));
-  assert.equal(f.cells[0].values.thrust_N, null);
-  assert.match(f.cells[0].reason, /Insufficient turbine work/);
+  assert.ok(Math.abs(f.cells[0].values.thrust_N! - 128386) < 1);
+  assert.equal(f.cells[0].reason, "");
+  // A severe inlet loss can still leave too little total pressure.
+  const losses = operatingMap(fan, { ...defaults(fan), recovery: 65 });
+  assert.equal(losses.cells[0].values.thrust_N, null);
+  assert.match(losses.cells[0].reason, /Insufficient/);
   assert.equal(f.cells[2 * mapWidth].x, 0);
   assert.ok(f.cells[2 * mapWidth].values.thrust_N! > 0);
-  assert.ok(f.cells.some((c) => c.values.thrust_N === null && c.reason.length));
+  assert.ok(losses.cells.some((c) => c.values.thrust_N !== null));
   assert.equal(f.def.x.key, "mach");
   const e = preset(fan);
   e.a.p.mach = f.cells[1].x;
