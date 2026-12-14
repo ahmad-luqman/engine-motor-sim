@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUpRight,
   Box,
@@ -35,6 +35,12 @@ import {
 import { Adjustment, csv, fmt } from "./widgets";
 import { Range } from "./range";
 import { TracePlot } from "./tracePlot";
+import {
+  MarineNav,
+  MarineComparison,
+  transfer,
+  type MarineMemory,
+} from "./marineCollection";
 import "./workshop.css";
 
 const tones: Record<Tone, string> = {
@@ -133,6 +139,7 @@ function Drawn({ shape: s }: { shape: Shape }) {
   );
 }
 
+const MarineModel = lazy(() => import("./marineModel"));
 function Schematic({
   bench,
   p,
@@ -143,12 +150,16 @@ function Schematic({
   paused: boolean;
 }) {
   const [phase, setPhase] = useState(0);
+  const [model, setModel] = useState(false);
   const [play, setPlay] = useState(!paused);
+  const period = useMemo(
+    () => bench.cyclePeriod?.(p) ?? bench.period_s ?? 4,
+    [bench, p],
+  );
   useEffect(() => {
     if (!play) return;
     let frame = 0,
       last = performance.now();
-    const period = bench.period_s ?? 4;
     const tick = (now: number) => {
       const elapsed = Math.min(0.1, (now - last) / 1000);
       last = now;
@@ -157,21 +168,47 @@ function Schematic({
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [play, bench]);
-  const shapes = useMemo(() => bench.draw(p, phase), [bench, p, phase]);
+  }, [play, period]);
+  const shapes = useMemo(
+    () => (model ? [] : bench.draw(p, phase)),
+    [bench, p, phase, model],
+  );
   return (
     <section className="schematic">
-      <svg
-        viewBox="-100 -60 200 120"
-        role="img"
-        aria-label={bench.name + " cross-section"}
-        fontFamily="monospace"
-      >
-        <rect x={-100} y={-60} width={200} height={120} fill="#15171c" />
-        {shapes.map((s, i) => (
-          <Drawn key={i} shape={s} />
-        ))}
-      </svg>
+      {bench.family === "Marine" && (
+        <div className="vesselModes" role="group" aria-label="Vessel view">
+          <button aria-pressed={!model} onClick={() => setModel(false)}>
+            Diagram
+          </button>
+          <button aria-pressed={model} onClick={() => setModel(true)}>
+            <Box />
+            3D model
+          </button>
+        </div>
+      )}
+      {model ? (
+        <Suspense
+          fallback={
+            <div className="vesselView" role="status">
+              Loading model…
+            </div>
+          }
+        >
+          <MarineModel bench={bench} p={p} phase={phase} />
+        </Suspense>
+      ) : (
+        <svg
+          viewBox="-100 -60 200 120"
+          role="img"
+          aria-label={bench.name + " cross-section"}
+          fontFamily="monospace"
+        >
+          <rect x={-100} y={-60} width={200} height={120} fill="#15171c" />
+          {shapes.map((s, i) => (
+            <Drawn key={i} shape={s} />
+          ))}
+        </svg>
+      )}
       <div className="cycle">
         <button
           title={play ? "Pause animation" : "Play animation"}
@@ -243,7 +280,16 @@ function Chart({ plot, file }: { plot: Plot; file: string }) {
   );
 }
 
-function BenchPage({ bench, link }: { bench: Bench; link: LabLink }) {
+function BenchPage({
+  bench,
+  link,
+  memory,
+}: {
+  bench: Bench;
+  link: LabLink;
+  memory: MarineMemory;
+}) {
+  const marine = bench.family === "Marine";
   const [p, setParams] = useState(link.p);
   const [copied, setCopied] = useState("");
   const output = useMemo(() => bench.solve(p), [bench, p]);
@@ -258,125 +304,166 @@ function BenchPage({ bench, link }: { bench: Bench; link: LabLink }) {
   const related = bench.related ? getMachine(bench.related) : undefined;
   const page = location.href.split("#")[0];
   return (
-    <div className="benchPage">
-      <div className="benchMain">
-        <div className="benchTitle">
-          <span>{bench.family}</span>
-          <h1>{bench.name}</h1>
-          <p className="question">{bench.question}</p>
-          <p>{bench.summary}</p>
-        </div>
-        {output.warning && (
-          <div className="benchWarning" role="status">
-            <TriangleAlert />
-            {output.warning}
+    <>
+      {!link.embed && (
+        <Index
+          current={bench}
+          destination={(target) =>
+            marine && target.family === "Marine"
+              ? encodeLab(
+                  target,
+                  target === bench ? p : transfer(target, p, memory),
+                )
+              : labPrefix + "/" + target.id
+          }
+        />
+      )}
+      <div className="benchPage">
+        <div className="benchMain">
+          {marine && !link.embed && (
+            <MarineNav bench={bench} p={p} memory={memory} />
+          )}
+          <div className="benchTitle">
+            <span>{bench.family}</span>
+            <h1>{bench.name}</h1>
+            <p className="question">{bench.question}</p>
+            <p>{bench.summary}</p>
           </div>
-        )}
-        <Schematic bench={bench} p={p} paused={location.hash.includes("?")} />
-        {plots.map((plot, i) => (
-          <Chart key={plot.title} plot={plot} file={bench.id + "-" + (i + 1)} />
-        ))}
-      </div>
-      <aside className="benchSide">
-        {bench.controls.map((section) => (
-          <section key={section.title}>
-            <h3>{section.title}</h3>
-            {section.items.map((c) => (
-              <Adjustment
-                key={c.key}
-                c={c}
-                v={p[c.key]}
-                change={(v) => change(c.key, v)}
-              />
-            ))}
+          {output.warning && (
+            <div className="benchWarning" role="status">
+              <TriangleAlert />
+              {output.warning}
+            </div>
+          )}
+          <Schematic bench={bench} p={p} paused={location.hash.includes("?")} />
+          {marine && !link.embed && (
+            <MarineComparison
+              bench={bench}
+              p={p}
+              memory={memory}
+              trim={(value) => change("ballast", value)}
+            />
+          )}
+          {plots.map((plot, i) => (
+            <Chart
+              key={plot.title}
+              plot={plot}
+              file={bench.id + "-" + (i + 1)}
+            />
+          ))}
+        </div>
+        <aside className="benchSide">
+          {bench.controls.map((section) => (
+            <section className="benchControls" key={section.title}>
+              <h3>{section.title}</h3>
+              {section.items.map((c) => (
+                <Adjustment
+                  key={c.key}
+                  c={c}
+                  v={p[c.key]}
+                  change={(v) => change(c.key, v)}
+                />
+              ))}
+            </section>
+          ))}
+          <section>
+            <h3>Readings</h3>
+            <dl className="benchReadings">
+              {output.readings.map((r) => (
+                <div key={r.label}>
+                  <dt>{r.label}</dt>
+                  <dd>
+                    {fmt(r.value, r.digits ?? 1)} <span>{r.unit}</span>
+                  </dd>
+                </div>
+              ))}
+            </dl>
           </section>
-        ))}
-        <section>
-          <h3>Readings</h3>
-          <dl className="benchReadings">
-            {output.readings.map((r) => (
-              <div key={r.label}>
-                <dt>{r.label}</dt>
-                <dd>
-                  {fmt(r.value, r.digits ?? 1)} <span>{r.unit}</span>
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-        <section>
-          <h3>Physics checks</h3>
-          <ul className="benchChecks">
-            {checks.map((c) => (
-              <li key={c.claim} className={c.pass ? "pass" : "fail"}>
-                {c.pass ? <Pass /> : <Fail />}
-                <span>
-                  <b>{c.claim}</b>
-                  {c.detail}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-        <section>
-          <h3>What the model leaves out</h3>
-          <ul className="benchLimits">
-            {bench.limits.map((s) => (
-              <li key={s}>{s}</li>
-            ))}
-          </ul>
-          <a href={bench.source.url} target="_blank" rel="noreferrer">
-            {bench.source.label}
-            <ArrowUpRight />
-          </a>
-          {related && (
-            <a href={"#" + related.id}>
-              Open {related.name} on the 3D bench
+          <section>
+            <h3>Physics checks</h3>
+            <ul className="benchChecks">
+              {checks.map((c) => (
+                <li key={c.claim} className={c.pass ? "pass" : "fail"}>
+                  {c.pass ? <Pass /> : <Fail />}
+                  <span>
+                    <b>{c.claim}</b>
+                    {c.detail}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section>
+            <h3>What the model leaves out</h3>
+            <ul className="benchLimits">
+              {bench.limits.map((s) => (
+                <li key={s}>{s}</li>
+              ))}
+            </ul>
+            <a href={bench.source.url} target="_blank" rel="noreferrer">
+              {bench.source.label}
               <ArrowUpRight />
             </a>
-          )}
-        </section>
-        <section className="benchActions">
-          <button
-            className="primary"
-            onClick={() => {
-              void navigator.clipboard?.writeText(page + encodeLab(bench, p));
-              setCopied("Link copied");
-            }}
-          >
-            <Link2 />
-            Copy link
-          </button>
-          <button
-            className="text"
-            title="Copy an iframe that shows only this bench"
-            onClick={() => {
-              void navigator.clipboard?.writeText(
-                `<iframe src="${page + encodeLab(bench, p, true)}" title="${bench.name}" width="960" height="720" loading="lazy"></iframe>`,
-              );
-              setCopied("Embed code copied");
-            }}
-          >
-            <Code />
-            Embed
-          </button>
-          <button
-            className="text"
-            onClick={() => {
-              setParams(benchDefaults(bench));
-              history.replaceState(null, "", labPrefix + "/" + bench.id);
-            }}
-          >
-            Reset
-          </button>
-          <span role="status">{copied}</span>
-        </section>
-      </aside>
-    </div>
+            {related && (
+              <a href={"#" + related.id}>
+                Open {related.name} on the 3D bench
+                <ArrowUpRight />
+              </a>
+            )}
+          </section>
+          <section className="benchActions">
+            <button
+              className="primary"
+              onClick={() => {
+                void navigator.clipboard?.writeText(page + encodeLab(bench, p));
+                setCopied("Link copied");
+              }}
+            >
+              <Link2 />
+              Copy link
+            </button>
+            <button
+              className="text"
+              title="Copy an iframe that shows only this bench"
+              onClick={() => {
+                void navigator.clipboard?.writeText(
+                  `<iframe src="${page + encodeLab(bench, p, true)}" title="${bench.name}" width="960" height="720" loading="lazy"></iframe>`,
+                );
+                setCopied("Embed code copied");
+              }}
+            >
+              <Code />
+              Embed
+            </button>
+            <button
+              className="text"
+              onClick={() => {
+                setParams(benchDefaults(bench));
+                setCopied("");
+                history.replaceState(
+                  null,
+                  "",
+                  encodeLab(bench, benchDefaults(bench), link.embed),
+                );
+              }}
+            >
+              Reset
+            </button>
+            <span role="status">{copied}</span>
+          </section>
+        </aside>
+      </div>
+    </>
   );
 }
 
-function Index({ current }: { current?: Bench }) {
+function Index({
+  current,
+  destination,
+}: {
+  current?: Bench;
+  destination?: (target: Bench) => string;
+}) {
   const [query, search] = useState("");
   const shown = benches.filter((b) =>
     (b.name + " " + b.question + " " + b.family)
@@ -392,7 +479,10 @@ function Index({ current }: { current?: Bench }) {
         value={query}
         onChange={(e) => search(e.target.value)}
       />
-      {families.map((family) => {
+      {(current?.family === "Marine"
+        ? [current.family, ...families.filter((f) => f !== current.family)]
+        : families
+      ).map((family) => {
         const items = shown.filter((b) => b.family === family);
         if (!items.length) return null;
         return (
@@ -402,7 +492,7 @@ function Index({ current }: { current?: Bench }) {
               {items.map((b) => (
                 <a
                   key={b.id}
-                  href={labPrefix + "/" + b.id}
+                  href={destination ? destination(b) : labPrefix + "/" + b.id}
                   className={b === current ? "active" : ""}
                   aria-current={b === current ? "page" : undefined}
                 >
@@ -436,6 +526,7 @@ export default function Workshop() {
   // other settings. Slider edits replace the URL without firing it.
   const [visit, revisit] = useState(0);
   const top = useRef<HTMLDivElement>(null);
+  const memory = useRef<MarineMemory>({});
   useEffect(() => {
     const restore = () => {
       if (!isLabLink(location.hash)) return;
@@ -457,7 +548,12 @@ export default function Workshop() {
   if (bench && link.embed)
     return (
       <div className="workshop embed" ref={top}>
-        <BenchPage key={visit} bench={bench} link={link} />
+        <BenchPage
+          key={visit}
+          bench={bench}
+          link={link}
+          memory={memory.current}
+        />
       </div>
     );
   return (
@@ -482,7 +578,12 @@ export default function Workshop() {
         </nav>
         <div className="actions" />
       </header>
-      <div className="workshopBody" ref={top}>
+      <div
+        className={
+          "workshopBody" + (bench?.family === "Marine" ? " marineBody" : "")
+        }
+        ref={top}
+      >
         {error && (
           <div className="benchWarning" role="alert">
             <TriangleAlert />
@@ -491,13 +592,20 @@ export default function Workshop() {
         )}
         {bench ? (
           <>
-            <Index current={bench} />
-            <BenchPage key={visit} bench={bench} link={link} />
+            <BenchPage
+              key={visit}
+              bench={bench}
+              link={link}
+              memory={memory.current}
+            />
           </>
         ) : (
           <>
             <div className="benchTitle intro">
               <h1>Workshop</h1>
+              <a className="marineEntry" href="#lab/ship-diesel">
+                Explore the marine collection <ArrowUpRight />
+              </a>
               <p>
                 {benches.length} bench experiments beyond the 3D presets. Each
                 one runs a small model, draws a moving cross-section and checks

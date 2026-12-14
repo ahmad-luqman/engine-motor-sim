@@ -1,6 +1,6 @@
 # TorqueLab
 
-Explore 36 machines and propulsion exhibits on a live 3D test bench. Follow steam through three expansion stages, cut fuel to one cylinder, probe a motor’s magnetic field, inspect a turbofan’s bypass stream or measure the force of sunlight on a sail. The browser and command line share the same numerical models. The [Workshop](#workshop) adds 58 benches, from a centrifugal pump to an electrodynamic tether, each with an animated cross-section and live physics checks.
+Explore 36 machines and propulsion exhibits on a live 3D test bench. Follow steam through three expansion stages, cut fuel to one cylinder, probe a motor’s magnetic field, inspect a turbofan’s bypass stream or measure the force of sunlight on a sail. The browser and command line share the same numerical models. The [Workshop](#workshop) adds 61 benches, from a centrifugal pump to an electrodynamic tether, each with an animated cross-section and live physics checks.
 
 [Steam engines](docs/STEAM.md) · [Spacecraft and chemistry](docs/SPACE.md) · [Heat and materials](docs/MATERIALS.md) · [Physics and assumptions](docs/PHYSICS.md) · [Roadmap](docs/ROADMAP.md) · [Examples and implementation plan](docs/IMPLEMENTATION.md) · [Writing a bench](docs/WORKSHOP.md)
 
@@ -119,7 +119,7 @@ In **Explore field**, drag the white probe around the [air gap map](docs/field.j
 
 ![Centrifugal pump bench with its cross-section, pump and system curves, readings and physics checks](docs/workshop.jpg)
 
-Open **Experiments → Workshop** or go to [`#lab`](http://localhost:5173/#lab). Each bench asks one question. It answers with an animated cross-section, up to three plots, a set of readings and a list of physics checks evaluated at the current settings. Search by name or browse the seven families.
+Open **Experiments → Workshop** or go to [`#lab`](http://localhost:5173/#lab). Each bench asks one question. It answers with an animated cross-section, up to three plots, a set of readings and a list of physics checks evaluated at the current settings. Search by name or browse the eight families.
 
 | Family | Benches |
 | --- | --- |
@@ -129,6 +129,7 @@ Open **Experiments → Workshop** or go to [`#lab`](http://localhost:5173/#lab).
 | Heat engines and cycles | Extended expansion, variable compression, five-cylinder radial, two-stroke, opposed piston, Stirling linkages, free piston, engine mounts, boost response, valve timing, recuperated microturbine, thermoacoustic engine, heat pump, cryocooler |
 | Propulsion | Propeller test stand, waterjet, cycloidal propeller, rotor sail, flapping wing, electrodynamic tether, turbofan spool response |
 | Power systems | Governor and mill load, marine propeller load, clearance volume, boiler storage, turbine generator, assist and regeneration, combined cycle, energy and exergy, satellite in eclipse, standing start, economy line |
+| Marine | Two-stroke ship diesel, research submersible, nuclear-electric ship |
 | Diagnosis | Mystery fault |
 
 Try these first.
@@ -141,6 +142,18 @@ Try these first.
 **Copy link** writes every control into a `#lab/<id>?v=1&…` link. Shared links open paused. **Embed** copies an `<iframe>` for the same settings without the header and index. Press play or drag **Cycle phase** to move the cross-section. Each plot exports SVG and CSV. Where a bench builds on a preset, a link below the checks opens that machine in 3D.
 
 A bench is a reduced-order model with a 2D diagram. Constants are assumed unless the bench cites a source, and its **Limits** list what the model leaves out. Most checks compare one route through the physics against another. A few benches also reproduce [fetched public figures](docs/IMPLEMENTATION.md#workshop-plan), among them the propeller stand, the water-vapour heat pump and the Archimedes screw. [Writing a bench](docs/WORKSHOP.md) describes the contract.
+
+### Marine collection
+
+![Two-stroke ship diesel and its controllable-pitch propeller](docs/ship-diesel.jpg)
+
+Choose **Experiments → Marine collection**. Toggle **Diagram** and **3D model**, drag to orbit, close the hull or zoom in on the machinery. Scrub **Cycle phase** to inspect a single revolution. The three vessels share the water density setting. On the two surface ships, the tabs carry over the requested shaft speed, blade pitch and hull fouling.
+
+- [Ship diesel](http://localhost:5173/#lab/ship-diesel?v=1&rpm=115&pitch=120) shows six crossheads driving one shaft. Reduce blade pitch until the governor recovers 115 rpm.
+- [Research submersible](http://localhost:5173/#lab/research-submersible?v=1&ballast=600) uses battery power to hold depth. Choose **Trim to neutral**, then switch from seawater to fresh water and compare range.
+- [Nuclear-electric ship](http://localhost:5173/#lab/nuclear-electric-ship?v=1&heat=10) follows an external heat supply through a steam turbine, generator and propulsion motor. Increase ship services and watch the remaining shaft power fall.
+
+The [marine guide](docs/MARINE.md) gives the equations, assumptions and repeatable runs. Run `npm run test:marine -- --dist --subpath` after building to check vessel switching, trim, responsive layouts and all three WebGL cutaways.
 
 ## More experiments
 

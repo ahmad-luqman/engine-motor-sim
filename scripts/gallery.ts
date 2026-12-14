@@ -42,6 +42,9 @@ const scenes: [string, string, string?, ...string[]][] = [
   ["rockets", "liquid", "", "Compare rockets"],
   ["gas-lab", "liquid", "", "Gas lab"],
   ["workshop", "lab/centrifugal-pump?v=1&speed=1080"],
+  ["ship-diesel", "lab/ship-diesel?v=1&rpm=115&pitch=120"],
+  ["research-submersible", "lab/research-submersible?v=1&ballast=600"],
+  ["nuclear-electric-ship", "lab/nuclear-electric-ship?v=1&heat=10"],
 ];
 await withChrome(async (browser, base) => {
   const page = await browser.newPage({
@@ -78,6 +81,13 @@ await withChrome(async (browser, base) => {
     } else {
       await title("Pause");
       await title("Restart");
+    }
+    if (id.startsWith("lab/") && name !== "workshop") {
+      await page.getByRole("button", { name: "3D model", exact: true }).click();
+      await page.locator(".vesselView canvas").waitFor();
+      await page
+        .getByRole("slider", { name: "Cycle phase", exact: true })
+        .fill("0.213");
     }
     if (overlay) await title(overlay);
     for (const text of steps) {

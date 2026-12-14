@@ -54,6 +54,10 @@ A bench is one headless module in [`src/sim/workshop/benches`](../src/sim/worksh
 | [Archimedes screw](http://localhost:5173/#lab/archimedes-screw?v=1) | Two pocket volumes from the [Caltech report](https://authors.library.caltech.edu/records/y9skc-3z683) the survey links: 0.1703 × πR² × pitch ÷ blades for the worked example, and 0.0460 m³ for a second geometry. |
 | [Hydraulic ram](http://localhost:5173/#lab/hydraulic-ram?v=1) | The worked example on the [NC State page](https://content.ces.ncsu.edu/hydraulic-ram-pumps): 2,880 gallons a day. Efficiency is an input, so this checks the definition and the units. |
 
+### Marine collection
+
+Three connected [marine benches](MARINE.md) bring the Workshop to 61 benches. All three offer a 3D model alongside the animated diagram. The 36 original presets and their identifiers stay unchanged.
+
 ### Solver updates
 
 - **PM regeneration.** Both controllers now enforce current and voltage limits for signed q current. The regeneration bench uses the shared controller, including when braking. [Regression tests](../tests/drive.test.ts) cover the negative voltage root, losses, field weakening and current reversal.

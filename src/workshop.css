@@ -305,3 +305,238 @@
     padding: 0 6px;
   }
 }
+
+.vesselTabs {
+  position: static;
+  transform: none;
+  height: auto;
+  align-items: stretch;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: #191e25;
+  border: 1px solid #303944;
+  border-radius: 9px;
+}
+.vesselTabs a,
+.marineEntry,
+.shipStudy a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  text-decoration: none;
+  font-size: 12px;
+  color: #85ceff;
+}
+.vesselTabs a {
+  flex: 1;
+  justify-content: center;
+  color: #b9c2ce;
+  font-weight: 550;
+  padding: 8px 2px;
+  border-radius: 6px;
+}
+.vesselTabs a[aria-current="page"] {
+  background: #283849;
+  color: #9bd8ff;
+}
+.vesselTabs a:hover,
+.shipStudy a:hover,
+.marineEntry:hover {
+  color: #fff;
+}
+.vesselTabs svg,
+.marineEntry svg,
+.shipStudy svg {
+  width: 15px;
+  height: 15px;
+}
+.benchTitle.intro .marineEntry {
+  float: right;
+  margin-top: -31px;
+}
+.shipStudy {
+  background: #15191f;
+  padding: 14px 16px;
+  border: 1px solid var(--stroke);
+  border-radius: 9px;
+}
+.shipStudy h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #eaf1fc;
+}
+.shipStudy table {
+  width: 100%;
+  border-spacing: 0;
+  margin: 7px 0;
+  font-size: 12px;
+}
+.shipStudy th,
+.shipStudy td {
+  font-weight: 500;
+  padding: 6px 0;
+  color: #bac6d9;
+  text-align: right;
+  border-bottom: 1px solid #29303b;
+}
+.shipStudy td {
+  font-family: var(--mono);
+}
+.shipStudy thead th {
+  font-size: 11px;
+  color: var(--muted);
+}
+.shipStudy th:first-child {
+  text-align: left;
+}
+.shipStudy .selected :is(th, td) {
+  color: #fff;
+}
+.shipStudy p {
+  margin: 5px 0 0;
+  color: #a3b0c2;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.trimStudy {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  justify-content: space-between;
+}
+.trimStudy button {
+  flex: none;
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: #253e42;
+  color: #74e8c5;
+  font-size: 12px;
+}
+@media (max-width: 1100px) {
+  .marineBody .benchIndex.compact {
+    display: none;
+  }
+}
+@media (max-width: 540px) {
+  .benchTitle.intro .marineEntry {
+    float: none;
+    margin: 0 0 8px;
+  }
+  .vesselTabs a {
+    font-size: 11px;
+    flex-direction: column;
+    text-align: center;
+  }
+  .shipStudy {
+    padding: 12px 9px;
+  }
+  .shipStudy table,
+  .shipStudy a,
+  .shipStudy thead th {
+    font-size: 10.5px;
+  }
+  .shipStudy svg {
+    display: none;
+  }
+}
+.vesselModes,
+.vesselTools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.vesselModes {
+  padding: 6px 10px;
+  background: #1a1e24;
+  border-bottom: 1px solid var(--stroke);
+}
+.vesselModes button,
+.vesselTools button {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 5px;
+  height: 27px;
+  font-size: 12px;
+  padding: 0 10px;
+  color: #b0bdcc;
+  gap: 5px;
+}
+.vesselModes button:hover,
+.vesselTools button:hover {
+  color: white;
+}
+.vesselModes button[aria-pressed="true"] {
+  color: #f8fafb;
+  background: #364253;
+}
+.vesselView {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 5/3;
+  max-height: 58dvh;
+  display: grid;
+  place-items: center;
+  color: #afc0d0;
+  background: radial-gradient(
+    ellipse at 47% 53%,
+    #29445b 0%,
+    #172932 54%,
+    #101720 85%
+  );
+}
+.vesselView canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.vesselHint {
+  position: absolute;
+  bottom: 8px;
+  font: 10px var(--mono);
+  pointer-events: none;
+  color: #a5b6c9;
+}
+.vesselTools {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+.vesselTools button {
+  background: #0a101bc2;
+  border: 1px solid #424b5c;
+  padding-inline: 7px;
+  font-size: 11px;
+}
+.vesselTools svg,
+.vesselModes svg {
+  width: 15px;
+  height: 15px;
+}
+
+@media (max-width: 780px) {
+  .vesselHint {
+    display: none;
+  }
+  .marineBody .benchMain,
+  .marineBody .benchSide {
+    display: contents;
+  }
+  .marineBody .benchPage {
+    gap: 14px;
+  }
+  .marineBody .benchPage > .benchSide > section {
+    order: 4;
+  }
+  .marineBody .benchPage > .benchSide > .benchControls {
+    order: 1;
+  }
+  .marineBody .shipStudy {
+    order: 2;
+  }
+  .marineBody .benchMain > .tracePlot {
+    order: 3;
+  }
+}
