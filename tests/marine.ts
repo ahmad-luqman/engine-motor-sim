@@ -126,7 +126,10 @@ await withChrome(async (browser, base) => {
   await button("3D model");
   await cutaway.waitFor();
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await button("Share experiment");
   await button("Copy link");
+  await page.getByText("Link copied", { exact: true }).waitFor();
+  await page.keyboard.press("Escape");
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   assert.equal(copied, page.url());
   const snapshot = decodeLab(new URL(copied).hash);

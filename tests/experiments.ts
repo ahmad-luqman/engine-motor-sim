@@ -441,6 +441,10 @@ await withChrome(async (browser, base) => {
   await page.locator(".validation").waitFor();
   assert.equal(await page.locator(".mapPlot circle").count(), 5);
   assert.match(await text(".sampleTable"), /Synthetic A · 25 °C, 101 kPa/);
+  await button("Learn").click();
+  await button("Return to Operating map").click();
+  await page.locator(".validation").waitFor();
+  assert.match(await text(".sampleTable"), /Synthetic A · 25 °C, 101 kPa/);
   const fit = JSON.parse(
     await download(() => button("Comparison JSON").click()),
   );

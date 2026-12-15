@@ -28,9 +28,7 @@ await withChrome(async (browser, base) => {
       location.hash = "#lab/" + id;
     }, id);
   const active = (id: string) =>
-    page
-      .locator('.benchIndex a[aria-current="page"][href^="#lab/' + id + '"]')
-      .waitFor();
+    page.locator('.benchPage[data-bench="' + id + '"] .schematic').waitFor();
   await page.goto(base + "#i4?v=1&d=1");
   await page.getByTitle("Select machine").click();
   await page.getByLabel("Search machines").fill("centrifugal pump");
@@ -57,7 +55,7 @@ await withChrome(async (browser, base) => {
     benches.map((b) => ["#lab/" + b.id, b.name, b.question]).sort(),
   );
   assert.deepEqual(loaded, [], "search index needs no solver");
-  await page.getByLabel("Search benches").fill("submersible");
+  await page.getByLabel("Search experiments").fill("submersible");
   await page.locator('a[href="#lab/research-submersible"]').waitFor();
   assert.deepEqual(loaded, []);
   await visit("centrifugal-pump");

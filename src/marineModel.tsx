@@ -59,7 +59,8 @@ function mount(canvas: HTMLCanvasElement, id: string) {
     const prev = homeDistance;
     camera.aspect = w / h;
     homeDistance =
-      Math.max(rig.width / camera.aspect, isSub ? 4.8 : 4.9) /
+      // Wide workspaces need headroom for the submersible's mast.
+      Math.max(rig.width / camera.aspect, isSub ? 5.35 : 4.9) /
       (2 * Math.tan((camera.fov * Math.PI) / 360));
     renderer.setPixelRatio(Math.min(2, Math.max(1.25, devicePixelRatio)));
     renderer.setSize(w, h, false);

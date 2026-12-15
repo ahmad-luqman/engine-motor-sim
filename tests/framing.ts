@@ -21,7 +21,8 @@ await withChrome(async (browser, base) => {
     );
   });
   // Start paused so the first camera measurement has no live frames queued.
-  await page.goto(base + "#i4?v=1&d=1");
+  await page.goto(base + "#i4");
+  await page.getByTitle("Pause", { exact: true }).press("Enter");
   await page.getByTitle("Play", { exact: true }).waitFor();
   const capture = () =>
     page.evaluate(async () => {

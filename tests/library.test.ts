@@ -16,9 +16,15 @@ test("every machine and bench has one searchable entry in its own family", () =>
     all.map((item) => item.id),
   );
   for (const item of all) {
-    const family = "family" in item ? item.family : item.group;
+    const original = "family" in item ? item.family : item.group;
+    const family =
+      original === "Electric"
+        ? "Motors and drives"
+        : original === "External heat"
+          ? "Heat engines and cycles"
+          : original;
     assert.ok(library.families.includes(family));
-    for (const query of [item.id, item.name, family])
+    for (const query of [item.id, item.name, family, original])
       assert.ok(ids(query).includes(item.id), item.id + " via " + query);
   }
 });

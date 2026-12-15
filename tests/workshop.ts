@@ -53,6 +53,10 @@ await withChrome(async (browser, base) => {
     await page.goto(base + encodeLab(b, benchDefaults(b)));
     await page.locator(".schematic > svg").waitFor();
     assert.equal(await text(".benchTitle h1"), b.name);
+    assert.ok(
+      await page.locator(".schematic").evaluate((el) => el.clientHeight > 200),
+      b.id + " diagram has room above the plots",
+    );
     assert.equal(await page.locator("canvas").count(), 0);
     // A shared link opens paused, so the drawing is reproducible.
     assert.equal(await page.getByTitle("Play animation").count(), 1);
@@ -103,9 +107,9 @@ await withChrome(async (browser, base) => {
   await page.goto(base + "#lab");
   await page.locator(".benchIndex a").first().waitFor();
   assert.equal(await page.locator(".benchIndex a").count(), benches.length);
-  await page.getByLabel("Search benches").fill("centrifugal");
+  await page.getByLabel("Search experiments").fill("centrifugal");
   assert.equal(await page.locator(".benchIndex a").count(), 1);
-  await page.getByLabel("Search benches").fill("");
+  await page.getByLabel("Search experiments").fill("");
   await check("index");
 
   for (const b of benches) await visit(b);
@@ -152,12 +156,21 @@ await withChrome(async (browser, base) => {
 
   // The embed button copies an iframe for the current settings.
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.getByRole("button", { name: "Share experiment" }).click();
   await page.getByRole("button", { name: "Embed", exact: true }).click();
+  await page.getByText("Embed code copied", { exact: true }).waitFor();
   assert.equal(await text(".benchActions [role=status]"), "Embed code copied");
   const frame = await page.evaluate(() => navigator.clipboard.readText());
-  assert.match(
-    frame,
-    /^<iframe src="[^"]+#lab\/centrifugal-pump\?v=1&[^"]*speed=700[^"]*&embed=1" title="Centrifugal pump"/,
+  const embed = await page.evaluate((markup) => {
+    const template = document.createElement("template");
+    template.innerHTML = markup;
+    const iframe = template.content.querySelector("iframe")!;
+    return { title: iframe.title, hash: new URL(iframe.src).hash };
+  }, frame);
+  assert.equal(embed.title, "Centrifugal pump");
+  assert.equal(
+    embed.hash,
+    encodeLab(pump, { ...benchDefaults(pump), speed: 700 }, true),
   );
 
   // Embedding drops the header and the index.
@@ -178,10 +191,13 @@ await withChrome(async (browser, base) => {
   await page.goto(base + "#i4");
   await page.locator("canvas").waitFor();
   await page.getByRole("button", { name: "Experiments", exact: true }).click();
-  await page.getByRole("link", { name: /Workshop/ }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Workshop", exact: true })
+    .click();
   await page.locator(".benchIndex a").first().waitFor();
-  assert.equal(await page.locator("canvas").count(), 0);
-  await page.locator(".benchIndex a").first().click();
+  assert.equal(await page.locator(".benchIndex a").count(), benches.length);
+  await page.locator('.benchIndex a[href="#lab/centrifugal-pump"]').click();
   await page.locator(".schematic > svg").waitFor();
   if (pump.related) {
     await page.getByRole("link", { name: /on the 3D bench/ }).click();
@@ -190,7 +206,12 @@ await withChrome(async (browser, base) => {
     await page.goBack();
     await page.locator(".schematic > svg").waitFor();
   }
+  await page.getByRole("button", { name: "Analysis", exact: true }).click();
+  await page.locator(".tracePlot").first().waitFor();
   await page.getByRole("button", { name: "Simulator", exact: true }).click();
+  await page.locator(".schematic > svg").waitFor();
+  assert.equal(await text(".benchTitle h1"), pump.name);
+  await page.goBack();
   await page.locator("canvas").waitFor();
   assert.equal(await page.locator(".workshopBody").count(), 0);
   await check("return to the simulator");

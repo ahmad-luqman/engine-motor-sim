@@ -174,7 +174,7 @@ await withChrome(async (browser, base) => {
   await page.locator("input[type=number]").fill("90");
   await page.keyboard.press("Enter");
   assert.equal(await page.locator("#throttle").inputValue(), "90");
-  await nav("Dyno");
+  await nav("Analysis");
   await page.locator('[aria-label="Compare saved setup"]').selectOption("0");
   assert.match(await text(".legend"), /Reference/);
   const [file] = await Promise.all([
@@ -237,7 +237,9 @@ await withChrome(async (browser, base) => {
   await click(".machine");
   const search = page.getByRole("searchbox", { name: "Search machines" });
   await search.fill("steam engine");
-  assert.equal(await page.locator(".choices button").count(), 5);
+  // The governor lesson mentions a steam engine in its question.
+  assert.equal(await page.locator(".choices button").count(), 6);
+  await page.locator('[data-machine="governor-mill-load"]').waitFor();
   await search.fill("rocket");
   assert.equal(await page.locator(".choices button").count(), 3);
   await search.fill("no such machine");
@@ -388,7 +390,7 @@ await withChrome(async (browser, base) => {
       } else await title("Close");
       await nav("Learn");
       await check();
-      await nav("Dyno");
+      await nav("Analysis");
       await check();
       await nav("Simulator");
     }
@@ -421,7 +423,7 @@ await withChrome(async (browser, base) => {
         await page.locator(".samples button").nth(1).click();
         assert.match(await text(".liveProbe"), /Stainless/);
       } else {
-        await nav("Lab");
+        await nav("Analysis");
         await check();
         await nav("Learn");
         await check();
@@ -512,7 +514,7 @@ await withChrome(async (browser, base) => {
   await title("Part labels (L)");
   for (const width of [360, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 840 });
-    for (const name of ["Simulator", "Dyno", "Learn"]) {
+    for (const name of ["Simulator", "Analysis", "Learn"]) {
       await nav(name);
       await check();
       assert.ok(

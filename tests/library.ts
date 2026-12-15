@@ -34,7 +34,7 @@ await withChrome(async (browser, base) => {
       assert.equal(await selected.getAttribute("data-machine"), current);
       await page.waitForFunction(() => {
         const area = document
-          .querySelector(".choices")!
+          .querySelector(".libraryResults")!
           .getBoundingClientRect();
         const item = document
           .querySelector(".choices [aria-current]")!
@@ -172,8 +172,9 @@ await withChrome(async (browser, base) => {
 
   // The Workshop index offers the same chooser and custom engine builder.
   await page.goto(base + "#lab");
-  await open();
-  await option("Build engine");
+  await page.getByRole("button", { name: "Machines", exact: true }).click();
+  assert.equal(await page.locator("[data-machine]").count(), all.length);
+  await page.getByRole("button", { name: "Build engine" }).click();
   await page.locator(".builder select").first().selectOption("V");
   await page.locator(".builder select").nth(2).selectOption("10");
   await page.getByLabel("Bore (mm)").fill("95");
