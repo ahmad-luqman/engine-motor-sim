@@ -1,4 +1,11 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   ArrowUpRight,
   Box,
@@ -6,6 +13,7 @@ import {
   Code,
   Download,
   FlaskConical,
+  LayoutGrid,
   Link2,
   Pause,
   Play,
@@ -13,6 +21,13 @@ import {
   X as Fail,
 } from "lucide-react";
 import { getMachine } from "./sim/catalog";
+import { clamp } from "./sim/common";
+import { encodeExperiment, preset } from "./sim/experiment";
+import {
+  benchDestination,
+  type BenchEntry,
+  type LibraryView,
+} from "./sim/library";
 import benches from "virtual:workshop-catalog";
 import {
   encodeLab,
@@ -20,7 +35,7 @@ import {
   resolveLab,
   type LabLink,
 } from "./sim/workshop/codec";
-import { isLabLink, labPrefix } from "./sim/workshop/link";
+import { has3DModel, isLabLink, labPrefix } from "./sim/workshop/link";
 import { plotTable } from "./sim/workshop/report";
 import {
   benchDefaults,
@@ -33,7 +48,7 @@ import {
   type Tone,
   type Vec,
 } from "./sim/workshop/types";
-import { Adjustment, csv, fmt } from "./widgets";
+import { Adjustment, csv, fmt, MachineDialog } from "./widgets";
 import { Range } from "./range";
 import { TracePlot } from "./tracePlot";
 import "./workshop.css";
@@ -159,7 +174,9 @@ function Schematic({
     let frame = 0,
       last = performance.now();
     const tick = (now: number) => {
-      const elapsed = Math.min(0.1, (now - last) / 1000);
+      // A frame can start before this effect mounts. Never feed a negative
+      // phase to diagrams that use it to index a stored time series.
+      const elapsed = clamp((now - last) / 1000, 0, 0.1);
       last = now;
       setPhase((v) => (v + elapsed / period) % 1);
       frame = requestAnimationFrame(tick);
@@ -173,7 +190,7 @@ function Schematic({
   );
   return (
     <section className="schematic">
-      {bench.family === "Marine" && (
+      {has3DModel(bench) && (
         <div className="vesselModes" role="group" aria-label="Vessel view">
           <button aria-pressed={!model} onClick={() => setModel(false)}>
             Diagram
@@ -306,12 +323,27 @@ function BenchPage({
     setCopied("");
     history.replaceState(null, "", currentLink(next));
   };
+  function changeView(value: boolean) {
+    setModel(value);
+    setCopied("");
+    history.replaceState(null, "", currentLink(p, value));
+  }
+  function openBench(target: BenchEntry, view: LibraryView) {
+    if (marine && target.family === "Marine") {
+      const next = view === "All" ? model : view === "3D";
+      if (target.id !== bench.id)
+        location.hash = marine.vesselLink(target.id, fleet, next);
+      else if (next !== model) changeView(next);
+    } else if (target.id !== bench.id) {
+      location.hash = benchDestination(target, view);
+    }
+  }
   const source = bench.sourceFor?.(p) ?? bench.source;
   const companion = benches.find((b) => b.id === bench.companion);
   const related = bench.related ? getMachine(bench.related) : undefined;
   const page = location.href.split("#")[0];
   return (
-    <>
+    <WorkshopLayout bench={bench} embed={link.embed} openBench={openBench}>
       {!link.embed && (
         <Index
           current={bench}
@@ -344,11 +376,7 @@ function BenchPage({
             p={p}
             paused={location.hash.includes("?")}
             model={model}
-            setModel={(value) => {
-              setModel(value);
-              setCopied("");
-              history.replaceState(null, "", currentLink(p, value));
-            }}
+            setModel={changeView}
           />
           {marine && !link.embed && (
             <marine.MarineComparison
@@ -475,7 +503,7 @@ function BenchPage({
           </section>
         </aside>
       </div>
-    </>
+    </WorkshopLayout>
   );
 }
 
@@ -597,12 +625,47 @@ export default function Workshop() {
       </div>
     );
   const { visit, link, error, marine } = state;
-  if (bench && link.embed)
-    return (
-      <div className="workshop embed" key={visit}>
-        <BenchPage bench={bench} link={link} marine={marine} />
+  if (bench)
+    return <BenchPage key={visit} bench={bench} link={link} marine={marine} />;
+  return (
+    <WorkshopLayout key={visit}>
+      {error && (
+        <div className="benchWarning" role="alert">
+          <TriangleAlert />
+          Unable to open this workshop link. {error}
+        </div>
+      )}
+      <div className="benchTitle intro">
+        <h1>Workshop</h1>
+        <a className="marineEntry" href="#lab/ship-diesel">
+          Explore the marine collection <ArrowUpRight />
+        </a>
+        <p>
+          Explore {benches.length} animated diagrams with live physics checks.
+          Use <b>Select machine</b> to browse every simulation, including the 3D
+          presets.
+        </p>
       </div>
-    );
+      <Index />
+    </WorkshopLayout>
+  );
+}
+
+function WorkshopLayout({
+  children,
+  bench,
+  embed,
+  openBench = (item, view) => {
+    location.hash = benchDestination(item, view);
+  },
+}: {
+  children: ReactNode;
+  bench?: Bench;
+  embed?: boolean;
+  openBench?: (item: BenchEntry, view: LibraryView) => void;
+}) {
+  const [selecting, select] = useState(false);
+  if (embed) return <div className="workshop embed">{children}</div>;
   return (
     <div className="app workshop">
       <header>
@@ -623,39 +686,37 @@ export default function Workshop() {
             Workshop
           </button>
         </nav>
-        <div className="actions" />
+        <div className="actions">
+          <button
+            className="machinePicker"
+            onClick={() => select(true)}
+            title="Select machine"
+            aria-haspopup="dialog"
+          >
+            <LayoutGrid /> Select machine
+          </button>
+        </div>
       </header>
       <div
         className={
           "workshopBody" + (bench?.family === "Marine" ? " marineBody" : "")
         }
-        key={visit}
       >
-        {error && (
-          <div className="benchWarning" role="alert">
-            <TriangleAlert />
-            Unable to open this workshop link. {error}
-          </div>
-        )}
-        {bench ? (
-          <BenchPage bench={bench} link={link} marine={marine} />
-        ) : (
-          <>
-            <div className="benchTitle intro">
-              <h1>Workshop</h1>
-              <a className="marineEntry" href="#lab/ship-diesel">
-                Explore the marine collection <ArrowUpRight />
-              </a>
-              <p>
-                {benches.length} bench experiments beyond the 3D presets. Each
-                one runs a small model, draws a moving cross-section and checks
-                its own physics as you change the controls.
-              </p>
-            </div>
-            <Index />
-          </>
-        )}
+        {children}
       </div>
+      {selecting && (
+        <MachineDialog
+          current={bench?.id}
+          base={getMachine("i4")}
+          close={() => select(false)}
+          choose={(machine, params) => {
+            location.hash = params
+              ? encodeExperiment(preset(machine, params))
+              : "#" + machine.id;
+          }}
+          openBench={openBench}
+        />
+      )}
     </div>
   );
 }

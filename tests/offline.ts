@@ -126,6 +126,11 @@ try {
       .getByRole("heading", { name: "Supercritical CO₂ cycle" })
       .waitFor();
     assert.match(await page.locator(".benchReadings").innerText(), /32\.73 %/);
+    await page.getByTitle("Select machine").click();
+    const search = page.getByLabel("Search machines");
+    await search.fill("submarine");
+    await search.press("Enter");
+    await page.locator(".vesselView canvas").waitFor();
     await page.goto(base + "#lab/research-submersible?v=1");
     await page.getByRole("button", { name: "3D model" }).click();
     await page.locator(".vesselView canvas").waitFor();

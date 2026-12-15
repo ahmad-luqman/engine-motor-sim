@@ -551,3 +551,15 @@
 .workshopLoading a {
   color: var(--hot);
 }
+@media (max-width: 410px) {
+  .workshop header .actions .machinePicker {
+    margin-left: 0;
+    font-size: 12px;
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 340px) {
+  .workshop header .actions .machinePicker svg {
+    display: none;
+  }
+}

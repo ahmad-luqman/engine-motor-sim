@@ -1,5 +1,5 @@
 import { numeric } from "../setup";
-import { isLabLink, labPrefix } from "./link";
+import { has3DModel, isLabLink, labPrefix } from "./link";
 import { validateBench } from "./report";
 import { benchDefaults, type Bench, type Params } from "./types";
 
@@ -62,7 +62,7 @@ export function resolveLab(
       if (key === "embed") {
         if (value !== "1") throw Error("Use embed=1.");
         embed = true;
-      } else if (bench.family === "Marine" && key === "view") {
+      } else if (has3DModel(bench) && key === "view") {
         if (value !== "3d") throw Error("Use view=3d.");
         model = true;
       } else if (bench.family === "Marine" && key.startsWith("fleet.")) {

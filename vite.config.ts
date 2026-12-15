@@ -5,8 +5,8 @@ import { defineConfig, type Plugin } from "vite";
 import { benchGroups } from "./src/sim/workshop";
 import type { BenchSummary } from "./src/sim/workshop/types";
 
-// Keep the search index in the Workshop chunk. A solver update automatically
-// regenerates the metadata in development and for production builds.
+// The lazy picker and Workshop share this metadata without importing solvers.
+// A solver update regenerates it in development and for production builds.
 function workshopCatalog(): Plugin {
   const module = "virtual:workshop-catalog";
   return {

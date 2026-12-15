@@ -341,8 +341,8 @@ export function ExperimentMenu({
       <a className="mission" href={labPrefix}>
         <FlaskConical />
         <span>
-          <b>Workshop</b>Try bench experiments beyond the 3D presets, from pumps
-          and linkages to drives and power cycles.
+          <b>Workshop</b>Browse experiments by question and explore animated
+          diagrams with live physics checks.
         </span>
         <ArrowUpRight />
       </a>
