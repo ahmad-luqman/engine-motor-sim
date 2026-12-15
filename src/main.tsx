@@ -2,6 +2,7 @@ import type { ShaftReading } from "./readingGuide";
 import { Range } from "./range";
 import { createRoot } from "react-dom/client";
 import {
+  Activity,
   lazy,
   Suspense,
   useEffect,
@@ -12,12 +13,7 @@ import {
 } from "react";
 import { isLabLink } from "./sim/workshop/link";
 import {
-  BookOpen,
   Box,
-  ChartSpline,
-  FolderOpen,
-  Download,
-  Upload,
   Volume2,
   VolumeX,
   ChevronDown,
@@ -33,14 +29,10 @@ import {
   StepForward,
   Layers,
   Boxes,
-  Trash2,
   X,
   Camera,
-  Check,
   Mouse,
   Keyboard,
-  FlaskConical,
-  Link2,
 } from "lucide-react";
 import "@fontsource-variable/inter";
 import "@fontsource-variable/jetbrains-mono";
@@ -57,7 +49,6 @@ import type { View } from "./scene/parts";
 import {
   defaultRate,
   getMachine,
-  defaults,
   aviation,
   space,
   steamEngine,
@@ -68,28 +59,28 @@ import {
   type Params,
 } from "./sim/catalog";
 import { initial, advance, sweep, retune, scrub, holdSpeed } from "./sim/bench";
-import {
-  MachineDialog,
-  MachineIcon,
-  Modal,
-  Parameters,
-  Telemetry,
-} from "./widgets";
+import { MachineIcon, Modal, Parameters, Telemetry } from "./widgets";
 import { concept } from "./spaceData";
 import { SpaceIntro, SpaceLab, SpaceLearn } from "./spaceLab";
 import { stageForPart } from "./steamData";
 import { SteamIntro, SteamLab } from "./steamLab";
 import { benchDestination } from "./sim/library";
+import {
+  guides,
+  isAnalysis,
+  startGuide,
+  type MachineTool,
+  type OpenTool,
+} from "./sim/activities";
+import { historyView, useWorkspaceView, WorkspaceHeader } from "./navigation";
 import { Sound } from "./audio";
 import { Recorder, type RecordPoint } from "./sim/recorder";
 import { History, Dyno, Learn, Readings, partInfo } from "./pages";
 import {
-  parseSaved,
   preset,
   encodeExperiment,
   decodeExperiment,
   type Experiment,
-  type SavedExperiment as Setup,
 } from "./sim/experiment";
 import { views, periodDegrees, experiments } from "./sim/registry";
 import {
@@ -97,7 +88,7 @@ import {
   pairFor,
   readLocation,
   snapshotExperiment,
-  ExperimentMenu,
+  CompareCuts,
   ShareExperiment,
   ShaftControl,
 } from "./experimentControls";
@@ -110,17 +101,9 @@ import { BalancePanel, BalancePlot } from "./balanceLab";
 import { balance } from "./sim/balance";
 import { companionFrame, firingComparison } from "./sim/firing";
 import { FiringPanel, FiringPlot } from "./firingLab";
-const storage = "torquelab.setups.1";
-function readSaved(): Setup[] {
-  try {
-    const items: Setup[] = JSON.parse(localStorage.getItem(storage) || "[]");
-    return items.map(parseSaved).filter((v): v is Setup => !!v);
-  } catch {
-    return [];
-  }
-}
-const pages = ["Simulator", "Dyno", "Learn"];
-function App() {
+import { savedLink, SetupsDialog, useSetups } from "./setups";
+const Library = lazy(() => import("./library"));
+function App({ initialDialog }: { initialDialog?: MachineTool }) {
   const [startup] = useState(readLocation);
   const [m, setMachine] = useState(() =>
     getMachine(activeRun(startup.experiment).id),
@@ -138,8 +121,11 @@ function App() {
   const [reading, setReading] = useState<ShaftReading>();
   const [fragment, freezeLink] = useState("");
   const [instance, refresh] = useState(0);
-  const [page, setPage] = useState(0),
-    [modal, show] = useState(startup.error ? "Invalid experiment" : ""),
+  const activity = pair ? guides.firing.name : lab && guides[lab].name;
+  const [page, setPage] = useWorkspaceView(m.name, activity),
+    [modal, show] = useState<string>(
+      startup.error ? "Invalid experiment" : (initialDialog ?? ""),
+    ),
     [play, setPlay] = useState(!location.hash.includes("?") && !startup.error),
     [rate, setRate] = useState(() => defaultRate(m)),
     [audio, toggle] = useState(false);
@@ -152,9 +138,9 @@ function App() {
     [part, setPart] = useState(""),
     [unit, setUnit] = useState<number>(),
     [view, setView] = useState<View>(startup.experiment.view);
-  const [saved, setSaved] = useState(readSaved),
-    [name, setName] = useState(""),
-    [error, warn] = useState(startup.error),
+  const setups = useSetups();
+  const { saved } = setups;
+  const [error, warn] = useState(startup.error),
     [renderError, fail] = useState(false);
   const [f, update] = useState(() => initial(m, p, startup.experiment)),
     frame = useRef(f);
@@ -181,7 +167,7 @@ function App() {
     // On small screens the controls sit below the model. Starting a
     // lesson from there must reveal its heading, not the old scroll offset.
     window.scrollTo(0, 0);
-    work.current?.querySelector(".page")?.scrollTo(0, 0);
+    work.current?.querySelector(".page:not(.trialPage)")?.scrollTo(0, 0);
   }, [page, instance]);
   const canvas = useRef<HTMLCanvasElement>(null),
     layer = useRef<HTMLDivElement>(null),
@@ -214,7 +200,8 @@ function App() {
     [lab, m, p, f.heldRpm, weights],
   );
   const trial = lab === "road" || lab === "map";
-  const separate = trial && !page;
+  const simulator = page === "Simulator";
+  const separate = trial && simulator;
   const currentExperiment = (state: typeof f): Experiment => ({
     ...snapshotExperiment(m, p, state, view, mode, pair),
     lab,
@@ -275,26 +262,28 @@ function App() {
     togglePanel(false);
     openLight(false);
     expand(false);
+    setPage(historyView());
     if (shared) {
       setPlay(false);
-      setPage(0);
       toggle(false);
       sound.current?.mute();
     }
   }
   function rememberExperiment() {
     const current = encodeExperiment(currentExperiment(frame.current));
-    if (current !== location.hash) history.replaceState(null, "", current);
+    if (current !== location.hash)
+      history.replaceState(history.state, "", current);
   }
   function navigate(e: Experiment, hash = encodeExperiment(e)) {
     // Going back from a point or overlay should restore the actual trial
     // that led there, including an edited cursor or vehicle plan.
-    if (lab && hash !== location.hash) rememberExperiment();
+    rememberExperiment();
     if (hash !== location.hash) history.pushState(null, "", hash);
+    else setPage("Simulator");
     load(e, hash.includes("?"));
   }
-  function choose(item: Machine, q = defaults(item)) {
-    navigate(preset(item, q), "#" + item.id);
+  function choose(item: Machine) {
+    navigate(preset(item), "#" + item.id);
   }
   function hold(rpm?: number) {
     frame.current = holdSpeed(m, p, frame.current, rpm);
@@ -374,7 +363,6 @@ function App() {
         show("Invalid experiment");
         return;
       }
-      setPage(0);
       load(result.experiment, location.hash.includes("?"));
     };
     window.addEventListener("hashchange", restore);
@@ -383,41 +371,8 @@ function App() {
   const save = () => {
     freezeLink("");
     warn("");
-    setName(m.name + " #" + (saved.length + 1));
     show("Save setup");
   };
-  const store = (items: Setup[]) => {
-    try {
-      localStorage.setItem(storage, JSON.stringify(items));
-      setSaved(items);
-      return true;
-    } catch {
-      warn("Browser storage unavailable.");
-      return false;
-    }
-  };
-  function exportSetup(s: Setup) {
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(
-      new Blob([JSON.stringify(s, null, 2)], { type: "application/json" }),
-    );
-    a.download = s.id + ".json";
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  }
-  async function importSetup(file: File) {
-    warn("");
-    try {
-      if (file.size > 32768) throw Error();
-      const setup = parseSaved(JSON.parse(await file.text()));
-      if (!setup) throw Error();
-      store([...saved, setup]);
-    } catch {
-      warn(
-        "This file is not a valid TorqueLab setup. Check the machine, parameter ranges and firing order.",
-      );
-    }
-  }
   function reset() {
     partner.current = undefined;
     frame.current = initial(m, p, {
@@ -577,7 +532,7 @@ function App() {
       if (play)
         frame.current = advance(m, runningParams, frame.current, dt, rate);
       recorder.current.add(frame.current, p);
-      if (!page) paint(play);
+      if (simulator) paint(play);
       if (t - report > 65) {
         report = t;
         if (play) update(frame.current);
@@ -585,7 +540,10 @@ function App() {
           m,
           p,
           frame.current.r,
-          (play || (!!pair && !page)) && audio && !space(m) && !document.hidden,
+          (play || (!!pair && simulator)) &&
+            audio &&
+            !space(m) &&
+            !document.hidden,
           frame.current.angle,
         );
       }
@@ -649,89 +607,61 @@ function App() {
                 : "Helium  ·  " + p.charge + " bar";
   const shared = { m, p, f, curve };
   const sciencePage = () => {
+    close();
     expand(false);
-    setPage(1);
+    setPage("Analysis");
   };
   const lesson = () => {
     expand(false);
-    setPage(2);
+    setPage("Learn");
   };
   return (
     <div className={"app " + (full ? "expanded" : "")}>
-      <header>
-        <div className="logo">
-          <img src={import.meta.env.BASE_URL + "mark.svg"} alt="" />
-          TorqueLab
-        </div>
-        <nav>
-          {pages.map((v, i) => {
-            const Icon = [Box, ChartSpline, BookOpen][i];
-            return (
-              <button
-                key={v}
-                className={page === i && !separate ? "active" : ""}
-                onClick={() => (!i && trial ? exitExperiment() : setPage(i))}
-              >
-                <Icon />
-                {space(m) && i === 1 ? "Lab" : v}
-              </button>
-            );
-          })}
-          <button
-            className={separate ? "active" : ""}
-            onClick={() => show("Experiments")}
-          >
-            <FlaskConical />
-            Experiments
-          </button>
-        </nav>
-        <div className="actions">
-          <button
-            disabled={space(m) || separate}
-            title={
-              separate
-                ? "Sound unavailable during a batch experiment"
-                : space(m)
-                  ? "Vacuum · no external sound"
-                  : audio
-                    ? "Mute sound"
-                    : "Enable sound"
-            }
-            className={audio && !space(m) ? "on" : ""}
-            onClick={listen}
-          >
-            {audio && !space(m) ? <Volume2 /> : <VolumeX />}
-          </button>
-          <button
-            className="shortcuts"
-            title="Keyboard shortcuts"
-            onClick={() => show("Keyboard shortcuts")}
-          >
-            <Keyboard />
-          </button>
-          <button
-            title="Share experiment"
-            aria-label="Share experiment"
-            onClick={share}
-          >
-            <Link2 />
-          </button>
-          <button
-            aria-label="My setups"
-            className="saved"
-            onClick={() => {
-              warn("");
-              show("Saved setups");
-            }}
-          >
-            <FolderOpen />
-            <span>My setups</span>
-          </button>
-        </div>
-      </header>
+      <WorkspaceHeader
+        page={page}
+        change={(next) => {
+          if (next === "Simulator" && activity) exitExperiment();
+          else setPage(next);
+        }}
+        activity={activity}
+        resume={() => setPage("Simulator")}
+        open={show}
+        share={share}
+        setups={() => {
+          freezeLink("");
+          warn("");
+          show("Saved setups");
+        }}
+      >
+        <button
+          disabled={space(m) || separate}
+          title={
+            separate
+              ? "Sound unavailable during a batch experiment"
+              : space(m)
+                ? "Vacuum · no external sound"
+                : audio
+                  ? "Mute sound"
+                  : "Enable sound"
+          }
+          className={audio && !space(m) ? "on" : ""}
+          onClick={listen}
+        >
+          {audio && !space(m) ? <Volume2 /> : <VolumeX />}
+        </button>
+        <button
+          className="shortcuts"
+          title="Keyboard shortcuts"
+          onClick={() => show("Keyboard shortcuts")}
+        >
+          <Keyboard />
+        </button>
+      </WorkspaceHeader>
       <main>
         <div className={separate ? "work trialWorkspace" : "work"} ref={work}>
-          <div className={"stageArea " + (page || separate ? "hidden" : "")}>
+          <div
+            className={"stageArea " + (!simulator || separate ? "hidden" : "")}
+          >
             <div
               className={
                 space(m)
@@ -979,8 +909,8 @@ function App() {
           </div>
           <button
             className="machine"
-            onClick={() => show("Select machine")}
-            title="Select machine"
+            onClick={() => show("Machines")}
+            title="Change machine"
             aria-haspopup="dialog"
           >
             <div>
@@ -992,61 +922,76 @@ function App() {
             </span>
             <ChevronDown />
           </button>
-          {separate && lab === "map" ? (
-            <MapLab
-              key={instance}
-              input={experiment}
-              change={(values) =>
-                setSelection((old) => ({ ...old, ...values }))
-              }
-              share={share}
-              exit={exitExperiment}
-              open={(e) => navigate(e)}
-            />
-          ) : separate ? (
-            <RoadLab
-              key={instance}
-              input={experiment}
-              update={setRoad}
-              pin={pin}
-              map={() => navigate({ ...experiment, lab: "map" })}
-              set={setParams}
-              share={share}
-              exit={exitExperiment}
-            />
-          ) : !page && drive ? (
-            <DrivePlot key={instance} e={experiment} rows={drive} hold={hold} />
-          ) : !page && reactions ? (
-            <BalancePlot
-              key={instance}
-              data={reactions}
-              e={experiment}
-              select={step}
-            />
-          ) : page === 0 && comparison ? (
-            <FiringPlot
-              key={instance}
-              data={comparison}
-              e={experiment}
-              select={step}
-              switchRun={switchRun}
-              toggleDual={() =>
-                setPair((run) =>
-                  run ? { ...run, dual: run.dual ? undefined : 1 } : run,
-                )
-              }
-            />
-          ) : page === 0 ? (
-            <Telemetry
-              history={() => {
-                capture(recorder.current.rows.slice());
-                show("Run history");
-              }}
-              {...shared}
-              open={explain}
-            />
+          {/* A short visit to Analysis or Learn should keep the plot selection,
+              imported measurements and unfinished edits. Hidden activities
+              suspend effects such as playback and calculation workers. */}
+          {activity && (
+            <Activity mode={simulator ? "visible" : "hidden"}>
+              {lab === "map" ? (
+                <MapLab
+                  key={instance}
+                  input={experiment}
+                  change={(values) =>
+                    setSelection((old) => ({ ...old, ...values }))
+                  }
+                  share={share}
+                  exit={exitExperiment}
+                  open={(e) => navigate(e)}
+                />
+              ) : lab === "road" ? (
+                <RoadLab
+                  key={instance}
+                  input={experiment}
+                  update={setRoad}
+                  pin={pin}
+                  map={() => navigate({ ...experiment, lab: "map" })}
+                  set={setParams}
+                  share={share}
+                  exit={exitExperiment}
+                />
+              ) : drive ? (
+                <DrivePlot
+                  key={instance}
+                  e={experiment}
+                  rows={drive}
+                  hold={hold}
+                />
+              ) : reactions ? (
+                <BalancePlot
+                  key={instance}
+                  data={reactions}
+                  e={experiment}
+                  select={step}
+                />
+              ) : comparison ? (
+                <FiringPlot
+                  key={instance}
+                  data={comparison}
+                  e={experiment}
+                  select={step}
+                  switchRun={switchRun}
+                  toggleDual={() =>
+                    setPair((run) =>
+                      run ? { ...run, dual: run.dual ? undefined : 1 } : run,
+                    )
+                  }
+                />
+              ) : null}
+            </Activity>
+          )}
+          {simulator ? (
+            !activity && (
+              <Telemetry
+                history={() => {
+                  capture(recorder.current.rows.slice());
+                  show("Run history");
+                }}
+                {...shared}
+                open={explain}
+              />
+            )
           ) : space(m) ? (
-            page === 1 ? (
+            page === "Analysis" ? (
               <SpaceLab
                 key={m.id}
                 {...shared}
@@ -1058,24 +1003,21 @@ function App() {
               <SpaceLearn
                 key={m.id}
                 {...shared}
-                choose={(item) => {
-                  choose(item);
-                  setPage(0);
-                }}
+                choose={choose}
                 lab={sciencePage}
               />
             )
-          ) : page === 1 ? (
+          ) : page === "Analysis" ? (
             <Dyno {...shared} saved={saved} save={save} />
           ) : (
             <Learn
               {...shared}
               select={step}
-              close={() => (trial ? exitExperiment() : setPage(0))}
+              close={() => (trial ? exitExperiment() : setPage("Simulator"))}
             />
           )}
         </div>
-        {separate ? null : !page && drive ? (
+        {separate ? null : simulator && drive ? (
           <DrivePanel
             key={instance}
             m={m}
@@ -1097,7 +1039,7 @@ function App() {
             }
             exit={exitExperiment}
           />
-        ) : !page && reactions ? (
+        ) : simulator && reactions ? (
           <BalancePanel
             key={instance}
             m={m}
@@ -1111,7 +1053,7 @@ function App() {
             share={share}
             exit={exitExperiment}
           />
-        ) : !page && comparison ? (
+        ) : simulator && comparison ? (
           <FiringPanel
             key={instance}
             result={f.r}
@@ -1186,226 +1128,183 @@ function App() {
           />
         )}
       </main>
-      {modal === "Select machine" && (
-        <MachineDialog
-          current={m.id}
-          base={m}
-          params={p}
-          close={close}
-          choose={choose}
-          openBench={(item, view) => {
-            // Changing to a bench unmounts App. Preserve edits for Back.
-            rememberExperiment();
-            location.hash = benchDestination(item, view);
-          }}
-        />
-      )}
-      {modal && modal !== "Select machine" && (
-        <Modal
-          title={modal}
-          close={close}
-          wide={
-            modal === "Run history" ||
-            modal === "Air gap field" ||
-            modal === "Steam cycle" ||
-            modal === "Gas flow analysis" ||
-            modal === "Compare materials" ||
-            modal === "Measurements"
+      {modal === "Machines" || modal === "Experiments" ? (
+        <Suspense
+          fallback={
+            <Modal title="Library" close={close}>
+              <div role="status">Loading…</div>
+            </Modal>
           }
         >
-          {modal === "Experiments" && (
-            <ExperimentMenu
-              m={m}
-              p={p}
-              frame={f}
-              saved={saved}
-              open={(e) => navigate(e)}
-              share={share}
-            />
-          )}
-          {modal === "Share experiment" && (
-            <ShareExperiment
-              fragment={fragment}
-              save={() => {
-                setName(m.name + " #" + (saved.length + 1));
-                show("Save setup");
-              }}
-            />
-          )}
-          {modal === "Invalid experiment" && (
-            <div>
-              Unable to open this link. Check the inputs below or select a
-              machine to continue.
-            </div>
-          )}
-          {modal === "Save setup" && (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (
-                  name.trim() &&
-                  store([
-                    ...saved,
-                    fragment
-                      ? {
-                          name: name.trim(),
-                          ...decodeExperiment(fragment).a,
-                          link: fragment,
-                        }
-                      : { name: name.trim(), p, id: m.id },
-                  ])
-                )
-                  show("Saved setups");
-              }}
-            >
-              <label>
-                Setup name
-                <input
-                  maxLength={50}
-                  required
-                  autoFocus
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                />
-              </label>
-              <button className="primary" disabled={!name.trim()}>
-                <Check />
-                Save locally
-              </button>
-            </form>
-          )}
-          {modal === "Saved setups" && (
-            <div className="savedList">
-              {!saved.length && (
+          <Library
+            initial={modal}
+            current={m}
+            params={p}
+            close={close}
+            choose={(item, params) => {
+              if (params) navigate(preset(item, params));
+              else if (item.id === m.id && !activity) {
+                close();
+                setPage("Simulator");
+              } else choose(item);
+            }}
+            openBench={(item, view) => {
+              rememberExperiment();
+              location.hash = benchDestination(item, view);
+            }}
+            openGuide={(id) =>
+              navigate(
+                startGuide(id, { machine: m, params: p, frame: frame.current }),
+              )
+            }
+            openTool={(name, target) => {
+              if (target.id !== m.id) navigate(preset(target));
+              if (isAnalysis(name)) sciencePage();
+              else show(name);
+            }}
+          />
+        </Suspense>
+      ) : modal === "Saved setups" || modal === "Save setup" ? (
+        <SetupsDialog
+          list={setups}
+          machine={m.name}
+          naming={modal === "Save setup"}
+          current={(name) =>
+            fragment
+              ? savedLink(name, fragment)
+              : activity
+                ? savedLink(
+                    name,
+                    encodeExperiment(currentExperiment(frame.current)),
+                  )
+                : { name, id: m.id, p }
+          }
+          load={(link) => {
+            if (isLabLink(link)) {
+              rememberExperiment();
+              location.hash = link;
+            } else navigate(decodeExperiment(link), link);
+          }}
+          close={close}
+        />
+      ) : (
+        modal && (
+          <Modal
+            title={modal}
+            close={close}
+            wide={
+              modal === "Run history" ||
+              modal === "Air gap field" ||
+              modal === "Steam cycle" ||
+              modal === "Gas flow analysis" ||
+              modal === "Compare materials" ||
+              modal === "Measurements"
+            }
+          >
+            {modal === "Compare your own cuts" && (
+              <CompareCuts
+                m={m}
+                p={p}
+                frame={f}
+                saved={saved}
+                open={(e) => navigate(e)}
+              />
+            )}
+            {modal === "Share experiment" && (
+              <ShareExperiment
+                fragment={fragment}
+                save={() => {
+                  show("Save setup");
+                }}
+              />
+            )}
+            {modal === "Invalid experiment" && (
+              <div>
+                Unable to open this link. Check the inputs below or select a
+                machine to continue.
+              </div>
+            )}
+            {modal === "Run history" && <History rows={snapshot} m={m} />}
+            {modal === "Gas flow analysis" && (
+              <FlowLab
+                {...shared}
+                start={
+                  m.kind === "rotary"
+                    ? (unit ?? 0) * 3 +
+                      (part.startsWith("Working gas ")
+                        ? "ABC".indexOf(part.slice(-1))
+                        : 0)
+                    : unit
+                }
+                inspect={(angle) => {
+                  setPage("Simulator");
+                  setMode(m.kind === "stirling" ? "Gas flow" : "Airflow");
+                  step(angle);
+                  pick("");
+                  close();
+                  canvas.current?.scrollIntoView({ block: "nearest" });
+                }}
+              />
+            )}
+            {modal === "Steam cycle" && (
+              <SteamLab
+                {...shared}
+                tune={setParams}
+                start={stageForPart(part)}
+                inspect={(angle, overlay = "Steam flow") => {
+                  setPage("Simulator");
+                  setMode(overlay);
+                  step(angle);
+                  pick("");
+                  close();
+                  canvas.current?.scrollIntoView({ block: "nearest" });
+                }}
+              />
+            )}
+            {modal === "Air gap field" && <FieldLab {...shared} />}
+            {modal === "Compare materials" && (
+              <Materials
+                {...shared}
+                apply={(material) => {
+                  setParams({ ...p, material });
+                  close();
+                }}
+              />
+            )}
+            {modal === "Measurements" && (
+              <Readings
+                {...shared}
+                focus={reading}
+                select={step}
+                close={close}
+              />
+            )}
+            {modal === "Keyboard shortcuts" && (
+              <div className="keys">
+                {[
+                  ["Space", "Pause or resume"],
+                  [".", "Advance shaft by 5°"],
+                  ["R", "Restart simulation"],
+                  ["L", "Toggle part labels"],
+                  ["Esc", "Exit focus mode"],
+                  ["/", "Search the library"],
+                  ["?", "Show shortcuts"],
+                ].map(([key, text]) => (
+                  <div key={key}>
+                    <kbd>{key}</kbd>
+                    {text}
+                  </div>
+                ))}
                 <p>
-                  Save your first setup to reload it here or compare it on the
-                  dyno.
+                  Drag the model to orbit. Scroll or pinch to zoom. Click a
+                  component to inspect it. The speed selector slows the
+                  displayed shaft while the bench and audio run at normal speed.
                 </p>
-              )}
-              {saved.map((s, i) => (
-                <div key={i}>
-                  <button
-                    onClick={() =>
-                      s.link
-                        ? navigate(decodeExperiment(s.link), s.link)
-                        : choose(getMachine(s.id), s.p)
-                    }
-                  >
-                    <MachineIcon m={getMachine(s.id)} />
-                    <span>
-                      {s.name}
-                      <small>
-                        {getMachine(s.id).name}
-                        {s.link && " · Experiment"}
-                      </small>
-                    </span>
-                  </button>
-                  <button
-                    title="Export setup JSON"
-                    onClick={() => exportSetup(s)}
-                  >
-                    <Download />
-                  </button>
-                  <button
-                    title="Delete setup"
-                    onClick={() => store(saved.filter((_, j) => j !== i))}
-                  >
-                    <Trash2 />
-                  </button>
-                </div>
-              ))}
-              <label className="import">
-                <Upload />
-                Import setup JSON
-                <input
-                  type="file"
-                  accept=".json"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) void importSetup(file);
-                    e.target.value = "";
-                  }}
-                />
-              </label>
-              <button className="primary" onClick={save}>
-                Save current setup
-              </button>
-            </div>
-          )}
-          {modal === "Run history" && <History rows={snapshot} m={m} />}
-          {modal === "Gas flow analysis" && (
-            <FlowLab
-              {...shared}
-              start={
-                m.kind === "rotary"
-                  ? (unit ?? 0) * 3 +
-                    (part.startsWith("Working gas ")
-                      ? "ABC".indexOf(part.slice(-1))
-                      : 0)
-                  : unit
-              }
-              inspect={(angle) => {
-                setPage(0);
-                setMode(m.kind === "stirling" ? "Gas flow" : "Airflow");
-                step(angle);
-                pick("");
-                close();
-                canvas.current?.scrollIntoView({ block: "nearest" });
-              }}
-            />
-          )}
-          {modal === "Steam cycle" && (
-            <SteamLab
-              {...shared}
-              tune={setParams}
-              start={stageForPart(part)}
-              inspect={(angle, overlay = "Steam flow") => {
-                setPage(0);
-                setMode(overlay);
-                step(angle);
-                pick("");
-                close();
-                canvas.current?.scrollIntoView({ block: "nearest" });
-              }}
-            />
-          )}
-          {modal === "Air gap field" && <FieldLab {...shared} />}
-          {modal === "Compare materials" && (
-            <Materials
-              {...shared}
-              apply={(material) => {
-                setParams({ ...p, material });
-                close();
-              }}
-            />
-          )}
-          {modal === "Measurements" && (
-            <Readings {...shared} focus={reading} select={step} close={close} />
-          )}
-          {modal === "Keyboard shortcuts" && (
-            <div className="keys">
-              {[
-                ["Space", "Pause or resume"],
-                [".", "Advance shaft by 5°"],
-                ["R", "Restart simulation"],
-                ["L", "Toggle part labels"],
-                ["Esc", "Exit focus mode"],
-                ["?", "Show shortcuts"],
-              ].map(([key, text]) => (
-                <div key={key}>
-                  <kbd>{key}</kbd>
-                  {text}
-                </div>
-              ))}
-              <p>
-                Drag the model to orbit. Scroll or pinch to zoom. Click a
-                component to inspect it. The speed selector slows the displayed
-                shaft while the bench and audio run at normal speed.
-              </p>
-            </div>
-          )}
-          {error && <p>{error}</p>}
-        </Modal>
+              </div>
+            )}
+            {error && <p>{error}</p>}
+          </Modal>
+        )
       )}
     </div>
   );
@@ -1413,18 +1312,32 @@ function App() {
 // Workshop benches have their own page and never load the 3D stage state.
 const Workshop = lazy(() => import("./workshop"));
 function Root() {
-  const [lab, setLab] = useState(() => isLabLink(location.hash));
+  const [{ lab, initialDialog }, setRoute] = useState<{
+    lab: boolean;
+    initialDialog?: MachineTool;
+  }>(() => ({ lab: isLabLink(location.hash) }));
   useEffect(() => {
-    const route = () => setLab(isLabLink(location.hash));
+    const route = () => setRoute({ lab: isLabLink(location.hash) });
     window.addEventListener("hashchange", route);
     return () => window.removeEventListener("hashchange", route);
   }, []);
+  // Workshop does not mount the 3D stage. Switch once and open the selected
+  // tool on its example, without an intermediate history entry.
+  const openTool: OpenTool = (name, target) => {
+    const analysis = isAnalysis(name);
+    history.pushState(
+      analysis ? { torqueView: "Analysis" } : null,
+      "",
+      encodeExperiment(preset(target)),
+    );
+    setRoute({ lab: false, initialDialog: analysis ? undefined : name });
+  };
   return lab ? (
     <Suspense fallback={null}>
-      <Workshop />
+      <Workshop openTool={openTool} />
     </Suspense>
   ) : (
-    <App />
+    <App initialDialog={initialDialog} />
   );
 }
 createRoot(document.getElementById("root")!).render(<Root />);

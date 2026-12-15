@@ -8,7 +8,7 @@
   border-bottom: 1px solid var(--stroke);
 }
 .shaftControl p,
-.experimentMenu p,
+.pairBuilder p,
 .shareExperiment p,
 .labSide p {
   font-size: 12px;
@@ -16,13 +16,11 @@
   color: #acb4c3;
   margin: 0;
 }
-.experimentMenu,
 .shareExperiment {
   display: grid;
   gap: 14px;
   min-width: 0;
 }
-.experimentMenu h3,
 .shareExperiment h3 {
   margin: 0;
   font-size: 15px;
@@ -45,43 +43,9 @@
 .shareExperiment [role="status"]:empty {
   display: none;
 }
-.mission {
-  text-align: left;
-  font-size: 12px;
-  color: #bac2d0;
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  gap: 13px;
-  border-radius: 9px;
-  border: 1px solid #383f49;
-  background: #1d2128;
-  padding: 15px;
-  line-height: 1.55;
-}
-a.mission {
-  text-decoration: none;
-  align-items: center;
-}
-.mission:hover {
-  background: #242931;
-  border-color: #616979;
-}
-.mission svg:first-child {
-  color: var(--hot);
-  width: 24px;
-  height: 24px;
-}
-.mission b {
-  display: block;
-  font-size: 14px;
-  color: #f1f3f6;
-  margin-bottom: 3px;
-}
 .pairBuilder {
   display: grid;
   gap: 12px;
-  border-top: 1px solid var(--stroke);
-  padding-top: 16px;
 }
 .pairBuilder select {
   max-width: 70%;
@@ -130,41 +94,9 @@ a.mission {
 .expanded .tracePlot {
   display: none;
 }
-@media (max-width: 1100px) and (min-width: 781px) {
-  header .actions .saved span {
-    display: none;
-  }
-  nav button {
-    padding-inline: 7px;
-  }
-}
-@media (max-width: 940px) {
-  nav {
-    gap: 2px;
-  }
-  nav button {
-    padding: 0 7px;
-    font-size: 12px;
-  }
-  nav svg {
-    display: none;
-  }
-}
 @media (max-width: 780px) {
-  nav {
-    width: 100%;
-    justify-content: center;
-  }
-  nav button {
-    padding: 0 9px;
-  }
   .tracePlot {
     padding-inline: 12px;
-  }
-}
-@media (max-width: 380px) {
-  nav button {
-    padding: 0 6px;
   }
 }
 .labSide section {

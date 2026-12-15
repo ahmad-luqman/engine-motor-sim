@@ -1,14 +1,6 @@
 import type { ShaftReading } from "./readingGuide";
 import { Range } from "./range";
-import {
-  lazy,
-  Suspense,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
-import type { BenchEntry, LibraryView } from "./sim/library";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import {
   X,
   ChevronDown,
@@ -82,11 +74,13 @@ export function Modal({
   close,
   children,
   wide = false,
+  heading,
 }: {
   title: string;
   close: () => void;
   children: ReactNode;
   wide?: boolean;
+  heading?: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
@@ -106,7 +100,7 @@ export function Modal({
     >
       <div>
         <div className="modalHeader">
-          <h2>{title}</h2>
+          {heading ?? <h2>{title}</h2>}
           <button title="Close" onClick={close}>
             <X />
           </button>
@@ -138,52 +132,6 @@ export function MachineIcon({ m }: { m: Machine }) {
     </svg>
   );
 }
-const Library = lazy(() => import("./library"));
-const Builder = lazy(() =>
-  import("./builder").then(({ Builder }) => ({ default: Builder })),
-);
-
-export function MachineDialog({
-  current,
-  base,
-  params,
-  close,
-  choose,
-  openBench,
-}: {
-  current?: string;
-  base: Machine;
-  params?: Params;
-  close: () => void;
-  choose: (machine: Machine, params?: Params) => void;
-  openBench: (bench: BenchEntry, view: LibraryView) => void;
-}) {
-  const [building, build] = useState(false);
-  return (
-    <Modal title={building ? "Build engine" : "Select machine"} close={close}>
-      <Suspense fallback={<div role="status">Loading…</div>}>
-        {building ? (
-          <Builder
-            base={base}
-            params={params ?? defaults(base)}
-            choose={choose}
-          />
-        ) : (
-          <Library
-            current={current}
-            choose={choose}
-            openBench={(item, view) => {
-              close();
-              openBench(item, view);
-            }}
-            build={() => build(true)}
-          />
-        )}
-      </Suspense>
-    </Modal>
-  );
-}
-
 export const precision = (c: Control) =>
   String(c.step).split(".")[1]?.length ?? 0;
 export function Adjustment({
@@ -268,6 +216,35 @@ export function Adjustment({
     </div>
   );
 }
+export function InspectorHeader({
+  physics,
+  togglePanel,
+  reset,
+}: {
+  physics: boolean;
+  togglePanel: (next: boolean) => void;
+  reset: () => void;
+}) {
+  return (
+    <div className="panelTitle">
+      <div className="switchPanel">
+        <button aria-pressed={!physics} onClick={() => togglePanel(false)}>
+          <SlidersHorizontal />
+          Parameters
+        </button>
+        <button aria-pressed={!!physics} onClick={() => togglePanel(true)}>
+          <Atom />
+          Physics
+        </button>
+      </div>
+      <button className="text" onClick={reset}>
+        <RotateCcw />
+        Reset
+      </button>
+    </div>
+  );
+}
+
 export function Parameters({
   m,
   p,
@@ -293,22 +270,11 @@ export function Parameters({
 }) {
   return (
     <aside>
-      <div className="panelTitle">
-        <div className="switchPanel">
-          <button aria-pressed={!physics} onClick={() => togglePanel(false)}>
-            <SlidersHorizontal />
-            Parameters
-          </button>
-          <button aria-pressed={!!physics} onClick={() => togglePanel(true)}>
-            <Atom />
-            Physics
-          </button>
-        </div>
-        <button className="text" onClick={() => set(defaults(m))}>
-          <RotateCcw />
-          Reset
-        </button>
-      </div>
+      <InspectorHeader
+        physics={!!physics}
+        togglePanel={togglePanel}
+        reset={() => set(defaults(m))}
+      />
       {physics || (
         <div className="scroll" key={m.id}>
           {intro}

@@ -1,3 +1,4 @@
+import { analysisName } from "./sim/activities";
 import { Range } from "./range";
 import { useMemo, useState } from "react";
 import {
@@ -53,7 +54,7 @@ export function SpaceIntro({
           <ArrowUpRight />
         </button>
         <button className="text" onClick={lab}>
-          {gasLab(m) ? "Gas lab" : "Solar lab"}
+          {analysisName(m)}
           <ArrowUpRight />
         </button>
       </div>
@@ -265,7 +266,7 @@ export function SpaceLab({
       <div className="pageBody">
         <h1>
           <ChartSpline />
-          {gas ? "Gas lab" : "Solar lab"}
+          {analysisName(m)}
         </h1>
         <p>
           {gas

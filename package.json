@@ -17,25 +17,26 @@
     "profile:comparison": "tsx scripts/profile-comparison.ts",
     "test:paired": "tsx tests/paired.ts",
     "test:experiments": "tsx tests/experiments.ts",
+    "test:navigation": "tsx tests/navigation.ts",
     "test:library": "tsx tests/library.ts",
     "test:workshop": "tsx tests/workshop.ts",
     "test:loading": "tsx tests/workshopLoading.ts",
     "test:marine": "tsx tests/marine.ts",
     "test:offline": "tsx tests/offline.ts",
-    "check": "npm run typecheck && npm test && npm run build && npm run test:browser -- --dist && npm run test:experiments -- --dist --subpath && npm run test:paired -- --dist --subpath && npm run test:library -- --dist --subpath && npm run test:workshop -- --dist --subpath && npm run test:loading -- --dist --subpath && npm run test:marine -- --dist --subpath && npm run test:offline -- --dist --subpath"
+    "check": "npm run typecheck && npm test && npm run build && npm run test:browser -- --dist && npm run test:experiments -- --dist --subpath && npm run test:paired -- --dist --subpath && npm run test:library -- --dist --subpath && npm run test:navigation -- --dist --subpath && npm run test:workshop -- --dist --subpath && npm run test:loading -- --dist --subpath && npm run test:marine -- --dist --subpath && npm run test:offline -- --dist --subpath"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.2.6",
     "@fontsource-variable/jetbrains-mono": "^5.2.6",
     "lucide-react": "^0.544.0",
-    "react": "^19.1.0",
-    "react-dom": "^19.1.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
     "three": "^0.180.0"
   },
   "devDependencies": {
     "@types/node": "^22.18.0",
-    "@types/react": "^19.1.10",
-    "@types/react-dom": "^19.1.9",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
     "@types/three": "^0.180.0",
     "playwright": "^1.55.0",
     "prettier": "^3.6.0",

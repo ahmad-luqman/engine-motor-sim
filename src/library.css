@@ -1,14 +1,46 @@
-/* Keep the search and filters in reach as the results scroll. */
+/* Both entry points share the same filters, result area and keyboard rules. */
 dialog:has(.library) {
-  width: min(962px, 95vw);
-  height: min(736px, 93dvh);
+  width: min(1040px, 95vw);
+  height: min(760px, 93dvh);
 }
 dialog:has(.library) > div {
   display: flex;
   flex-direction: column;
   height: 100%;
 }
-dialog > div > .library:not(.modalHeader) {
+dialog:has(.library) .modalHeader {
+  padding: 13px 20px;
+}
+.modalHeader .libraryButtons {
+  border: 0;
+  padding: 0;
+  background: none;
+  gap: 6px;
+}
+.modalHeader .libraryButtons button {
+  width: auto;
+  font-size: 15px;
+  padding-inline: 12px;
+  font-weight: 600;
+}
+.libraryPage.app {
+  max-width: 1220px;
+  height: 100dvh;
+  min-height: 0;
+  margin-inline: auto;
+}
+.catalogHeading {
+  display: flex;
+  gap: 25px;
+  align-items: center;
+  padding: 14px 22px;
+  border-bottom: 1px solid var(--stroke);
+}
+.libraryPage .benchWarning {
+  margin: 12px 20px 0;
+}
+dialog > div > .library:not(.modalHeader),
+.libraryPage .library {
   padding: 16px 20px 20px;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
@@ -17,26 +49,27 @@ dialog > div > .library:not(.modalHeader) {
   min-height: 0;
 }
 .libraryTools {
-  display: grid;
+  display: flex;
   align-items: center;
-  grid-template-columns: minmax(0, 1fr) auto auto;
   gap: 12px;
 }
 .machineSearch,
 .libraryViews,
+.libraryTools .build,
 .libraryTools select {
   display: flex;
   align-items: center;
   gap: 8px;
   border-radius: 8px;
-  border: 1px solid #353a44;
+  border: 1px solid #383e49;
   background: #101218;
-  color: var(--muted);
+  color: #aeb5c3;
   font-size: 13px;
   height: 40px;
   min-width: 0;
 }
 .machineSearch {
+  flex: 1;
   padding: 0 12px;
 }
 .machineSearch:focus-within {
@@ -79,9 +112,17 @@ dialog > div > .library:not(.modalHeader) {
   color: white;
 }
 .libraryTools .build {
-  padding: 0 15px;
+  background: #242831;
+  color: #edf1f7;
+  padding: 0 13px;
   font-size: 12px;
-  font-weight: 650;
+  font-weight: 600;
+}
+.libraryTools .build svg {
+  color: var(--hot);
+}
+.libraryTools .build:hover {
+  background: #2f3540;
 }
 .libraryTools select {
   display: none;
@@ -95,12 +136,16 @@ dialog > div > .library:not(.modalHeader) {
   min-height: 0;
 }
 .libraryFamilies,
-.choices {
+.libraryResults {
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 3px;
   display: grid;
   align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+}
+.libraryResults {
+  gap: 22px;
 }
 .libraryFamilies {
   gap: 2px;
@@ -112,7 +157,7 @@ dialog > div > .library:not(.modalHeader) {
   color: #c0c6d1;
   text-align: left;
   height: auto;
-  min-height: 32px;
+  min-height: 35px;
   padding: 6px 8px;
 }
 .libraryFamilies span {
@@ -120,37 +165,55 @@ dialog > div > .library:not(.modalHeader) {
 }
 .libraryFamilies button[aria-pressed="true"] {
   background: #ff713e14;
-  color: var(--hot);
+  color: #ff895e;
 }
 .libraryFamilies button[aria-pressed="true"] span {
   color: inherit;
 }
-.choices {
-  grid-template-columns: repeat(auto-fill, minmax(min(195px, 100%), 1fr));
-  gap: 8px;
+.libraryResults h3 {
+  margin: 0 0 10px;
+  font-size: 12px;
+  font-weight: 610;
+  color: #b7c0d0;
+  letter-spacing: 0.2px;
 }
-.choices > button {
+.libraryResults section > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(222px, 100%), 1fr));
+  gap: 9px;
+}
+.libraryResults section > div.choices {
+  grid-template-columns: repeat(auto-fill, minmax(min(202px, 100%), 1fr));
+}
+.libraryResults [data-result] {
+  text-decoration: none;
   text-align: left;
+  color: #f1f3f7;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+  border: 1px solid #343a45;
+  background: #1c2027;
+  border-radius: 8px;
+}
+.libraryResults [data-result]:hover {
+  border-color: #636e7e;
+  background: #252a32;
+}
+.libraryResults a:focus-visible {
+  outline: 2px solid var(--hot);
+  outline-offset: 1px;
+}
+.libraryResults [aria-current] {
+  border-color: #ff713e88;
+  color: #ff895e;
+  background: #ff713e10;
+}
+.libraryResults .choices > button {
   justify-content: start;
   gap: 10px;
   font-size: 13px;
   font-weight: 560;
-  color: #f1f3f7;
-  overflow-wrap: anywhere;
-  line-height: 1.4;
-  border: 1px solid #333842;
-  background: #1b1e24;
-  border-radius: 8px;
   padding: 12px 10px;
-}
-.choices > button:hover {
-  border-color: #525b69;
-  background: #22272f;
-}
-.choices > button.selected {
-  border-color: #ff713e88;
-  color: var(--hot);
-  background: #ff713e10;
 }
 .choices > button svg {
   width: 32px;
@@ -167,7 +230,7 @@ dialog > div > .library:not(.modalHeader) {
   display: block;
   font-size: 11px;
   margin-top: 4px;
-  color: var(--muted);
+  color: #a2abba;
   font-weight: 430;
 }
 .choices small b {
@@ -178,6 +241,67 @@ dialog > div > .library:not(.modalHeader) {
 .choices small b::before {
   content: "· ";
   color: #717989;
+}
+.libraryResults :is(.activities, .benchIndex) [data-result] {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  justify-content: start;
+  gap: 6px;
+  padding: 13px;
+}
+.libraryResults :is(.activities, .benchIndex) b {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 620;
+}
+.libraryResults :is(.activities, .benchIndex) span,
+.matchQuestion {
+  font-size: 12px;
+  font-weight: 410;
+  line-height: 1.5;
+  color: #b9c1d0;
+}
+.matchQuestion {
+  display: block;
+  margin-top: 5px;
+}
+.activities svg {
+  color: #ff8455;
+  width: 17px;
+  height: 17px;
+}
+.activities small {
+  margin-top: auto;
+  padding-top: 5px;
+  color: #93cdfb;
+  font-size: 11px;
+  font-weight: 530;
+}
+.libraryResults .activities > .toolShortcuts {
+  grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+}
+.activities > div:not(:empty) + .toolShortcuts {
+  margin-top: 9px;
+}
+.libraryResults .activities .toolShortcuts button {
+  justify-content: center;
+  min-height: 42px;
+  padding: 7px 10px;
+}
+.toolShortcuts svg {
+  color: #acb9cf;
+}
+.libraryResults .toolShortcuts button b {
+  font-size: 12px;
+  font-weight: 530;
+}
+@media (max-width: 405px) {
+  .libraryResults .activities > .toolShortcuts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 .noMachines {
   display: flex;
@@ -198,8 +322,12 @@ dialog > div > .library:not(.modalHeader) {
     display: none;
   }
   .libraryTools {
+    display: grid;
     grid-template-columns: minmax(0, 1fr) auto auto;
     gap: 9px;
+  }
+  .libraryTools:not(:has(.build)) {
+    grid-template-columns: minmax(0, 1fr) auto;
   }
   .machineSearch {
     grid-column: 1 / -1;
@@ -210,8 +338,30 @@ dialog > div > .library:not(.modalHeader) {
   }
 }
 @media (max-width: 615px) {
-  dialog > div > .library:not(.modalHeader) {
-    padding: 12px;
+  dialog:has(.library) {
+    width: 100%;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+  }
+  dialog:has(.library) .modalHeader,
+  .catalogHeading {
+    padding: 9px 12px;
+    gap: 6px;
+  }
+  .catalogHeading .logo span {
+    display: none;
+  }
+  .modalHeader .libraryButtons button {
+    font-size: 13px;
+    padding-inline: 8px;
+    gap: 5px;
+  }
+  dialog > div > .library:not(.modalHeader),
+  .libraryPage .library {
+    padding: 10px 12px 12px;
     gap: 10px;
   }
   .libraryTools {
@@ -222,6 +372,9 @@ dialog > div > .library:not(.modalHeader) {
   }
   .libraryViews {
     justify-content: space-around;
+  }
+  .libraryTools:not(:has(.build)) .libraryViews {
+    grid-column: 1/-1;
   }
   .libraryTools button {
     padding-inline: 9px;
@@ -239,15 +392,17 @@ dialog > div > .library:not(.modalHeader) {
   .machineSearch output {
     font-size: 10px;
   }
-  .choices > button {
+  .libraryResults .choices > button {
     padding: 10px;
   }
 }
 @media (max-height: 490px) {
-  dialog:has(.library) .modalHeader {
+  dialog:has(.library) .modalHeader,
+  .catalogHeading {
     padding-block: 3px;
   }
-  dialog > div > .library:not(.modalHeader) {
+  dialog > div > .library:not(.modalHeader),
+  .libraryPage .library {
     gap: 6px;
     padding-block: 6px;
   }

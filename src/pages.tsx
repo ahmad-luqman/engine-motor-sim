@@ -1,3 +1,4 @@
+import { analysisName } from "./sim/activities";
 import { ShaftGuide, type ShaftReading } from "./readingGuide";
 import { Range } from "./range";
 import { useMemo, useState } from "react";
@@ -294,11 +295,7 @@ export function Dyno({
       <div className="pageBody">
         <h1>
           <ChartSpline />
-          {pump
-            ? "Pumping capacity"
-            : flight
-              ? "Flight envelope"
-              : "Dynamometer"}
+          {analysisName(m)}
         </h1>
         <p>
           {pump

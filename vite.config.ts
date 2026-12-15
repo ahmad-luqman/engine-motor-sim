@@ -18,11 +18,13 @@ function workshopCatalog(): Plugin {
       if (id !== "\0" + module) return;
       const index: BenchSummary[] = Object.entries(benchGroups).flatMap(
         ([slice, group]) =>
-          group.map(({ id, name, family, question }) => ({
+          group.map(({ id, name, family, question, related, companion }) => ({
             id,
             name,
             family,
             question,
+            related,
+            companion,
             slice,
           })),
       );

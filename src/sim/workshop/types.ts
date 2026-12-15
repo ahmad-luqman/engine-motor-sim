@@ -114,7 +114,7 @@ export type Bench = {
 
 export type BenchSummary = Pick<
   Bench,
-  "id" | "name" | "family" | "question"
+  "id" | "name" | "family" | "question" | "related" | "companion"
 > & { slice: string };
 
 export const benchDefaults = (b: Bench): Params =>
