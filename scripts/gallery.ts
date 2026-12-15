@@ -4,6 +4,7 @@ import { firingExample } from "../src/sim/experiment";
 
 const scenes: [string, string, string?, ...string[]][] = [
   ["bench", "i4"],
+  ["library", "induction", "Select machine"],
   ["firing", firingExample.slice(1)],
   ["dual", firingExample.slice(1).replace("Studio", "Thermal") + "&dual=1"],
   [
@@ -96,6 +97,8 @@ await withChrome(async (browser, base) => {
         .fill("0.213");
     }
     if (overlay) await title(overlay);
+    if (name === "library")
+      await page.getByLabel("Search machines").fill("motor");
     for (const text of steps) {
       const context = (await page.locator("dialog").count())
         ? page.locator("dialog")

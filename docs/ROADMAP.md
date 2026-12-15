@@ -2,7 +2,7 @@
 
 **Original proposal · December 2026** · [Current features](../README.md) · [Reproduce the feasibility checks](ROADMAP-CHECKS.md)
 
-**Implementation update** — TorqueLab has 36 presets and 68 Workshop benches. The first four experiments and PM field weakening are available from **Experiments**. [Open the examples and reproduce the checks](IMPLEMENTATION.md#try-the-experiments). The original proposal below records the priorities at the start of the project.
+**Implementation update** — The [machine picker](../README.md#choose-a-machine) now includes all 36 presets and 68 Workshop benches. The first four experiments and PM field weakening are available from **Experiments**. [Open the examples and reproduce the checks](IMPLEMENTATION.md#try-the-experiments). The original proposal below records the priorities at the start of the project.
 
 Recent additions include the [marine collection](MARINE.md), [paired 3D firing comparisons](IMPLEMENTATION.md#paired-firing-comparisons), [vehicle and engine dynamics](DYNAMICS.md), [calibration with measured records](CALIBRATION.md), [real-gas cycles](REAL-GAS.md) and [iso-octane ignition timing](KNOCK.md). The [local solver API](SOLVER.md) supports points and sweeps. See [what stays open](IMPLEMENTATION.md#what-stays-open) for the remaining model and release decisions.
 

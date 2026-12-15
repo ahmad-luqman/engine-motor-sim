@@ -1,6 +1,6 @@
 # TorqueLab
 
-Explore 36 machines and propulsion exhibits on a live 3D test bench. Follow steam through three expansion stages, cut fuel to one cylinder, probe a motor’s magnetic field, inspect a turbofan’s bypass stream or measure the force of sunlight on a sail. The browser and command line share the same numerical models. The [Workshop](#workshop) adds 68 benches, from a centrifugal pump to an electrodynamic tether, each with an animated cross-section and live physics checks.
+Explore **104 simulations** from one [machine picker](#choose-a-machine). Follow steam through three expansion stages, check the power draw of a centrifugal pump, or compare two ship drives on the same hull. The library brings together 36 original 3D presets and 68 [Workshop benches](#workshop). The browser and command line share the same numerical models.
 
 [Steam engines](docs/STEAM.md) · [Spacecraft and chemistry](docs/SPACE.md) · [Heat and materials](docs/MATERIALS.md) · [Physics and assumptions](docs/PHYSICS.md) · [Roadmap](docs/ROADMAP.md) · [Examples and implementation plan](docs/IMPLEMENTATION.md) · [Writing a bench](docs/WORKSHOP.md)
 
@@ -19,7 +19,19 @@ Open the URL printed by Vite, usually [localhost:5173](http://localhost:5173). W
 
 ## Choose a machine
 
-Click the machine name in the upper left and filter by family, or search by name, ID or a term like “train” or “airliner”. Press Enter to open a single matching result. You can also open a preset directly with its ID, for example [#fan](http://localhost:5173/#fan) or [#r2](http://localhost:5173/#r2).
+Click the machine name at the upper left of the Simulator, or **Select machine** in the Workshop header. Both open the same library. Filter by family or search by name, ID or a term like “train”, “submarine” or “CO2”. Press Enter for a single match, or press ↓ to focus the first result.
+
+- **All** lists each of the 104 simulations once.
+- **3D** shows the 36 original presets and the three [marine models](docs/MARINE.md).
+- **Diagram** shows all 68 animated Workshop benches, including the same three vessels.
+
+For example, search for “pump” to find the [Newcomen pump](http://localhost:5173/#newcomen) alongside the [centrifugal pump](http://localhost:5173/#lab/centrifugal-pump). Each opens with its own controls and readings. When switching between these pumps, use Back to return to the previous setup.
+
+![Searching for motor shows 3D electric machines and animated drive diagrams in one list](docs/library.jpg)
+
+### 3D presets
+
+Open a preset directly with its ID, for example [#fan](http://localhost:5173/#fan) or [#r2](http://localhost:5173/#r2).
 
 | Family | Preset IDs | Representative controls |
 | --- | --- | --- |
@@ -32,11 +44,9 @@ Click the machine name in the upper left and filter by family, or search by name
 | Electric | `dc`, `bldc`, `pmsm`, `induction` | Supply, current limit, resistance, inductance, pole pairs, cooling, frequency where applicable |
 | Aviation | `fan`, `jet`, `prop`, `tp`, `ts`, `ram` | High-bypass turbofan, turbojet, piston propeller, turboprop, turboshaft and ramjet |
 
-The [future machine survey](docs/FUTURE-MACHINES.md) proposed 25 more machines. They are built as [Workshop benches](#workshop) and stay out of this picker.
-
 **Build engine** in the machine picker creates a custom inline, flat or V engine. Choose ignition, cylinder count, firing order and dimensions. The V layout allows a variable bank angle. Odd and even numbers identify alternating banks. Set each cylinder number once. Independent crank throws permit even firing with arbitrary orders. The builder does not check mechanical interference, balance or manufacturability.
 
-**Save setup** stores parameters and architecture in this browser. Use **My setups** to reload or move a configuration using JSON. A bare URL hash restores the architecture with default controls. Use **Share experiment** to copy a versioned link with tuning, assembly view, overlay and angle, or save that experiment locally. Shared links open paused and muted. History starts fresh. Road trials and selected drive points can carry an initial crown temperature. PM experiments can specify starting winding temperature. Changes to an unsaved setup are discarded when switching machines.
+**Save setup** stores parameters and architecture in this browser. Use **My setups** to reload or move a configuration using JSON. A bare URL hash restores the architecture with default controls. Use **Share experiment** to copy a versioned link with tuning, assembly view, overlay and angle, or save that experiment locally. Shared links open paused and muted. History starts fresh. Road trials and selected drive points can carry an initial crown temperature. PM experiments can specify starting winding temperature. When you open a Workshop bench from the picker, Back restores your previous simulator settings. Save a setup to keep it across sessions.
 
 ## Use the workbench
 
@@ -123,7 +133,7 @@ In **Explore field**, drag the white probe around the [air gap map](docs/field.j
 
 ![Centrifugal pump bench with its cross-section, pump and system curves, readings and physics checks](docs/workshop.jpg)
 
-Open **Experiments → Workshop** or go to [`#lab`](http://localhost:5173/#lab). Each bench asks one question. It answers with an animated cross-section, up to three plots, a set of readings and a list of physics checks evaluated at the current settings. Search by name or browse the eight families. The [index](docs/IMPLEMENTATION.md#workshop-loading) loads the selected group on demand. The offline cache includes all groups.
+Filter the [machine picker](#choose-a-machine) by **Diagram** or open **Experiments → Workshop** ([`#lab`](http://localhost:5173/#lab)) to browse by question. Each bench asks one question. It answers with an animated cross-section, up to three plots, a set of readings and a list of physics checks evaluated at the current settings. Search by name or browse the eight families. The [index](docs/IMPLEMENTATION.md#workshop-loading) loads the selected group on demand. The offline cache includes all groups.
 
 | Family | Benches |
 | --- | --- |
@@ -151,7 +161,7 @@ A bench is a reduced-order model with a 2D diagram. Constants are assumed unless
 
 ![Two-stroke ship diesel and its controllable-pitch propeller](docs/ship-diesel.jpg)
 
-Choose **Experiments → Marine collection**. Toggle **Diagram** and **3D model**, drag to orbit, close the hull or zoom in on the machinery. Scrub **Cycle phase** to inspect a single revolution. The three vessels share the water density setting. On the two surface ships, the tabs carry over the requested shaft speed, blade pitch and hull fouling. **Copy link** preserves the comparison, the other vessels’ settings and the selected view.
+Choose **Marine** in the machine picker or **Experiments → Marine collection**. Toggle **Diagram** and **3D model**, drag to orbit, close the hull or zoom in on the machinery. Scrub **Cycle phase** to inspect a single revolution. The three vessels share the water density setting. On the two surface ships, the tabs carry over the requested shaft speed, blade pitch and hull fouling. **Copy link** preserves the comparison, the other vessels’ settings and the selected view.
 
 - [Ship diesel](http://localhost:5173/#lab/ship-diesel?v=1&view=3d&rpm=115&pitch=120) shows six crossheads driving one shaft. Reduce blade pitch until the governor recovers 115 rpm.
 - [Research submersible](http://localhost:5173/#lab/research-submersible?v=1&view=3d&ballast=600) uses battery power to hold depth. Choose **Trim to neutral**, then switch from seawater to fresh water and compare range.
@@ -253,7 +263,7 @@ npm run preview
 npm run test:browser
 ```
 
-The browser suite starts its own Vite server. It uses installed Google Chrome by default. To use Playwright Chromium, run `npx playwright install chromium` followed by `CHROME_CHANNEL=chromium npm run test:browser`. Run `npm run check` for types, numerical tests, a production build and browser workflows against the packaged app, including direct links under `/torquelab/`. Use `npm run test:browser -- --dist` to repeat the packaged checks without rebuilding. Run `npm run test:experiments -- --dist --subpath` for the shared experiments alone. Run `npm run test:workshop` to open every Workshop bench, with `--only=id,id` for a subset and `--shots=DIR` for screenshots. Run `npm run test:offline -- --dist --subpath` to reload the packaged app with the network off. Run `npm run test:framing -- --dist` for 640 pixel-boundary checks across all presets, assembly views and four viewport sizes, including steam linkages and shared experiments. Use `npm run gallery -- --dist` to regenerate the guide screenshots. Serve `dist/` over HTTP for a static installation.
+The browser suite starts its own Vite server. It uses installed Google Chrome by default. To use Playwright Chromium, run `npx playwright install chromium` followed by `CHROME_CHANNEL=chromium npm run test:browser`. Run `npm run check` for types, numerical tests, a production build and browser workflows against the packaged app, including direct links under `/torquelab/`. Use `npm run test:browser -- --dist` to repeat the packaged checks without rebuilding. Run `npm run test:experiments -- --dist --subpath` for the shared experiments alone. Run `npm run test:library -- --dist --subpath` to check the shared picker, keyboard navigation and view selection. Run `npm run test:workshop` to open every Workshop bench, with `--only=id,id` for a subset and `--shots=DIR` for screenshots. Run `npm run test:offline -- --dist --subpath` to reload the packaged app with the network off. Run `npm run test:framing -- --dist` for 640 pixel-boundary checks across all presets, assembly views and four viewport sizes, including steam linkages and shared experiments. Use `npm run gallery -- --dist` to regenerate the guide screenshots. Serve `dist/` over HTTP for a static installation.
 
 See [the physics notes](docs/PHYSICS.md) for equations, units, reference values and limits. See [the materials guide](docs/MATERIALS.md) for property tables and heat-transfer checks. These are educational reduced-order simulations. Parameters and illustrations are generic and have not been calibrated against a particular production machine.
 
