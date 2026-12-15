@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { actionTimeout, withChrome } from "../scripts/chrome";
 import { strict as assert } from "node:assert";
 import { machines, space, steamEngine } from "../src/sim/catalog";
+import { benches } from "../src/sim/workshop";
 await withChrome(async (browser, base) => {
   const page = await browser.newPage({
     serviceWorkers: "block",
@@ -241,10 +242,18 @@ await withChrome(async (browser, base) => {
   assert.equal(await page.locator(".choices button").count(), 3);
   await search.fill("no such machine");
   await exact("Reset search");
-  assert.equal(await page.locator(".choices button").count(), machines.length);
+  assert.equal(
+    await page.locator(".choices button").count(),
+    machines.length + benches.length,
+  );
   await search.fill("train");
   await search.press("Enter");
   assert.match(await text(".machine"), /Locomotive/);
+  assert.equal(
+    await page.locator("dialog[open]").count(),
+    0,
+    "Enter closes the picker",
+  );
   await title("Enable sound");
   await exact("Steam cycle");
   await check();
@@ -257,7 +266,7 @@ await withChrome(async (browser, base) => {
   await check();
   for (const m of machines) {
     await click(".machine");
-    await page.locator(".choices button").nth(machines.indexOf(m)).click();
+    await click('[data-machine="' + m.id + '"]');
     assert.match(await text(".machine"), new RegExp(m.name));
     for (const v of ["Exploded", "Assembled", "Cutaway"]) await title(v);
     await title("Thermal");
@@ -580,5 +589,29 @@ await withChrome(async (browser, base) => {
       await title("Close");
     }
   }
+  // Keep using this tab for the rest of the library. A fresh page per
+  // link misses transitions from a running preset or another animation.
+  await page.setViewportSize({ width: 1366, height: 820 });
+  for (const bench of benches) {
+    await title("Select machine");
+    await click('[data-machine="' + bench.id + '"]');
+    await page
+      .locator(".benchTitle h1")
+      .filter({ hasText: bench.name })
+      .waitFor();
+    await page
+      .locator(
+        bench.family === "Marine" ? ".vesselView canvas" : ".schematic > svg",
+      )
+      .waitFor();
+    assert.equal(await text(".benchTitle h1"), bench.name);
+    assert.equal(await page.locator(".benchChecks .fail").count(), 0, bench.id);
+    await check();
+  }
+  console.log(
+    "Verified all " +
+      (machines.length + benches.length) +
+      " simulations in one tab",
+  );
   console.log("Browser verification passed");
 });

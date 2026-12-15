@@ -68,12 +68,18 @@ import {
   type Params,
 } from "./sim/catalog";
 import { initial, advance, sweep, retune, scrub, holdSpeed } from "./sim/bench";
-import { Library, MachineIcon, Modal, Parameters, Telemetry } from "./widgets";
+import {
+  MachineDialog,
+  MachineIcon,
+  Modal,
+  Parameters,
+  Telemetry,
+} from "./widgets";
 import { concept } from "./spaceData";
 import { SpaceIntro, SpaceLab, SpaceLearn } from "./spaceLab";
 import { stageForPart } from "./steamData";
 import { SteamIntro, SteamLab } from "./steamLab";
-import { Builder } from "./builder";
+import { benchDestination } from "./sim/library";
 import { Sound } from "./audio";
 import { Recorder, type RecordPoint } from "./sim/recorder";
 import { History, Dyno, Learn, Readings, partInfo } from "./pages";
@@ -276,13 +282,14 @@ function App() {
       sound.current?.mute();
     }
   }
+  function rememberExperiment() {
+    const current = encodeExperiment(currentExperiment(frame.current));
+    if (current !== location.hash) history.replaceState(null, "", current);
+  }
   function navigate(e: Experiment, hash = encodeExperiment(e)) {
     // Going back from a point or overlay should restore the actual trial
     // that led there, including an edited cursor or vehicle plan.
-    if (lab && hash !== location.hash) {
-      const current = encodeExperiment(currentExperiment(frame.current));
-      if (current !== location.hash) history.replaceState(null, "", current);
-    }
+    if (lab && hash !== location.hash) rememberExperiment();
     if (hash !== location.hash) history.pushState(null, "", hash);
     load(e, hash.includes("?"));
   }
@@ -974,6 +981,7 @@ function App() {
             className="machine"
             onClick={() => show("Select machine")}
             title="Select machine"
+            aria-haspopup="dialog"
           >
             <div>
               <MachineIcon m={m} />
@@ -1178,13 +1186,26 @@ function App() {
           />
         )}
       </main>
-      {modal && (
+      {modal === "Select machine" && (
+        <MachineDialog
+          current={m.id}
+          base={m}
+          params={p}
+          close={close}
+          choose={choose}
+          openBench={(item, view) => {
+            // Changing to a bench unmounts App. Preserve edits for Back.
+            rememberExperiment();
+            location.hash = benchDestination(item, view);
+          }}
+        />
+      )}
+      {modal && modal !== "Select machine" && (
         <Modal
           title={modal}
           close={close}
           wide={
             modal === "Run history" ||
-            modal === "Select machine" ||
             modal === "Air gap field" ||
             modal === "Steam cycle" ||
             modal === "Gas flow analysis" ||
@@ -1216,12 +1237,6 @@ function App() {
               Unable to open this link. Check the inputs below or select a
               machine to continue.
             </div>
-          )}
-          {modal === "Select machine" && (
-            <Library m={m} choose={choose} build={() => show("Build engine")} />
-          )}
-          {modal === "Build engine" && (
-            <Builder base={m} params={p} choose={choose} />
           )}
           {modal === "Save setup" && (
             <form

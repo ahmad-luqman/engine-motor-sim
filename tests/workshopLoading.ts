@@ -31,6 +31,16 @@ await withChrome(async (browser, base) => {
     page
       .locator('.benchIndex a[aria-current="page"][href^="#lab/' + id + '"]')
       .waitFor();
+  await page.goto(base + "#i4?v=1&d=1");
+  await page.getByTitle("Select machine").click();
+  await page.getByLabel("Search machines").fill("centrifugal pump");
+  await page.locator('[data-machine="centrifugal-pump"]').waitFor();
+  assert.deepEqual(
+    loaded,
+    [],
+    "searching the simulator picker needs no bench solver",
+  );
+  await page.keyboard.press("Escape");
   await page.goto(base + "#lab");
   await page.locator(".benchIndex a").first().waitFor();
   const index = await page
