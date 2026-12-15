@@ -1,6 +1,6 @@
 # Spacecraft propulsion and gas properties
 
-Start `npm run dev`, open the machine picker and select **Space**. The models share a vacuum environment and an independent material sample in sunlight. The **Lab** page sweeps the gas temperature or the distance from the Sun. The **Learn** page explains how each spacecraft transfers momentum.
+Start `npm run dev`, choose **Machines** and select the **Space** family. The models share a vacuum environment and an independent material sample in sunlight. **Analysis** opens **Gas lab** for a temperature sweep or **Solar lab** for a distance sweep. The **Learn** page explains how each spacecraft transfers momentum.
 
 ## Why a rocket works in vacuum
 

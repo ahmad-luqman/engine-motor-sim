@@ -2,7 +2,7 @@
 
 Explore **104 simulations** from one [machine picker](#choose-a-machine). Follow steam through three expansion stages, check the power draw of a centrifugal pump, or compare two ship drives on the same hull. The library brings together 36 original 3D presets and 68 [Workshop benches](#workshop). The browser and command line share the same numerical models.
 
-[Steam engines](docs/STEAM.md) · [Spacecraft and chemistry](docs/SPACE.md) · [Heat and materials](docs/MATERIALS.md) · [Physics and assumptions](docs/PHYSICS.md) · [Roadmap](docs/ROADMAP.md) · [Examples and implementation plan](docs/IMPLEMENTATION.md) · [Writing a bench](docs/WORKSHOP.md)
+[Navigation review](docs/NAVIGATION.md) · [Steam engines](docs/STEAM.md) · [Spacecraft and chemistry](docs/SPACE.md) · [Heat and materials](docs/MATERIALS.md) · [Physics and assumptions](docs/PHYSICS.md) · [Roadmap](docs/ROADMAP.md) · [Examples and implementation plan](docs/IMPLEMENTATION.md) · [Writing a bench](docs/WORKSHOP.md)
 
 ![Inline-4 cutaway with cycle traces and adjustable operating point](docs/bench.jpg)
 
@@ -19,15 +19,31 @@ Open the URL printed by Vite, usually [localhost:5173](http://localhost:5173). W
 
 ## Choose a machine
 
-Click the machine name at the upper left of the Simulator, or **Select machine** in the Workshop header. Both open the same library. Filter by family or search by name, ID or a term like “train”, “submarine” or “CO2”. Press Enter for a single match, or press ↓ to focus the first result.
+Use **Machines** when you know the equipment or **Experiments** when you have a question. Both open the same library. With **All** selected, the search box finds machine names, IDs, experiments, tools and words from Workshop questions. Try “train”, “submarine”, “CO2”, “neutral buoyancy” or “dyno”. Switch between the two lists without retyping.
+
+Click the current machine name or press `/` to open **Machines**. Enter opens an exact or single match. With multiple matches, use ↓ to focus the first result, Tab to move through the list and Enter to open it.
+
+With an empty search, **Machines** lets you choose a format.
 
 - **All** lists each of the 104 simulations once.
 - **3D** shows the 36 original presets and the three [marine models](docs/MARINE.md).
 - **Diagram** shows all 68 animated Workshop benches, including the same three vessels.
 
-For example, search for “pump” to find the [Newcomen pump](http://localhost:5173/#newcomen) alongside the [centrifugal pump](http://localhost:5173/#lab/centrifugal-pump). Each opens with its own controls and readings. When switching between these pumps, use Back to return to the previous setup.
+Search for “pump” to find the [Newcomen pump](http://localhost:5173/#newcomen) alongside the [centrifugal pump](http://localhost:5173/#lab/centrifugal-pump). Each opens with its own controls and readings. When switching between these pumps, use Back to return to the previous setup.
 
 ![Searching for motor shows 3D electric machines and animated drive diagrams in one list](docs/library.jpg)
+
+### Find an experiment
+
+**Experiments** puts compatible activities and related questions first. **Guided** shows five lessons and the marine collection. **Workshop** lists the 68 bench questions. **Tools** includes specialist views like **Steam cycle**, **Air gap field** and **Dynamometer**. An **Opens** label names the example machine when an activity needs a different setup.
+
+| View | 3D preset | Workshop bench |
+| --- | --- | --- |
+| **Simulator** | Run the model and inspect its parts or live telemetry | Run the diagram or marine cutaway and adjust the controls |
+| **Analysis** | Open the dynamometer, flight envelope, pumping capacity, gas lab or solar lab | Inspect plots and export data |
+| **Learn** | Explore how the machine works | Read the explanation, check the assumptions and follow related models |
+
+Use **Parameters** to tune a machine and **Physics** to inspect its behavior. On a phone, **Controls** jumps to that panel. During guided work, **Analysis** and **Learn** offer a return button for the current experiment. **Simulator** leaves the guided activity. Browser Back restores the previous setup and view when you change machines through the library.
 
 ### 3D presets
 
@@ -46,11 +62,11 @@ Open a preset directly with its ID, for example [#fan](http://localhost:5173/#fa
 
 **Build engine** in the machine picker creates a custom inline, flat or V engine. Choose ignition, cylinder count, firing order and dimensions. The V layout allows a variable bank angle. Odd and even numbers identify alternating banks. Set each cylinder number once. Independent crank throws permit even firing with arbitrary orders. The builder does not check mechanical interference, balance or manufacturability.
 
-**Save setup** stores parameters and architecture in this browser. Use **My setups** to reload or move a configuration using JSON. A bare URL hash restores the architecture with default controls. Use **Share experiment** to copy a versioned link with tuning, assembly view, overlay and angle, or save that experiment locally. Shared links open paused and muted. History starts fresh. Road trials and selected drive points can carry an initial crown temperature. PM experiments can specify starting winding temperature. When you open a Workshop bench from the picker, Back restores your previous simulator settings. Save a setup to keep it across sessions.
+**Save setup** stores parameters and architecture in this browser. **My setups** lists 3D configurations, experiments and Workshop setups together. Open one from any machine or export and import it as JSON. A bare URL hash restores the architecture with default controls. Use **Share experiment** to copy a versioned link with tuning, assembly view, overlay and angle, or save that experiment locally. Shared links open paused and muted. History starts fresh. Road trials and selected drive points can carry an initial crown temperature. PM experiments can specify starting winding temperature. Save a setup to keep it across sessions.
 
 ## Use the workbench
 
-Use **Cutaway**, **Assembled** and **Exploded** to change the assembly. Drag to orbit, scroll or pinch to zoom, and click a part for its purpose and available operating readings. Part labels follow the mechanism. Select an intake or exhaust runner to see its local pressure and temperature, then open that cylinder’s flow plot from the part card. On desktop, use the camera button to save a transparent PNG. On phones, scroll below the gauges for the control panel.
+Use **Cutaway**, **Assembled** and **Exploded** to change the assembly. Drag to orbit, scroll or pinch to zoom, and click a part for its purpose and available operating readings. Part labels follow the mechanism. Select an intake or exhaust runner to see its local pressure and temperature, then open that cylinder’s flow plot from the part card. On desktop, use the camera button to save a transparent PNG. On phones, tap **Controls** to jump past the gauges.
 
 The sun button opens **Lighting and quality**. Try Studio, Daylight and Rim light, then change exposure and light direction. High and Ultra use multisampling and depth-based occlusion. Fast reduces resolution, shadow cost and post-processing. **Section plane** cuts the assembly across X, Y or Z at a position you drag. Models use local geometry, metal finishes and procedural gas shaders.
 
@@ -153,7 +169,7 @@ Try these first.
 - On the [hydraulic ram](http://localhost:5173/#lab/hydraulic-ram?v=1), a 2 m fall lifts 6% of the stream 20 m. Follow the other 94% out of the waste valve.
 - On the [extended-expansion linkage](http://localhost:5173/#lab/exlink?v=1), overlay two crank revolutions and compare the 110 cm³ intake stroke with the 163 cm³ expansion stroke.
 
-**Copy link** writes every control into a `#lab/<id>?v=1&…` link. Shared links open paused. **Embed** copies an `<iframe>` for the same settings without the header and index. Press play or drag **Cycle phase** to move the cross-section. Each plot exports SVG and CSV. Where a bench builds on a preset, a link below the checks opens that machine in 3D.
+**Share experiment → Copy link** writes every control into a `#lab/<id>?v=1&…` link. Shared links open paused. **Share experiment → Embed** copies an `<iframe>` for the same settings without the workspace header. Press play or drag **Cycle phase** to move the cross-section. Each plot exports SVG and CSV. Where a bench builds on a preset, a link below the checks opens that machine in 3D.
 
 A bench is a reduced-order model with a 2D diagram. Constants are assumed unless the bench cites a source, and its **Limits** list what the model leaves out. Most checks compare one route through the physics against another. A few benches also reproduce [fetched public figures](docs/IMPLEMENTATION.md#workshop-plan), among them the propeller stand, the water-vapour heat pump and the Archimedes screw. [Writing a bench](docs/WORKSHOP.md) describes the contract.
 
@@ -161,7 +177,7 @@ A bench is a reduced-order model with a 2D diagram. Constants are assumed unless
 
 ![Two-stroke ship diesel and its controllable-pitch propeller](docs/ship-diesel.jpg)
 
-Choose **Marine** in the machine picker or **Experiments → Marine collection**. Toggle **Diagram** and **3D model**, drag to orbit, close the hull or zoom in on the machinery. Scrub **Cycle phase** to inspect a single revolution. The three vessels share the water density setting. On the two surface ships, the tabs carry over the requested shaft speed, blade pitch and hull fouling. **Copy link** preserves the comparison, the other vessels’ settings and the selected view.
+Choose **Marine** in the machine picker or **Experiments → Marine collection**. Toggle **Diagram** and **3D model**, drag to orbit, close the hull or zoom in on the machinery. Scrub **Cycle phase** to inspect a single revolution. The three vessels share the water density setting. On the two surface ships, the tabs carry over the requested shaft speed, blade pitch and hull fouling. **Share experiment → Copy link** preserves the comparison, the other vessels’ settings and the selected view.
 
 - [Ship diesel](http://localhost:5173/#lab/ship-diesel?v=1&view=3d&rpm=115&pitch=120) shows six crossheads driving one shaft. Reduce blade pitch until the governor recovers 115 rpm.
 - [Research submersible](http://localhost:5173/#lab/research-submersible?v=1&view=3d&ballast=600) uses battery power to hold depth. Choose **Trim to neutral**, then switch from seawater to fresh water and compare range.
@@ -173,16 +189,17 @@ The [marine guide](docs/MARINE.md) gives the equations, assumptions and repeatab
 
 1. **See the work per cycle.** Open Inline-4 and pause. Scrub the shaft to 360°, then step through expansion. Open **Details** and switch between pressure, temperature, torque and the pressure–volume loop. The enclosed area measures indicated work per chamber.
 2. **Simulate a misfire.** Resume, enable sound, expand **Firing order** and disable one cylinder. Its compression and pumping work remain. Use **History** to inspect the resulting speed and fuel flow. Restart clears the 60-second history.
-3. **Compare builds.** Save a baseline. Change compression or bore and open **Dyno**. Select the baseline, probe the two curves and export CSV. Each shaft or flight sweep uses 121 imposed speeds or Mach numbers. The brake sets the live equilibrium and is removed during a speed sweep.
+3. **Compare builds.** Save a baseline. Change compression or bore and open **Analysis**. Select the baseline, probe the two curves and export CSV. Each shaft or flight sweep uses 121 imposed speeds or Mach numbers. The brake sets the live equilibrium and is removed during a speed sweep.
 4. **Find synchronous speed.** Select AC induction. Set 50 Hz and two pole pairs. On the dyno the electromagnetic torque changes sign at 1,500 rpm. Mechanical drag shifts the zero of net torque slightly.
 5. **Inspect the gas path.** Choose the turbofan. Open **Details** to compare station pressures and temperatures. Increase the bypass ratio, then observe the remaining core expansion. Try the ramjet at Mach zero and Mach two.
 6. **Compare fuel chemistry.** Switch the Inline-4 between gasoline, ethanol and hydrogen. Move λ across one. The ideal exhaust table reports wet mass fractions, including excess oxygen or residual fuel.
-7. **Find what the dyno misses.** Pause the Inline-4 and press **Restart**. Under **Firing order**, disable cylinders 1 and 2. Inspect **Details → Torque**, then save the setup. Re-enable 2 and disable 4. Check the torque pulses again. In **Dyno**, compare the saved setup with the current one. The two curves overlap at every speed. [See why the pulses differ](docs/ROADMAP-CHECKS.md#two-cuts-on-one-engine).
+7. **Find what the dyno misses.** Pause the Inline-4 and press **Restart**. Under **Firing order**, disable cylinders 1 and 2. Inspect **Details → Torque**, then save the setup. Re-enable 2 and disable 4. Check the torque pulses again. In **Analysis**, compare the saved setup with the current one. The two curves overlap at every speed. [See why the pulses differ](docs/ROADMAP-CHECKS.md#two-cuts-on-one-engine).
 
 ### Shortcuts
 
 | Key | Action |
 | --- | --- |
+| `/` | Search machines, experiments and tools |
 | Space | Pause or resume while the bench has focus |
 | `.` | Pause and step 5°, or advance ramjet flow or space particles |
 | R | Restart at the current settings |
@@ -263,7 +280,7 @@ npm run preview
 npm run test:browser
 ```
 
-The browser suite starts its own Vite server. It uses installed Google Chrome by default. To use Playwright Chromium, run `npx playwright install chromium` followed by `CHROME_CHANNEL=chromium npm run test:browser`. Run `npm run check` for types, numerical tests, a production build and browser workflows against the packaged app, including direct links under `/torquelab/`. Use `npm run test:browser -- --dist` to repeat the packaged checks without rebuilding. Run `npm run test:experiments -- --dist --subpath` for the shared experiments alone. Run `npm run test:library -- --dist --subpath` to check the shared picker, keyboard navigation and view selection. Run `npm run test:workshop` to open every Workshop bench, with `--only=id,id` for a subset and `--shots=DIR` for screenshots. Run `npm run test:offline -- --dist --subpath` to reload the packaged app with the network off. Run `npm run test:framing -- --dist` for 640 pixel-boundary checks across all presets, assembly views and four viewport sizes, including steam linkages and shared experiments. Use `npm run gallery -- --dist` to regenerate the guide screenshots. Serve `dist/` over HTTP for a static installation.
+The browser suite starts its own Vite server. It uses installed Google Chrome by default. To use Playwright Chromium, run `npx playwright install chromium` followed by `CHROME_CHANNEL=chromium npm run test:browser`. Run `npm run check` for types, numerical tests, a production build and browser workflows against the packaged app, including direct links under `/torquelab/`. Use `npm run test:browser -- --dist` to repeat the packaged checks without rebuilding. Run `npm run test:experiments -- --dist --subpath` for the shared experiments alone. Run `npm run test:library -- --dist --subpath` to check the shared picker, keyboard navigation and view selection. Run `npm run test:navigation -- --dist --subpath` for view changes, saved setups, mobile controls and cross-machine flows. Run `npm run test:workshop` to open every Workshop bench, with `--only=id,id` for a subset and `--shots=DIR` for screenshots. Run `npm run test:offline -- --dist --subpath` to reload the packaged app with the network off. Run `npm run test:framing -- --dist` for 640 pixel-boundary checks across all presets, assembly views and four viewport sizes, including steam linkages and shared experiments. Use `npm run gallery -- --dist` to regenerate the guide screenshots. Serve `dist/` over HTTP for a static installation.
 
 See [the physics notes](docs/PHYSICS.md) for equations, units, reference values and limits. See [the materials guide](docs/MATERIALS.md) for property tables and heat-transfer checks. These are educational reduced-order simulations. Parameters and illustrations are generic and have not been calibrated against a particular production machine.
 
@@ -274,6 +291,7 @@ See [the physics notes](docs/PHYSICS.md) for equations, units, reference values 
 - `src/main.tsx`, `widgets.tsx`, `builder.tsx`, `instruments.tsx` and `pages.tsx` implement the interface.
 - `src/science.tsx`, `flowLab.tsx`, `fieldLab.tsx`, `steamLab.tsx`, `pumpLab.tsx`, `spaceLab.tsx` and `materialLab.tsx` implement the inspectors, comparisons and probes.
 - `src/experimentControls.tsx` opens the five experiments. `src/firingLab.tsx`, `balanceLab.tsx`, `roadLab.tsx`, `mapLab.tsx` and `driveLab.tsx` provide the controls and plots. `src/sim/registry.ts` describes the operating axes and supported experiments.
+- `src/navigation.tsx` owns the shared header and view history. `src/library.tsx` renders results from `src/sim/discovery.ts`. Add guided activities and specialist tools in `src/sim/activities.ts`. See the [navigation review](docs/NAVIGATION.md) for extensions and verification.
 - `src/sim/workshop/` holds the Workshop. `benches/` has one headless file per bench, `slices/` groups them, `index.ts` orders the groups and `codec.ts` reads and writes `#lab` links. `src/workshop.tsx` draws the page.
 - `src/audio.ts` synthesizes exhaust harmonics, steam pulses, airflow noise and motor tones.
 - `scripts/bench.ts` and `tests/` exercise the models independently of the renderer.

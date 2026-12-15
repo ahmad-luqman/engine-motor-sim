@@ -139,7 +139,7 @@ The **Water path** plot samples constant-pressure heating and connects the other
     heat rejected = ṁ (h_out − h_feed)
     net thermal efficiency = (shaft power − ṁ w_pump) / heat supplied
 
-**Dyno** reports gross shaft power and divides it by boiler heat plus pump work for the common bench efficiency. **Steam cycle → Energy** separates the feed pump and reports net thermal efficiency. At zero input the display uses zero for the ratio. Boiler pressure is held externally. Boiler warm-up, flue losses, valve losses, condensate carryover and leaks are outside the model.
+The dynamometer in **Analysis** reports gross shaft power and divides it by boiler heat plus pump work for the common bench efficiency. **Steam cycle → Energy** separates the feed pump and reports net thermal efficiency. At zero input the display uses zero for the ratio. Boiler pressure is held externally. Boiler warm-up, flue losses, valve losses, condensate carryover and leaks are outside the model.
 
 ## Reproduce the numbers
 

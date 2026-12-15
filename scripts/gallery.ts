@@ -2,6 +2,7 @@ import { withChrome } from "./chrome";
 import { strict as assert } from "node:assert";
 import { firingExample } from "../src/sim/experiment";
 
+const pump = "lab/centrifugal-pump?v=1&speed=1080";
 const scenes: [string, string, string?, ...string[]][] = [
   ["bench", "i4"],
   ["library", "induction", "Select machine"],
@@ -44,10 +45,19 @@ const scenes: [string, string, string?, ...string[]][] = [
   ["rockets", "liquid", "", "Compare rockets"],
   ["gas-lab", "liquid", "", "Gas lab"],
   ["torque-roll", "lab/engine-mounts?v=1&motion=1&cutMode=2"],
-  ["workshop", "lab/centrifugal-pump?v=1&speed=1080"],
+  ["workshop", pump],
   ["ship-diesel", "lab/ship-diesel?v=1&rpm=115&pitch=120"],
   ["research-submersible", "lab/research-submersible?v=1&ballast=600"],
   ["nuclear-electric-ship", "lab/nuclear-electric-ship?v=1&heat=10"],
+  // The original screens in docs/navigation/before-* are the review baseline.
+  ["navigation/experiments", "i4", "", "Experiments"],
+  ["navigation/guided", "hall", "", "Experiments", "Guided"],
+  ["navigation/tablet-pump", pump],
+  ["navigation/phone-pump", pump],
+  ["navigation/phone-pump-analysis", pump, "", "Analysis"],
+  ["navigation/phone-experiments", "i4", "", "Experiments"],
+  ["navigation/phone-pump-questions", pump, "", "Experiments"],
+  ["navigation/phone-search", pump, "Select machine"],
 ];
 await withChrome(async (browser, base) => {
   const page = await browser.newPage({
@@ -68,6 +78,13 @@ await withChrome(async (browser, base) => {
     );
   for (const [name, id, overlay, ...steps] of scenes) {
     if (selected.length && !selected.includes(name)) continue;
+    await page.setViewportSize(
+      name.startsWith("navigation/phone-")
+        ? { width: 390, height: 844 }
+        : name.startsWith("navigation/tablet-")
+          ? { width: 820, height: 660 }
+          : { width: 1440, height: 900 },
+    );
     await page.goto(base + "?preview=" + name + "#" + id);
     if (id.includes("?")) {
       // Shared experiments start paused. Wait for the batch results as
@@ -99,12 +116,16 @@ await withChrome(async (browser, base) => {
     if (overlay) await title(overlay);
     if (name === "library")
       await page.getByLabel("Search machines").fill("motor");
+    if (name === "navigation/phone-search")
+      await page.getByLabel("Search machines").fill("neutral buoyancy");
     for (const text of steps) {
       const context = (await page.locator("dialog").count())
         ? page.locator("dialog")
         : page;
       await context.getByRole("button", { name: text, exact: true }).click();
     }
+    if (steps.includes("Experiments"))
+      await page.locator("dialog [data-result]").first().waitFor();
     await page.mouse.move(0, 0);
     await page.evaluate(async () => {
       await document.fonts.ready;

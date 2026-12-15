@@ -12,7 +12,7 @@
 | `src/sim/workshop/slices/<slice>.ts` | The ordered list of benches in one slice |
 | `tests/workshop-<slice>.test.ts` | `verifyBench` for each bench, then reference values |
 
-Add the bench to an existing slice, or register a new slice in `benchGroups` in [the registry](../src/sim/workshop/index.ts). A new slice’s filename, named export and group key must agree. The simulator picker and Workshop build their [search index](IMPLEMENTATION.md#workshop-loading) from these groups. Choose an ID distinct from all existing presets and benches. Registering a bench once makes it searchable from both pages. The [solver API](SOLVER.md) also lists the new bench. Keep the reading names unique within a result and the existing names and units stable.
+Add the bench to an existing slice, or register a new slice in `benchGroups` in [the registry](../src/sim/workshop/index.ts). A new slice’s filename, named export and group key must agree. The [shared library](NAVIGATION.md) builds its [search index](IMPLEMENTATION.md#workshop-loading) from these groups. Choose an ID distinct from all existing presets and benches. Registering a bench once makes its title and question searchable from both **Machines** and **Experiments**. Set `related` to a 3D preset ID or `companion` to another bench ID to place related questions together. The [solver API](SOLVER.md) also lists the new bench. Keep the reading names unique within a result and the existing names and units stable.
 
 A bench imports only from `../types`, `../shapes` and the existing solvers under `src/sim`. It never imports React, Three.js or the DOM, and it leaves the solvers it calls unchanged.
 
