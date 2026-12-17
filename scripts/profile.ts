@@ -109,8 +109,7 @@ function sampleFrames(frames: number) {
     }
     const sorted = [...times].sort((a, b) => a - b);
     const during = w.longTasks.slice(longBefore);
-    const mem = (performance as { memory?: { usedJSHeapSize: number } })
-      .memory;
+    const mem = (performance as { memory?: { usedJSHeapSize: number } }).memory;
     return {
       medianMs: sorted[Math.floor(sorted.length / 2)],
       p95Ms: sorted[Math.floor(sorted.length * 0.95)],
@@ -154,7 +153,12 @@ async function ready(page: Page, t: Target) {
   }
 }
 
-async function measure(browser: Browser, base: string, t: Target, name: string) {
+async function measure(
+  browser: Browser,
+  base: string,
+  t: Target,
+  name: string,
+) {
   const p = profiles[name as keyof typeof profiles];
   const { page, errors } = await openPage(browser, p);
   await page.goto(base + t.hash);
@@ -183,7 +187,8 @@ async function browse(browser: Browser, base: string) {
     return page.evaluate(
       () =>
         (performance as unknown as { memory: { usedJSHeapSize: number } })
-          .memory.usedJSHeapSize / 2 ** 20,
+          .memory.usedJSHeapSize /
+        2 ** 20,
     );
   };
   const trail: { id: string; heapMB: number; canvases: number }[] = [];
@@ -234,7 +239,12 @@ await withChrome(async (browser, base) => {
             `draws ${r.drawsPerFrame.toFixed(0).padStart(4)}  heap ${r.heapMB.toFixed(0)} MB\n`,
         );
       } catch (e) {
-        results.push({ profile: name, id: t.id, kind: t.kind, failed: String(e) });
+        results.push({
+          profile: name,
+          id: t.id,
+          kind: t.kind,
+          failed: String(e),
+        });
         console.log(`${name} ${t.id} FAILED ${e}`);
       }
     }
