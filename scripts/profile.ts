@@ -7,7 +7,8 @@
 // everything in one tab to expose heap or WebGL-context growth.
 // Use --headed for GPU timings: headless Chrome usually renders in software.
 // Compare runs on the same computer only; this is not a CI assertion.
-import { writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
 import type { Browser, Page } from "playwright";
 import { actionTimeout, withChrome } from "./chrome";
 import { machines } from "../src/sim/catalog";
@@ -250,6 +251,8 @@ await withChrome(async (browser, base) => {
     }
   const trail = only ? [] : await browse(browser, base);
   console.table(trail);
+  // output/ is ignored by git, so a fresh checkout has no such folder.
+  await mkdir(dirname(out), { recursive: true });
   await writeFile(out, JSON.stringify({ results, trail }, null, 1));
   console.log("Wrote " + out);
 });
