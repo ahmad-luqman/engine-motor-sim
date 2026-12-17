@@ -73,13 +73,19 @@ for (const id of [
       rig.root.traverse((o) => initialChildren.add(o));
       batchRigid(rig);
       const batches: T.InstancedMesh[] = [];
+      const shapes: T.Mesh[] = [];
       const material = new Map<T.Mesh, T.Material>();
       rig.root.traverseVisible((o) => {
         if (o instanceof T.InstancedMesh && !initialChildren.has(o))
           batches.push(o);
+        else if (o instanceof T.Mesh && !initialChildren.has(o)) shapes.push(o);
         if (o instanceof T.Mesh) material.set(o, o.material);
       });
       assert.ok(batches.length);
+      // Visibility right after batching, to find parts that toggle later.
+      const shown = new Map<T.Object3D, boolean>();
+      rig.root.traverse((o) => shown.set(o, o.visible));
+      const holder = new Map<T.Mesh, T.Object3D>();
       for (const angle of [0, 76, 437, 698]) {
         rig.update(scrub(m, frame, angle));
         rig.root.updateMatrixWorld(true);
@@ -98,9 +104,46 @@ for (const id of [
                 ),
             );
             assert.ok(index >= 0, batch.name + " at " + angle);
+            holder.set(missing[index], batch.parent!);
             missing.splice(index, 1);
           }
+        // A merged shape is its sources' world vertices, in order.
+        const world = (o: T.Mesh) => {
+          const a = o.geometry.attributes.position;
+          const v = new T.Vector3();
+          return Array.from({ length: a.count }, (_, i) =>
+            v.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld).toArray(),
+          ).flat();
+        };
+        for (const merged of shapes) {
+          const all = world(merged);
+          let at = 0;
+          while (at < all.length) {
+            const index = missing.findIndex((o) => {
+              if (o.material !== merged.material) return false;
+              const part = world(o);
+              return part.every((v, i) => Math.abs(v - all[at + i]) < 1e-5);
+            });
+            assert.ok(index >= 0, merged.name + " at " + angle);
+            holder.set(missing[index], merged.parent!);
+            at += missing[index].geometry.attributes.position.count * 3;
+            missing.splice(index, 1);
+          }
+        }
         assert.equal(missing.length, 0);
+        // A part that hides between a source and its batch would leave the
+        // batch drawn. Such parts must set userData.toggles.
+        for (const [o, visible] of shown) {
+          if (o.visible === visible || o.userData.toggles) continue;
+          for (const [mesh, parent] of holder) {
+            let up: T.Object3D | null = mesh;
+            while (up && up !== parent && up !== o) up = up.parent;
+            assert.ok(
+              up !== o || o === parent,
+              `${o.name || o.type} toggles inside a batch of ${mesh.name}`,
+            );
+          }
+        }
       }
       for (const mode of [
         "Thermal",
