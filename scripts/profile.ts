@@ -18,6 +18,8 @@ const arg = (name: string) =>
   process.argv.find((a) => a.startsWith(`--${name}=`))?.split("=")[1];
 const only = arg("only")?.split(",");
 const out = arg("out") ?? "output/profile.json";
+// Frame intervals snap to the display refresh, so repeat and take medians.
+const repeat = Number(arg("repeat") ?? 1);
 
 type Target = { id: string; kind: "preset" | "bench"; hash: string };
 const targets: Target[] = [
@@ -38,20 +40,47 @@ const profiles = {
   phone: { viewport: { width: 390, height: 844 }, dpr: 3, cpu: 4 },
 };
 
-// Counts draw submissions and long tasks from the first script onward.
+// Counts draw submissions, long tasks and main-thread time spent in
+// animation-frame callbacks, and stamps readiness inside the page so that
+// Playwright's polling interval is not part of the load time.
 function instrument() {
-  const w = window as Window & { draws?: number; longTasks?: number[] };
+  const w = window as Window & {
+    draws?: number;
+    longTasks?: number[];
+    readyAt?: number;
+    rafMs?: number;
+  };
   w.draws = 0;
   w.longTasks = [];
+  w.rafMs = 0;
+  const native = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = (cb) =>
+    native((t) => {
+      const start = performance.now();
+      cb(t);
+      w.rafMs! += performance.now() - start;
+    });
+  const stamp = () => {
+    if (w.readyAt === undefined) w.readyAt = performance.now();
+  };
+  new MutationObserver(() => {
+    if (document.querySelector(".schematic > svg")) stamp();
+  }).observe(document, { subtree: true, childList: true });
   new PerformanceObserver((list) => {
     for (const e of list.getEntries()) w.longTasks!.push(e.duration);
   }).observe({ type: "longtask", buffered: true });
   const gl = WebGL2RenderingContext.prototype;
-  for (const name of ["drawElements", "drawArrays"] as const) {
+  for (const name of [
+    "drawElements",
+    "drawArrays",
+    "drawElementsInstanced",
+    "drawArraysInstanced",
+  ] as const) {
     const native = gl[name];
     Object.defineProperty(gl, name, {
       value(this: WebGL2RenderingContext, ...args: number[]) {
         w.draws!++;
+        stamp();
         return Reflect.apply(native, this, args);
       },
     });
@@ -62,10 +91,15 @@ function instrument() {
 function sampleFrames(frames: number) {
   const raf = () => new Promise<number>((r) => requestAnimationFrame(r));
   return (async () => {
-    const w = window as unknown as { draws: number; longTasks: number[] };
+    const w = window as unknown as {
+      draws: number;
+      longTasks: number[];
+      rafMs: number;
+    };
     for (let i = 0; i < 10; i++) await raf();
     const longBefore = w.longTasks.length;
     const drawsBefore = w.draws;
+    const rafBefore = w.rafMs;
     let last = await raf();
     const times: number[] = [];
     for (let i = 0; i < frames; i++) {
@@ -81,6 +115,8 @@ function sampleFrames(frames: number) {
       medianMs: sorted[Math.floor(sorted.length / 2)],
       p95Ms: sorted[Math.floor(sorted.length * 0.95)],
       drawsPerFrame: (w.draws - drawsBefore) / frames,
+      // Callback time includes this sampler's own trivial callbacks.
+      scriptMsPerFrame: (w.rafMs - rafBefore) / frames,
       longTasksWhileRunning: during.length,
       longestTaskMs: Math.max(0, ...during),
       heapMB: mem ? mem.usedJSHeapSize / 2 ** 20 : NaN,
@@ -121,20 +157,20 @@ async function ready(page: Page, t: Target) {
 async function measure(browser: Browser, base: string, t: Target, name: string) {
   const p = profiles[name as keyof typeof profiles];
   const { page, errors } = await openPage(browser, p);
-  const start = Date.now();
   await page.goto(base + t.hash);
   await ready(page, t);
-  const readyMs = Date.now() - start;
   const nav = await page.evaluate(() => {
-    const w = window as unknown as { longTasks: number[] };
+    const w = window as unknown as { longTasks: number[]; readyAt: number };
     return {
+      // From navigation start to the first 3D draw or the bench diagram.
+      readyMs: w.readyAt,
       longTasksDuringLoad: w.longTasks.length,
       blockingMs: w.longTasks.reduce((s, d) => s + Math.max(0, d - 50), 0),
     };
   });
   const frames = await page.evaluate(sampleFrames, 90);
   await page.context().close();
-  return { readyMs, ...nav, ...frames, errors };
+  return { ...nav, ...frames, errors };
 }
 
 // Browse every machine in one tab with hash navigation, as a learner would.
@@ -167,16 +203,34 @@ async function browse(browser: Browser, base: string) {
   return trail;
 }
 
+// The median of every numeric field across repeated runs.
+function median<R extends Record<string, unknown>>(runs: R[]): R {
+  const mid = (k: string) => {
+    const v = runs.map((r) => r[k] as number).sort((a, b) => a - b);
+    return v[Math.floor(v.length / 2)];
+  };
+  return Object.fromEntries(
+    Object.entries(runs[0]).map(([k, v]) => [
+      k,
+      typeof v === "number" ? mid(k) : v,
+    ]),
+  ) as R;
+}
+
 await withChrome(async (browser, base) => {
   const results: Record<string, unknown>[] = [];
   for (const name of Object.keys(profiles))
     for (const t of targets) {
       try {
-        const r = await measure(browser, base, t, name);
+        const runs = [];
+        for (let i = 0; i < repeat; i++)
+          runs.push(await measure(browser, base, t, name));
+        const r = median(runs);
         results.push({ profile: name, id: t.id, kind: t.kind, ...r });
         process.stdout.write(
-          `${name.padEnd(8)} ${t.id.padEnd(28)} ready ${String(r.readyMs).padStart(5)} ms  ` +
+          `${name.padEnd(8)} ${t.id.padEnd(28)} ready ${r.readyMs.toFixed(0).padStart(5)} ms  ` +
             `frame p50 ${r.medianMs.toFixed(1).padStart(5)} p95 ${r.p95Ms.toFixed(1).padStart(5)}  ` +
+            `script ${r.scriptMsPerFrame.toFixed(2).padStart(5)}  ` +
             `draws ${r.drawsPerFrame.toFixed(0).padStart(4)}  heap ${r.heapMB.toFixed(0)} MB\n`,
         );
       } catch (e) {
