@@ -25,6 +25,8 @@ export async function withChrome(
       process.env.DISPLAY &&
       process.env.LIBGL_ALWAYS_SOFTWARE === "1";
     browser = await chromium.launch({
+      // --headed uses the real GPU, which frame-time profiles need.
+      headless: !process.argv.includes("--headed"),
       channel: process.env.CHROME_CHANNEL ?? "chrome",
       args: mesa
         ? [
