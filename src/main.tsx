@@ -1310,12 +1310,22 @@ function App({ initialDialog }: { initialDialog?: MachineTool }) {
   );
 }
 // Workshop benches have their own page and never load the 3D stage state.
-const Workshop = lazy(() => import("./workshop"));
+// Load it outside Suspense: React holds content revealed after a fallback
+// for up to 300 ms, which left a bench link blank for that long.
+type WorkshopPage = typeof import("./workshop").default;
+let workshopPage: WorkshopPage | undefined;
+const loadWorkshop = () =>
+  import("./workshop").then((m) => (workshopPage = m.default));
+if (isLabLink(location.hash)) void loadWorkshop();
 function Root() {
   const [{ lab, initialDialog }, setRoute] = useState<{
     lab: boolean;
     initialDialog?: MachineTool;
   }>(() => ({ lab: isLabLink(location.hash) }));
+  const [Workshop, setWorkshop] = useState(() => workshopPage);
+  useEffect(() => {
+    if (lab && !Workshop) void loadWorkshop().then((w) => setWorkshop(() => w));
+  }, [lab, Workshop]);
   useEffect(() => {
     const route = () => setRoute({ lab: isLabLink(location.hash) });
     window.addEventListener("hashchange", route);
@@ -1332,11 +1342,8 @@ function Root() {
     );
     setRoute({ lab: false, initialDialog: analysis ? undefined : name });
   };
-  return lab ? (
-    <Suspense fallback={null}>
-      <Workshop openTool={openTool} />
-    </Suspense>
-  ) : (
+  if (lab) return Workshop ? <Workshop openTool={openTool} /> : null;
+  return (
     <App initialDialog={initialDialog} />
   );
 }
