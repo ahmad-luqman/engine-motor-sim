@@ -492,6 +492,7 @@ export function newcomen(w: Foundry, p: Params) {
   }
   box(basin, water, 0.566, 0.022, 1.084, 0, 0.164, 0, 0.01);
   const discharge = group(outlet, "");
+  discharge.userData.toggles = true;
   const stream = cyl(discharge, water, 0.064, 1, right + 0.784, -1.393, 0.112);
   moving.push(stream);
   const splash = ring(
