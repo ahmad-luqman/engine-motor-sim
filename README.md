@@ -2,6 +2,8 @@
 
 Explore **104 simulations** from one [machine picker](#choose-a-machine). Follow steam through three expansion stages, check the power draw of a centrifugal pump, or compare two ship drives on the same hull. The library brings together 36 original 3D presets and 68 [Workshop benches](#workshop). The browser and command line share the same numerical models.
 
+**[Open TorqueLab](https://ahmad-luqman.github.io/torquelab/)** in a browser with WebGL 2. It works offline after the first visit. These are educational reduced-order simulations: parameters are generic and not calibrated against a particular production machine, so treat readings as model predictions, not measurements.
+
 [Navigation review](docs/NAVIGATION.md) · [Steam engines](docs/STEAM.md) · [Spacecraft and chemistry](docs/SPACE.md) · [Heat and materials](docs/MATERIALS.md) · [Physics and assumptions](docs/PHYSICS.md) · [Roadmap](docs/ROADMAP.md) · [Examples and implementation plan](docs/IMPLEMENTATION.md) · [Writing a bench](docs/WORKSHOP.md)
 
 ![Inline-4 cutaway with cycle traces and adjustable operating point](docs/bench.jpg)
@@ -280,7 +282,9 @@ npm run preview
 npm run test:browser
 ```
 
-The browser suite starts its own Vite server. It uses installed Google Chrome by default. To use Playwright Chromium, run `npx playwright install chromium` followed by `CHROME_CHANNEL=chromium npm run test:browser`. Run `npm run check` for types, numerical tests, a production build and browser workflows against the packaged app, including direct links under `/torquelab/`. Use `npm run test:browser -- --dist` to repeat the packaged checks without rebuilding. Run `npm run test:experiments -- --dist --subpath` for the shared experiments alone. Run `npm run test:library -- --dist --subpath` to check the shared picker, keyboard navigation and view selection. Run `npm run test:navigation -- --dist --subpath` for view changes, saved setups, mobile controls and cross-machine flows. Run `npm run test:workshop` to open every Workshop bench, with `--only=id,id` for a subset and `--shots=DIR` for screenshots. Run `npm run test:offline -- --dist --subpath` to reload the packaged app with the network off. Run `npm run test:framing -- --dist` for 640 pixel-boundary checks across all presets, assembly views and four viewport sizes, including steam linkages and shared experiments. Use `npm run gallery -- --dist` to regenerate the guide screenshots. Serve `dist/` over HTTP for a static installation.
+The browser suite starts its own Vite server. It uses installed Google Chrome by default. To use Playwright Chromium, run `npx playwright install chromium` followed by `CHROME_CHANNEL=chromium npm run test:browser`. Run `npm run check` for types, numerical tests, a production build and browser workflows against the packaged app, including direct links under `/torquelab/`. Use `npm run test:browser -- --dist` to repeat the packaged checks without rebuilding. Run `npm run test:experiments -- --dist --subpath` for the shared experiments alone. Run `npm run test:library -- --dist --subpath` to check the shared picker, keyboard navigation and view selection. Run `npm run test:navigation -- --dist --subpath` for view changes, saved setups, mobile controls and cross-machine flows. Run `npm run test:workshop` to open every Workshop bench, with `--only=id,id` for a subset and `--shots=DIR` for screenshots. Run `npm run test:offline -- --dist --subpath` to reload the packaged app with the network off. Run `npm run test:framing -- --dist` for 640 pixel-boundary checks across all presets, assembly views and four viewport sizes, including steam linkages and shared experiments. Use `npm run gallery -- --dist` to regenerate the guide screenshots. Serve `dist/` over HTTP for a static installation. Every push to `main` that passes these checks publishes the tested `dist/` to [GitHub Pages](https://ahmad-luqman.github.io/torquelab/).
+
+Run `npm run profile -- --dist --headed` to record load time, frame time, draw calls and heap for every preset and bench on a desktop and a throttled phone profile. Results go to `output/profile.json`. Compare runs on the same computer only.
 
 See [the physics notes](docs/PHYSICS.md) for equations, units, reference values and limits. See [the materials guide](docs/MATERIALS.md) for property tables and heat-transfer checks. These are educational reduced-order simulations. Parameters and illustrations are generic and have not been calibrated against a particular production machine.
 
@@ -297,3 +301,7 @@ See [the physics notes](docs/PHYSICS.md) for equations, units, reference values 
 - `scripts/bench.ts` and `tests/` exercise the models independently of the renderer.
 
 The starting references were [Calculus into combustion](https://github.com/ahmad-luqman/combustion-engine-sim) and [GRAVITY](https://github.com/ahmad-luqman/3d-phyx-engine). TorqueLab carries forward the live equation displays, angle-based mechanisms, separate numerical tests and switchable 3D experiments.
+
+## License
+
+TorqueLab is released under the [MIT License](LICENSE).
