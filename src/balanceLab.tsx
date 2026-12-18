@@ -331,12 +331,12 @@ export function BalancePanel({
   const four = m.n === 4 && m.layout === "inline";
   const stock = getMachine(m.kind === "diesel" ? "d4" : "i4");
   const stockOrder = m.order.join() === stock.order.join();
-  const sequential = customMachine(
-    "inline",
-    m.kind === "diesel" ? "diesel" : "petrol",
-    [1, 2, 3, 4],
-    0,
-  )!;
+  // Kept stable across playback renders, so the lesson memo below holds.
+  const fuel = m.kind === "diesel" ? "diesel" : "petrol";
+  const sequential = useMemo(
+    () => customMachine("inline", fuel, [1, 2, 3, 4], 0)!,
+    [fuel],
+  );
   const next = stockOrder ? sequential : stock;
   // Compare the two cranks directly, whichever one is on screen.
   const [tried, setTried] = useState(false);
