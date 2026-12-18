@@ -109,7 +109,7 @@ Every guided experiment now asks a question, takes a real control change as the 
 | Road load | On a 6% hill, which gear burns less from 40 to 80 km/h? | Set the grade | Ratio 8: 31.46 g against 35.04 g, though ratio 5 wins on the level |
 | Operating map | Is a power cheaper slow and heavy or fast and light? | Inspect both cells | At 22 kW, 1,320 rpm and full throttle: 235 g/kWh against 303 g/kWh at 3,120 rpm |
 
-Readings that give the answer away, such as the q-only torque and the balance hint, stay hidden until the prediction is tested. [`lessons.test.ts`](../tests/lessons.test.ts) checks each answer against the solver, and the [browser tests](../tests/experiments.ts) predict, test and read each explanation.
+The q-only reading in the drive's limit card and the balance hint stay hidden until the prediction is tested; the drive plot still draws the q-only curve. The road verdict is frozen when the hill runs arrive and matched to gears by ratio, so swapping gears afterwards cannot relabel it. Answers differ by machine: on the V8 and V12 the taller gear still wins uphill, on the twin it times out, and the single cannot climb 6% in either gear. Diesels get no throttling explanation, because their intake is not throttled in the model. [`lessons.test.ts`](../tests/lessons.test.ts) checks each answer against the solver, and the [browser tests](../tests/experiments.ts) predict, test and read each explanation.
 
 ### What stays open
 

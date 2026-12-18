@@ -341,8 +341,11 @@ export function DrivePanel({
               <section className="predict">
                 <h3>What does field weakening buy?</h3>
                 <p>
-                  Below base speed ({fmt(lesson.base, 0)} rpm) both controllers
-                  agree. Raise the imposed speed above it to try a prediction.
+                  {lesson.reason === "off"
+                    ? "Nothing is commanded, so there is no torque to compare. Raise the drive command to try a prediction."
+                    : lesson.reason === "beyond"
+                      ? "Even field weakening cannot hold the voltage limit here. Lower the speed to try a prediction."
+                      : `Below base speed (${fmt(lesson.base, 0)} rpm) both controllers agree. Raise the imposed speed above it to try a prediction.`}
                 </p>
               </section>
             )}

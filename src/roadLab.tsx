@@ -453,18 +453,25 @@ export function RoadLab({
   const done = !!pulls && pulls.every(pullDone);
   const [flat, keepFlat] = useState<Pulls>();
   const asking = !pinned && !plan.trip && !flat && plan.grade === 0 && done;
-  const hill =
-    flat && pulls && done && plan.grade === lessonGrade && !pinned
+  // Freeze the verdict when the hill runs first arrive, so a later gear
+  // swap or edit cannot relabel it.
+  const live =
+    flat && pulls && plan.grade === lessonGrade && !pinned
       ? roadLesson(flat, pulls)
       : undefined;
+  const [verdict, keepVerdict] = useState<typeof live>();
+  useEffect(() => {
+    if (flat && live && !verdict) keepVerdict(live);
+  }, [flat, live, verdict]);
   const level = flat ?? pulls;
-  const gear = (i: number) =>
-    level ? `Gear ${"AB"[i]} (${fmt(level[i].ratio, 1)})` : "";
-  const choices: { id: RoadOutcome; label: string }[] = [
-    { id: "a", label: gear(0) + " uses less" },
-    { id: "b", label: gear(1) + " uses less" },
-    { id: "same", label: "About the same" },
-  ];
+  const name = (ratio: number) => `ratio ${fmt(ratio, 1)}`;
+  const choices: { id: RoadOutcome; label: string }[] = level
+    ? [
+        { id: "a", label: `Ratio ${fmt(level[0].ratio, 1)} uses less` },
+        { id: "b", label: `Ratio ${fmt(level[1].ratio, 1)} uses less` },
+        { id: "same", label: "About the same" },
+      ]
+    : [];
   return (
     <>
       <div className="page trialPage">
@@ -588,9 +595,9 @@ export function RoadLab({
           {(asking || flat) && level && (
             <Predict
               question={`On a ${lessonGrade}% hill, which gear burns less fuel from 40 to 80 km/h?`}
-              hint={`On the level road ${gear(0)} burns ${fmt(level[0].run.rows.at(-1)!.fuel_g, 2)} g and ${gear(1)} ${fmt(level[1].run.rows.at(-1)!.fuel_g, 2)} g at full throttle.`}
+              hint={`On the level road at full throttle, ${name(level[0].ratio)} burns ${fmt(level[0].run.rows.at(-1)!.fuel_g, 2)} g and ${name(level[1].ratio)} ${fmt(level[1].run.rows.at(-1)!.fuel_g, 2)} g.`}
               choices={choices}
-              answer={hill?.outcome}
+              answer={verdict?.outcome}
               test={{
                 label: `Set a ${lessonGrade}% grade`,
                 run: () => {
@@ -598,26 +605,11 @@ export function RoadLab({
                   update({ ...plan, grade: lessonGrade });
                 },
               }}
-              explain={
-                hill && (
-                  <>
-                    Climbing stretches the pull from {fmt(hill.flat[0].time, 2)}{" "}
-                    to {fmt(hill.hill[0].time, 2)} s in A but only from{" "}
-                    {fmt(hill.flat[1].time, 2)} to {fmt(hill.hill[1].time, 2)} s
-                    in B. The lower gear spins the engine faster, so B burns
-                    more each second ({fmt(hill.hill[1].rate, 2)} against{" "}
-                    {fmt(hill.hill[0].rate, 2)} g/s), and A totals{" "}
-                    {fmt(hill.hill[0].fuel, 2)} g against B&apos;s{" "}
-                    {fmt(hill.hill[1].fuel, 2)} g.{" "}
-                    {hill.outcome === "b"
-                      ? hill.flat[0].fuel < hill.flat[1].fuel
-                        ? "On the level the taller gear's lower rate wins, but uphill its small margin of thrust over the load makes the pull drag on, and time wins."
-                        : "Uphill the taller gear's small margin of thrust over the load makes the pull drag on, and time wins."
-                      : hill.outcome === "a"
-                        ? "Here the taller gear's lower rate still outweighs its longer pull."
-                        : "The faster pull and the lower rate nearly cancel."}
-                  </>
-                )
+              explain={verdict && roadStory(verdict, name)}
+              note={
+                verdict &&
+                verdict.outcome === undefined &&
+                `Neither gear finishes the climb. ${roadExplanation[verdict.hill[0].status]}`
               }
             />
           )}
@@ -778,4 +770,39 @@ export function RoadLab({
       </aside>
     </>
   );
+}
+
+const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
+
+// The hill verdict in words, from the frozen runs only.
+function roadStory(
+  v: NonNullable<ReturnType<typeof roadLesson>>,
+  name: (ratio: number) => string,
+) {
+  const [a, b] = v.hill;
+  if (v.outcome === undefined) return undefined;
+  if (!a.done || !b.done) {
+    const win = a.done ? a : b.done ? b : undefined,
+      lose = a.done ? b : a;
+    if (!win) return undefined;
+    return `${capital(name(lose.ratio))} cannot finish the climb: ${roadExplanation[lose.status]} ${name(win.ratio)} reaches 80 km/h in ${fmt(win.time, 2)} s on ${fmt(win.fuel, 2)} g.`;
+  }
+  const [fa, fb] = v.flat;
+  const low = v.hill[v.lower] as typeof a,
+    tall = v.hill[1 - v.lower] as typeof a;
+  const parts = [
+    fa.done && fb.done
+      ? `Climbing stretches the pull from ${fmt(fa.time, 2)} to ${fmt(a.time, 2)} s in ${name(a.ratio)} and from ${fmt(fb.time, 2)} to ${fmt(b.time, 2)} s in ${name(b.ratio)}.`
+      : "",
+    low.rate > tall.rate
+      ? `The lower gear, ${name(low.ratio)}, spins the engine faster and burns ${fmt(low.rate, 2)} g/s against ${fmt(tall.rate, 2)} g/s.`
+      : "",
+    `In total ${name(a.ratio)} burns ${fmt(a.fuel, 2)} g and ${name(b.ratio)} ${fmt(b.fuel, 2)} g.`,
+    v.outcome === "same"
+      ? "The faster pull and the lower rate nearly cancel."
+      : (v.outcome === "a" ? 0 : 1) === v.lower
+        ? "Uphill the taller gear's small margin of thrust over the load makes its pull drag on, and time wins."
+        : "The taller gear's lower rate still outweighs its longer pull.",
+  ];
+  return parts.filter(Boolean).join(" ");
 }

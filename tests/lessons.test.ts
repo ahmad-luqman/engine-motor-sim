@@ -4,6 +4,8 @@ import {
   customMachine,
   defaults,
   getMachine,
+  machines,
+  type Machine,
   type Params,
 } from "../src/sim/catalog";
 import { balance } from "../src/sim/balance";
@@ -14,13 +16,14 @@ import {
   lessonGrade,
   mapLesson,
   pullDone,
+  type Pull,
   roadLesson,
   throws,
 } from "../src/sim/lessons";
 import { roadRun } from "../src/sim/road";
+import { experiments } from "../src/sim/registry";
 import { operatingMap } from "../src/sim/maps";
 import { roadDefaults } from "../src/sim/roadPlan";
-type Pull = { ratio: number; run: ReturnType<typeof roadRun> };
 
 test("the drive lesson answer follows the sweep at the held speed", () => {
   const m = getMachine("pmsm"),
@@ -65,26 +68,28 @@ test("the balance lesson finds a rocking moment, not a force, on the sequential 
   );
 });
 
+const pulls = (m: Machine, grade: number) => {
+  const p: Params = { ...defaults(m), throttle: 100 };
+  return [5, 8].map((ratio) => ({
+    ratio,
+    run: roadRun(m, p, { ...roadDefaults(), ratio, grade }),
+  })) as [Pull, Pull];
+};
+
 test("the road lesson flips from the taller gear on the level to the lower gear uphill", () => {
-  const m = getMachine("i4"),
-    p: Params = { ...defaults(m), throttle: 100 };
-  const pulls = (grade: number) =>
-    [5, 8].map((ratio) => ({
-      ratio,
-      run: roadRun(m, p, { ...roadDefaults(), ratio, grade }),
-    })) as [Pull, Pull];
-  const level = pulls(0),
-    hill = pulls(lessonGrade);
-  assert.ok([...level, ...hill].every(pullDone));
-  const lesson = roadLesson(level, hill);
-  assert.ok(lesson.flat[0].fuel < lesson.flat[1].fuel, "A wins on the level");
+  const m = getMachine("i4");
+  const lesson = roadLesson(pulls(m, 0), pulls(m, lessonGrade))!;
+  const [fa, fb] = lesson.flat,
+    [a, b] = lesson.hill;
+  assert.ok(fa.done && fb.done && a.done && b.done);
+  assert.ok(fa.fuel < fb.fuel, "ratio 5 wins on the level");
   assert.equal(lesson.outcome, "b");
-  assert.ok(lesson.hill[1].rate > lesson.hill[0].rate, "B burns faster");
-  assert.ok(
-    lesson.hill[0].time / lesson.flat[0].time >
-      lesson.hill[1].time / lesson.flat[1].time,
-    "the hill stretches A's pull more",
-  );
+  assert.equal(lesson.lower, 1, "ratio 8 is the lower gear");
+  assert.ok(b.rate > a.rate, "the lower gear burns faster");
+  assert.ok(a.time / fa.time > b.time / fb.time, "the hill stretches A more");
+  // Swapping the gears after the test keeps each run with its ratio.
+  const [x, y] = pulls(m, lessonGrade);
+  assert.deepEqual(roadLesson(pulls(m, 0), [y, x]), lesson);
 });
 
 test("the map lesson compares two cells of equal power and finds the slow one cheaper", () => {
@@ -100,4 +105,55 @@ test("the map lesson compares two cells of equal power and finds the slow one ch
   // Machines without a fuel map have no lesson.
   const motor = getMachine("pmsm");
   assert.equal(mapLesson(operatingMap(motor, defaults(motor))), undefined);
+});
+
+test("each lesson gives a consistent answer on every machine its lab supports", () => {
+  for (const m of machines) {
+    const lab = experiments(m);
+    if (lab.road) {
+      const level = pulls(m, 0);
+      // The lesson only asks when both level pulls finish.
+      if (!level.every(pullDone)) continue;
+      const lesson = roadLesson(level, pulls(m, lessonGrade))!;
+      const [a, b] = lesson.hill;
+      if (lesson.outcome === undefined)
+        assert.ok(
+          !a.done && !b.done,
+          m.id + " has a verdict when one finishes",
+        );
+      else if (lesson.outcome !== "same")
+        assert.ok(lesson.hill[lesson.outcome === "a" ? 0 : 1].done, m.id);
+    }
+    if (lab.map) {
+      const lesson = mapLesson(operatingMap(m, defaults(m)));
+      if (lesson) {
+        assert.ok(m.kind !== "pmsm" && m.kind !== "turbofan", m.id);
+        for (const c of [lesson.slow, lesson.fast])
+          assert.ok(Math.abs(c.power - lesson.target) < 0.03 * lesson.target);
+        assert.ok(lesson.fast.x > 1.6 * lesson.slow.x, m.id);
+      }
+    }
+    if (lab.balance && m.n === 4 && m.layout === "inline") {
+      const p = defaults(m),
+        sequential = customMachine(
+          "inline",
+          m.kind === "diesel" ? "diesel" : "petrol",
+          [1, 2, 3, 4],
+          0,
+        )!;
+      assert.equal(
+        balanceLesson(balance(m, p, 3600), balance(sequential, p, 3600))
+          .outcome,
+        "moment",
+        m.id,
+      );
+    }
+  }
+  // An open drive is a different reason from a speed below base.
+  const motor = getMachine("pmsm"),
+    off: Params = { ...defaults(motor), weakening: 1, throttle: 0 };
+  assert.equal(
+    driveLesson(driveSweep(motor, off, off.ambient, 8000), 8000)!.reason,
+    "off",
+  );
 });

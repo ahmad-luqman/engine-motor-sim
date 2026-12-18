@@ -10,6 +10,7 @@ export function Predict<T extends string>({
   answer,
   test,
   explain,
+  note,
 }: {
   question: string;
   hint: ReactNode;
@@ -17,6 +18,8 @@ export function Predict<T extends string>({
   answer?: T;
   test: { label: string; run: () => void };
   explain?: ReactNode;
+  // Shown instead of a verdict when the test has no single answer.
+  note?: ReactNode;
 }) {
   const [guess, setGuess] = useState<T>();
   const [tested, setTested] = useState(false);
@@ -48,7 +51,9 @@ export function Predict<T extends string>({
           {test.label}
         </button>
       )}
-      {tested && answer === undefined && <p>Running the test…</p>}
+      {tested && answer === undefined && (
+        <p role={note ? "status" : undefined}>{note ?? "Running the test…"}</p>
+      )}
       {tested && answer !== undefined && (
         <p role="status">
           <b>{guess === answer ? "Yes." : "Not quite."}</b> {explain}
