@@ -244,7 +244,14 @@ await withChrome(async (browser, base) => {
   await page.goto(base + "#i4");
   await button("Experiments").click();
   await page.getByText("Engine balance", { exact: true }).click();
+  // The crank change is the test of a prediction made first.
+  assert.equal(await button("Try 1 → 2 → 3 → 4").count(), 0);
+  await button("A rocking moment appears").click();
   await button("Try 1 → 2 → 3 → 4").click();
+  assert.match(
+    await text(".predict [role=status]"),
+    /Yes\..*pair cylinders 1 and 4, 2 and 3.*pairs 1 and 3, 2 and 4.*from 0 to 407 N·m/s,
+  );
   assert.match(await text(".means"), /407.0 N·m/);
   await button("Torque").click();
   await page.getByLabel("Balance angle").press("End");

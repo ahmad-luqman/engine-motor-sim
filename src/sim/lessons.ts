@@ -1,3 +1,5 @@
+import type { Balance } from "./balance";
+import { offset, type Machine } from "./catalog";
 import type { driveSweep } from "./driveSweep";
 
 // Prediction lessons for the guided experiments. Each answer is computed
@@ -34,4 +36,33 @@ export function driveLesson(rows: DriveRows, rpm: number) {
     without: row.qOnly_torque_Nm,
     dropout,
   };
+}
+
+export type BalanceOutcome = "none" | "force" | "moment";
+export const balanceChoices: { id: BalanceOutcome; label: string }[] = [
+  { id: "none", label: "The mounts feel no difference" },
+  { id: "force", label: "A shaking force appears" },
+  { id: "moment", label: "A rocking moment appears" },
+];
+
+// Cylinder numbers that share a crank throw, from each cylinder's phase.
+export function throws(m: Machine) {
+  const groups = new Map<number, number[]>();
+  for (let i = 0; i < m.n; i++) {
+    const pin = Math.round(((offset(m, i) % 360) + 360) % 360);
+    groups.set(pin, [...(groups.get(pin) ?? []), i + 1]);
+  }
+  return [...groups.values()];
+}
+
+// What changing to the other firing order does to the first-order
+// reactions. Within a newton or newton-metre the two are the same.
+export function balanceLesson(now: Balance, next: Balance) {
+  const outcome: BalanceOutcome =
+    next.peak.primaryForce > now.peak.primaryForce + 1
+      ? "force"
+      : next.peak.primaryMoment > now.peak.primaryMoment + 1
+        ? "moment"
+        : "none";
+  return { outcome, now: now.peak, next: next.peak };
 }

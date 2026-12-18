@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Axis3d, Download, Link2, X } from "lucide-react";
 import {
   bank,
@@ -8,7 +8,9 @@ import {
   type Machine,
   type Params,
 } from "./sim/catalog";
-import { type Balance } from "./sim/balance";
+import { balance, type Balance } from "./sim/balance";
+import { Predict } from "./predict";
+import { balanceChoices, balanceLesson, throws } from "./sim/lessons";
 import { weightControls, noWeights, type Weights } from "./sim/counterweight";
 import { solverRevision, type Experiment } from "./sim/experiment";
 import { TracePlot } from "./tracePlot";
@@ -336,6 +338,22 @@ export function BalancePanel({
     0,
   )!;
   const next = stockOrder ? sequential : stock;
+  // Compare the two cranks directly, whichever one is on screen.
+  const [tried, setTried] = useState(false);
+  const lesson = useMemo(
+    () =>
+      four
+        ? balanceLesson(
+            balance(stock, p, e.rpm!, e.weights),
+            balance(sequential, p, e.rpm!, e.weights),
+          )
+        : undefined,
+    [four, stock, sequential, p, e.rpm, e.weights],
+  );
+  const pairs = (m: Machine) =>
+    throws(m)
+      .map((g) => g.join(" and "))
+      .join(", ");
   return (
     <aside className="labSide">
       <div className="panelTitle">
@@ -354,17 +372,56 @@ export function BalancePanel({
             <span>{e.angle}°</span>
           </div>
           <div className="crankOrder">{m.order.join(" → ")}</div>
-          {four && (
+          {four && !(lesson && (stockOrder || tried)) && (
             <button className="primary" onClick={() => alter(next)}>
               Try {next.order.join(" → ")}
             </button>
           )}
-          <p>
-            {four
-              ? "Can an engine rock when its primary forces cancel? Compare the moment and torque plots."
-              : "The white dot is the vector sum at the selected angle. Each ring has its own scale."}
-          </p>
+          {/* The lesson below asks this question without the hint. */}
+          {!(lesson && (stockOrder || tried)) && (
+            <p>
+              {four
+                ? "Can an engine rock when its primary forces cancel? Compare the moment and torque plots."
+                : "The white dot is the vector sum at the selected angle. Each ring has its own scale."}
+            </p>
+          )}
         </section>
+        {lesson && (stockOrder || tried) && (
+          <Predict
+            question={`If the firing order becomes ${sequential.order.join(" → ")}, what changes at the mounts?`}
+            hint={`The crank is rebuilt to fire in that order. Predict before you compare the force and moment plots.`}
+            choices={balanceChoices}
+            answer={lesson.outcome}
+            test={{
+              label: `Try ${sequential.order.join(" → ")}`,
+              run: () => {
+                setTried(true);
+                alter(sequential);
+              },
+            }}
+            explain={
+              <>
+                Stock pins pair cylinders {pairs(stock)}; the new crank pairs{" "}
+                {pairs(sequential)}. At {fmt(e.rpm!, 0)} rpm the 1× shaking
+                force goes from {fmt(lesson.now.primaryForce, 0)} to{" "}
+                {fmt(lesson.next.primaryForce, 0)} N and the 1× rocking moment
+                from {fmt(lesson.now.primaryMoment, 0)} to{" "}
+                {fmt(lesson.next.primaryMoment, 0)} N·m.{" "}
+                {lesson.outcome === "moment" &&
+                  "Two pistons still rise while two fall, so the forces cancel. The stock pairs mirror each other about the middle of the crank, but the new ones do not, so their forces twist the block. "}
+                The 2× force is {fmt(lesson.next.secondaryForce, 0)} N with
+                either crank. The Moment plot shows the difference.
+              </>
+            }
+          />
+        )}
+        {tried && !stockOrder && (
+          <section>
+            <button className="text" onClick={() => alter(stock)}>
+              Return to {stock.order.join(" → ")}
+            </button>
+          </section>
+        )}
         <div className="switchPanel labTabs">
           <button aria-pressed={!tune} onClick={() => edit(false)}>
             Reactions
