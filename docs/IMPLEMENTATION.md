@@ -98,6 +98,19 @@ Run `npm run build` followed by `npm run profile:comparison -- --dist --subpath`
 
 - **Solver API.** The [local v1 interface](SOLVER.md) accepts typed requests or JSON for discovery, control descriptions, points and sweeps. All presets and benches use the existing validators and share links.
 
+### Prediction lessons
+
+Every guided experiment now asks a question, takes a real control change as the test and explains the result with the lab's own numbers. [`lessons.ts`](../src/sim/lessons.ts) computes each answer, so a lesson opened on a live, edited machine still states what that machine does. [`predict.tsx`](../src/predict.tsx) is the shared prompt; the firing lesson keeps its own diagnosis steps.
+
+| Guide | Question | Test | Default answer |
+| --- | --- | --- | --- |
+| Field weakening | At the held speed, what happens if weakening is switched off? | Switch it off | At 8,000 rpm the drive loses control from 7,708 rpm and only −10.05 N·m of drag remains |
+| Engine balance | What does a 1 → 2 → 3 → 4 crank do to the mounts? | Try that order | The 1× force stays at 0; a 407 N·m rocking moment appears because pins pair 1 and 3, 2 and 4 |
+| Road load | On a 6% hill, which gear burns less from 40 to 80 km/h? | Set the grade | Ratio 8: 31.46 g against 35.04 g, though ratio 5 wins on the level |
+| Operating map | Is a power cheaper slow and heavy or fast and light? | Inspect both cells | At 22 kW, 1,320 rpm and full throttle: 235 g/kWh against 303 g/kWh at 3,120 rpm |
+
+Readings that give the answer away, such as the q-only torque and the balance hint, stay hidden until the prediction is tested. [`lessons.test.ts`](../tests/lessons.test.ts) checks each answer against the solver, and the [browser tests](../tests/experiments.ts) predict, test and read each explanation.
+
 ### What stays open
 
 - **Model exports and external integrations** still need separate proposals.

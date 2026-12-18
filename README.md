@@ -94,6 +94,8 @@ In [Road load](http://localhost:5173/#i4?v=1&d=1&lab=road&throttle=100&ratio=5&g
 
 Open the [operating map](http://localhost:5173/#i4?v=1&d=1&lab=map&cell=1633) to probe speed and throttle, switch to a torque axis or open a point on the bench. **View map** from a road trip overlays the drive and sums fuel by speed band. Select the trace to recover a recorded sample, including the exact cruise throttle and mean piston temperature. The [map guide](docs/MAPS.md) covers blank cells, sensitivity, motor, turbofan and marine maps, and comparing your own measurements at held-out speeds.
 
+Each guide asks for a prediction before you test it. **Field weakening** asks what happens at the held speed if weakening is switched off. **Engine balance** asks what a 1 → 2 → 3 → 4 crank does to the mounts. **Road load** shows the level pull, then asks which gear wins on a 6% hill. **Operating map** asks whether a power is cheaper slow at heavy load or fast at light load. The test is a real control change, and the answer comes from the same solver output the lab plots, so it holds for an edited machine. Answers live in `src/sim/lessons.ts`.
+
 ### From atmospheric pumps to steam turbines
 
 ![Locomotive cutaway with a working cylinder, steam supply and exhaust](docs/locomotive.jpg)
