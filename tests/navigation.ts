@@ -76,8 +76,19 @@ await withChrome(async (browser, base) => {
     .getByRole("button", { name: "Guided", exact: true })
     .and(page.locator('[aria-pressed="true"]'))
     .waitFor();
-  await dialog.getByText("Field weakening").first().waitFor();
-  await close();
+  // Picking a guide launches it, and the next openings use the usual tab.
+  await dialog.getByText("Field weakening").first().click();
+  await page.locator(".predict").waitFor();
+  for (const name of ["Experiments", "Machines"]) {
+    await nav(name);
+    await dialog
+      .getByRole("button", { name: "All", exact: true })
+      .and(page.locator('[aria-pressed="true"]'))
+      .waitFor();
+    assert.ok((await dialog.locator("[data-result]").count()) > 0, name);
+    await close();
+  }
+  await page.goto(base);
   await page.reload();
   await view("Simulator");
   assert.equal(await welcome.count(), 0);
