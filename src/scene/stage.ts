@@ -277,8 +277,6 @@ export class Stage {
                 : pistonRig
     )(m, p, v);
     batchRigid(this.rig);
-    this.measureParts(this.rig);
-    this.shadows();
     this.scene.add(this.rig.root);
     this.orientation = steamEngine(m)
       ? m.kind === "steamTurbine"
@@ -304,6 +302,10 @@ export class Stage {
                     ? vec(1.24, 0.33, 0.55)
                     : vec(0.55, 0.35, 1);
     this.rig.update(frame);
+    // Measure after the first update: animated instances such as the timing
+    // belt are only placed by update, and the bounds computed here are kept.
+    this.measureParts(this.rig);
+    this.shadows();
     this.section();
     if (reset) this.home();
     this.layer.replaceChildren(
