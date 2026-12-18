@@ -104,7 +104,7 @@ Run `npm run build` followed by `npm run profile:comparison -- --dist --subpath`
 - **Flight conditions.** Inlet and high-speed flight effects wait for supporting data.
 - **The economy line has no interior optimum.** In the inline-four model, fuel at fixed power rises with speed, so the best point always rests on a constraint. The bench reports which one.
 
-**Three decisions stay with the maintainer.** Choosing a license, enabling public hosting and claiming a knock limit are outside this plan.
+**One decision stays with the maintainer:** claiming a knock limit is outside this plan. TorqueLab is MIT-licensed and published on [GitHub Pages](https://ahmad-luqman.github.io/torquelab/) from each passing push to `main`.
 
 ## Reproduce the checks
 
@@ -123,4 +123,4 @@ On Linux runners without a GPU, the workflow sets `LIBGL_ALWAYS_SOFTWARE=1` and 
 
 The [browser tests](../tests/experiments.ts) load the packaged app under `/torquelab/`. They cover keyboard and narrow-screen interactions, links, saved experiments, chart exports, worker cancellation, the two road CSVs after replay and precise map selections. The [CLI tests](../tests/cli.test.ts) check the same reference points without a renderer. The [framing suite](../tests/framing.ts) checks 640 camera positions, including the shared experiments and all 36 presets.
 
-The results above are predictions under the [model assumptions](PHYSICS.md). The [measurement tests](../tests/measurements.test.ts) use synthetic data to check the import, fit and held-out errors. The [Workshop calibration checks](CALIBRATION.md) use separate empirical datasets. The operating-map import still needs independent measurements for each specific machine. Public hosting and a distribution license remain separate decisions.
+The results above are predictions under the [model assumptions](PHYSICS.md). The [measurement tests](../tests/measurements.test.ts) use synthetic data to check the import, fit and held-out errors. The [Workshop calibration checks](CALIBRATION.md) use separate empirical datasets. The operating-map import still needs independent measurements for each specific machine.
