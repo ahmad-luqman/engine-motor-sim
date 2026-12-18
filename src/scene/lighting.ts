@@ -22,6 +22,19 @@ export const baseLight: Lighting = {
   cut: 0,
 };
 
+// Whether one opaque part casts a shadow. `size` is the part's bounding
+// radius as a fraction of the whole machine's diagonal. Every caster is drawn
+// a second time in the shadow pass, which is half of all draws: in the V12,
+// skipping parts under 0.01 saves 66 of 1,649 draws, under 0.02 saves 168,
+// under 0.03 saves 379 and under 0.05 saves 566.
+export function castsShadow(size: number, quality: Lighting["quality"]) {
+  return size >= shadowFloor[quality];
+}
+// Measured on the V12 at High: a floor of 0.02 changes 0.24% of pixels,
+// mostly belt and pulley contact shading, and saves about 0.8 ms of script
+// per frame with the CPU slowed fourfold. Ultra keeps every shadow.
+const shadowFloor = { Fast: 0.03, High: 0.02, Ultra: 0 };
+
 export class LightingRig {
   key = new T.DirectionalLight();
   rim = new T.DirectionalLight();

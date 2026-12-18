@@ -21,6 +21,7 @@ import { temperatureColor, thermalRange } from "../src/scene/thermal";
 import { pumpTrace } from "../src/sim/newcomen";
 import { batchRigid } from "../src/scene/batch";
 import { dispose } from "../src/scene/parts";
+import { castsShadow, type Lighting } from "../src/scene/lighting";
 
 for (const id of [
   "i4",
@@ -313,4 +314,12 @@ test("the beam winds its two chains through equal and opposite distances", () =>
     }
     dispose(rig.root);
   }
+});
+
+test("shadow casters thin out from Ultra to Fast and keep large parts", () => {
+  const casters = (q: Lighting["quality"]) =>
+    [0.001, 0.015, 0.025, 0.2].filter((size) => castsShadow(size, q));
+  assert.deepEqual(casters("Ultra"), [0.001, 0.015, 0.025, 0.2]);
+  assert.deepEqual(casters("High"), [0.025, 0.2]);
+  assert.deepEqual(casters("Fast"), [0.2]);
 });
