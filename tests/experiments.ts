@@ -403,6 +403,18 @@ await withChrome(async (browser, base) => {
   );
   assert.match(await text(".roadPage, .trialPage"), /6\.0% grade/);
   await check();
+  // The map guide compares two cells that make the same power.
+  await page.goto(base + encodeExperiment(startGuide("map")));
+  await page.locator(".predict").waitFor();
+  await page.getByRole("button", { name: /rpm at 100% throttle/ }).click();
+  await button("Inspect both cells").click();
+  assert.match(
+    await text(".predict [role=status]"),
+    /Yes\..*g\/kWh.*% more fuel for the same power/s,
+  );
+  await button("Inspect the slow cell").click();
+  assert.match(await text(".mapSide"), /100% throttle|100 %/);
+  await check();
   console.log(
     "Verified rolling pulls, cruise, edits, pinned A/B replay, map return and road limits",
   );

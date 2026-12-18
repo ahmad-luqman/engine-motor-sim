@@ -25,6 +25,8 @@ import { Measurements } from "./measurements";
 import { MapPlot, numberText } from "./mapPlot";
 import { Range } from "./range";
 import { useBatch } from "./useBatch";
+import { Predict } from "./predict";
+import { mapLesson, type MapOutcome } from "./sim/lessons";
 import { Adjustment, csv, fmt } from "./widgets";
 
 export type MapSettings = Pick<
@@ -318,6 +320,11 @@ export function MapLab({ input, change, open, exit, share }: Props) {
   const select = (cell: number) => change({ cell, at: undefined });
   const selectTime = (at: number) => change({ at, cell: undefined });
   const drive = result?.drive;
+  // Same power two ways: slow at heavy load or fast at light load.
+  const lesson = useMemo(
+    () => (result && !road ? mapLesson(result.grid) : undefined),
+    [result, road],
+  );
   const sample =
     drive && input.at !== undefined
       ? drive.rows[roadIndex(drive, input.at)]
@@ -457,6 +464,45 @@ export function MapLab({ input, change, open, exit, share }: Props) {
                 change={(winding) => change({ winding })}
               />
             </section>
+          )}
+          {lesson && (
+            <Predict
+              key={result!.grid.id}
+              question={`Which makes ${fmt(lesson.target, 0)} kW on less fuel?`}
+              hint="Each point is a grid cell making about that power. Predict before you inspect them."
+              choices={
+                [
+                  {
+                    id: "slow",
+                    label: `${fmt(lesson.slow.x, 0)} rpm at ${fmt(lesson.slow.y, 0)}% throttle`,
+                  },
+                  {
+                    id: "fast",
+                    label: `${fmt(lesson.fast.x, 0)} rpm at ${fmt(lesson.fast.y, 0)}% throttle`,
+                  },
+                  { id: "same", label: "About the same" },
+                ] satisfies { id: MapOutcome; label: string }[]
+              }
+              answer={lesson.outcome}
+              test={{
+                label: "Inspect both cells",
+                run: () => select(lesson.fast.index),
+              }}
+              explain={
+                <>
+                  The slow point burns {fmt(lesson.slow.bsfc!, 0)} g/kWh and the
+                  fast one {fmt(lesson.fast.bsfc!, 0)} g/kWh.{" "}
+                  {lesson.outcome === "slow" &&
+                    `That is ${fmt((lesson.fast.bsfc! / lesson.slow.bsfc! - 1) * 100, 0)}% more fuel for the same power. The fast point turns the crank ${fmt(lesson.fast.x / lesson.slow.x, 1)} times as often, and every turn pays friction, which rises with speed in this model. Its part-open throttle also lowers intake pressure, so the pumping loop costs more. `}
+                  <button
+                    className="text"
+                    onClick={() => select(lesson.slow.index)}
+                  >
+                    Inspect the slow cell
+                  </button>
+                </>
+              }
+            />
           )}
           {result && drive && !drive.rows.length && input.at !== undefined ? (
             <section>
