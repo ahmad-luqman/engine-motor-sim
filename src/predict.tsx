@@ -1,0 +1,57 @@
+import { useState, type ReactNode } from "react";
+
+// Commit to an answer, take the action that tests it, then read why.
+// State stays local: a shared link reopens the lab, not the lesson.
+export function Predict<T extends string>({
+  question,
+  hint,
+  choices,
+  answer,
+  test,
+  explain,
+}: {
+  question: string;
+  hint: ReactNode;
+  choices: { id: T; label: string }[];
+  answer: T;
+  test: { label: string; run: () => void };
+  explain: ReactNode;
+}) {
+  const [guess, setGuess] = useState<T>();
+  const [tested, setTested] = useState(false);
+  return (
+    <section className="predict">
+      <h3>{question}</h3>
+      <p>{hint}</p>
+      <div className="pills">
+        {choices.map((c) => (
+          <button
+            key={c.id}
+            aria-pressed={guess === c.id}
+            className={guess === c.id ? "selected" : ""}
+            disabled={tested}
+            onClick={() => setGuess(c.id)}
+          >
+            {c.label}
+          </button>
+        ))}
+      </div>
+      {guess !== undefined && !tested && (
+        <button
+          className="primary"
+          onClick={() => {
+            test.run();
+            setTested(true);
+          }}
+        >
+          {test.label}
+        </button>
+      )}
+      {tested && (
+        <p role="status">
+          <b>{guess === answer ? "Yes." : "Not quite."}</b> {explain}
+        </p>
+      )}
+    </section>
+  );
+}

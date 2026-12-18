@@ -623,6 +623,17 @@ await withChrome(async (browser, base) => {
     await text(".limitCard"),
     /5,944 rpm.*-113.4 A.*182.0 A.*68.57 N·m.*230.9 \/ 230.9 V/s,
   );
+  // The lesson hides the q-only answer until a prediction is tested.
+  assert.doesNotMatch(await text(".limitCard"), /q only/);
+  assert.match(await text(".predict"), /At 8,000 rpm.*1.35× base speed/s);
+  await button("The drive loses control").click();
+  await button("Switch field weakening off").click();
+  assert.match(
+    await text(".predict [role=status]"),
+    /Yes\..*from 7,\d{3} rpm.*-10.05 N·m/s,
+  );
+  assert.equal(await page.getByLabel("Current control").inputValue(), "0");
+  await page.getByLabel("Current control").selectOption("1");
   assert.match(await text(".limitCard"), /q only · shaft drag.*-10.05 N·m/s);
   assert.match(
     (await page.locator(".tracePlot svg[role=img]").textContent()) ?? "",
