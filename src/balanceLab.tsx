@@ -350,6 +350,8 @@ export function BalancePanel({
         : undefined,
     [four, stock, sequential, p, e.rpm, e.weights],
   );
+  // Until the prediction is tested, the crank toggle and hint would answer it.
+  const asking = !!lesson && stockOrder && !tried;
   const pairs = (m: Machine) =>
     throws(m)
       .map((g) => g.join(" and "))
@@ -372,13 +374,13 @@ export function BalancePanel({
             <span>{e.angle}°</span>
           </div>
           <div className="crankOrder">{m.order.join(" → ")}</div>
-          {four && !(lesson && (stockOrder || tried)) && (
+          {four && !asking && (
             <button className="primary" onClick={() => alter(next)}>
               Try {next.order.join(" → ")}
             </button>
           )}
           {/* The lesson below asks this question without the hint. */}
-          {!(lesson && (stockOrder || tried)) && (
+          {!asking && (
             <p>
               {four
                 ? "Can an engine rock when its primary forces cancel? Compare the moment and torque plots."
@@ -414,13 +416,6 @@ export function BalancePanel({
               </>
             }
           />
-        )}
-        {tried && !stockOrder && (
-          <section>
-            <button className="text" onClick={() => alter(stock)}>
-              Return to {stock.order.join(" → ")}
-            </button>
-          </section>
         )}
         <div className="switchPanel labTabs">
           <button aria-pressed={!tune} onClick={() => edit(false)}>

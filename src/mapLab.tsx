@@ -474,11 +474,11 @@ export function MapLab({ input, change, open, exit, share }: Props) {
                 [
                   {
                     id: "slow",
-                    label: `${fmt(lesson.slow.x, 0)} rpm at ${fmt(lesson.slow.y, 0)}% throttle`,
+                    label: `${fmt(lesson.slow.x, 0)} rpm at ${fmt(lesson.slow.y, 0)}${y.unit} ${y.label.toLowerCase()}`,
                   },
                   {
                     id: "fast",
-                    label: `${fmt(lesson.fast.x, 0)} rpm at ${fmt(lesson.fast.y, 0)}% throttle`,
+                    label: `${fmt(lesson.fast.x, 0)} rpm at ${fmt(lesson.fast.y, 0)}${y.unit} ${y.label.toLowerCase()}`,
                   },
                   { id: "same", label: "About the same" },
                 ] satisfies { id: MapOutcome; label: string }[]
@@ -493,7 +493,7 @@ export function MapLab({ input, change, open, exit, share }: Props) {
                   The slow point burns {fmt(lesson.slow.bsfc!, 0)} g/kWh and the
                   fast one {fmt(lesson.fast.bsfc!, 0)} g/kWh.{" "}
                   {lesson.outcome === "slow" &&
-                    `That is ${fmt((lesson.fast.bsfc! / lesson.slow.bsfc! - 1) * 100, 0)}% more fuel for the same power. The fast point turns the crank ${fmt(lesson.fast.x / lesson.slow.x, 1)} times as often, and every turn pays friction, which rises with speed in this model. Its part-open throttle also lowers intake pressure, so the pumping loop costs more. `}
+                    `That is ${fmt((lesson.fast.bsfc! / lesson.slow.bsfc! - 1) * 100, 0)}% more fuel for the same power. The fast point turns the crank ${fmt(lesson.fast.x / lesson.slow.x, 1)} times as often, and every turn pays friction, which rises with speed in this model. ${m.kind === "diesel" ? "This diesel's intake is not throttled in the model, so there is no throttling penalty; the friction remains." : "Its part-open throttle also lowers intake pressure, so the pumping loop costs more."} `}
                   <button
                     className="text"
                     onClick={() => select(lesson.slow.index)}

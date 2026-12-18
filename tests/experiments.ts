@@ -10,6 +10,9 @@ import {
 } from "../src/sim/experiment";
 import { driveSweep } from "../src/sim/driveSweep";
 import { startGuide } from "../src/sim/activities";
+import { mapLesson } from "../src/sim/lessons";
+import { operatingMap } from "../src/sim/maps";
+import { mapWidth } from "../src/sim/mapSpec";
 import { firingComparison, firingTable } from "../src/sim/firing";
 
 await withChrome(async (browser, base) => {
@@ -254,6 +257,8 @@ await withChrome(async (browser, base) => {
     /Yes\..*pair cylinders 1 and 4, 2 and 3.*pairs 1 and 3, 2 and 4.*from 0 to 407 N·m/s,
   );
   assert.match(await text(".means"), /407.0 N·m/);
+  // After the test the ordinary crank toggle returns.
+  assert.equal(await button("Try 1 → 3 → 4 → 2").count(), 1);
   await button("Torque").click();
   await page.getByLabel("Balance angle").press("End");
   assert.equal(await page.getByLabel("Shaft angle").inputValue(), "719");
@@ -394,13 +399,18 @@ await withChrome(async (browser, base) => {
   // The road guide asks about a hill after showing the level pull.
   await page.goto(base + encodeExperiment(startGuide("road")));
   await page.locator(".predict").waitFor();
-  assert.match(await text(".predict"), /On the level road Gear A \(5\.0\)/);
-  await button("Gear B (8.0) uses less").click();
+  assert.match(await text(".predict"), /On the level road.*ratio 5\.0/s);
+  await button("Ratio 8.0 uses less").click();
   await button("Set a 6% grade").click();
+  const verdict = await text(".predict [role=status]");
   assert.match(
-    await text(".predict [role=status]"),
-    /Yes\..*in A but only.*in B.*B burns more each second/s,
+    verdict,
+    /Yes\..*in ratio 5\.0.*in ratio 8\.0.*ratio 8\.0, spins the engine faster/s,
   );
+  // Swapping gears afterwards cannot relabel the frozen verdict.
+  await title("Use comparison gear").click();
+  await page.locator(".runResults").waitFor();
+  assert.equal(await text(".predict [role=status]"), verdict);
   assert.match(await text(".roadPage, .trialPage"), /6\.0% grade/);
   await check();
   // The map guide compares two cells that make the same power.
@@ -413,7 +423,19 @@ await withChrome(async (browser, base) => {
     /Yes\..*g\/kWh.*% more fuel for the same power/s,
   );
   await button("Inspect the slow cell").click();
-  assert.match(await text(".mapSide"), /100% throttle|100 %/);
+  const mapGuide = startGuide("map");
+  const slowCell = mapLesson(
+    operatingMap(getMachine(mapGuide.a.id), mapGuide.a.p),
+  )!.slow;
+  // The inspector's sliders hold the slow cell's column and row.
+  assert.equal(
+    Number(await page.getByLabel("Map speed").inputValue()),
+    slowCell.index % mapWidth,
+  );
+  assert.equal(
+    Number(await page.getByLabel("Map Throttle").inputValue()),
+    Math.floor(slowCell.index / mapWidth),
+  );
   await check();
   console.log(
     "Verified rolling pulls, cruise, edits, pinned A/B replay, map return and road limits",

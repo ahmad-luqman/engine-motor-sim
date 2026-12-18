@@ -22,7 +22,16 @@ export function driveLesson(rows: DriveRows, rpm: number) {
   const row = rows.find((r) => r.rpm === rpm);
   if (!row) return;
   const base = row.base_rpm;
-  if (rpm < base * 1.05 || !row.controlled) return { base, ready: false };
+  // An open drive has no torque to compare: either nothing is commanded or
+  // even field weakening cannot hold the voltage limit.
+  if (!row.controlled)
+    return {
+      base,
+      ready: false,
+      reason: row.command_A === 0 ? ("off" as const) : ("beyond" as const),
+    };
+  if (rpm < base * 1.05)
+    return { base, ready: false, reason: "below" as const };
   const outcome: DriveOutcome = !row.qOnly_controlled
     ? "opens"
     : row.qOnly_torque_Nm > 0.8 * row.torque_Nm
@@ -71,31 +80,46 @@ export function balanceLesson(now: Balance, next: Balance) {
 
 export type RoadOutcome = "a" | "b" | "same";
 export const lessonGrade = 6;
-type Pull = { ratio: number; run: RoadRun };
-const pull = ({ ratio, run }: Pull) => {
-  const end = run.rows.at(-1)!;
-  return {
-    ratio,
-    time: end.time_s,
-    fuel: end.fuel_g,
-    rate: end.fuel_g / end.time_s,
-  };
-};
+export type Pull = { ratio: number; run: RoadRun };
 export const pullDone = (x: Pull) =>
   x.run.status === "complete" && x.run.rows.length > 0;
+const pull = (x: Pull) => {
+  const end = x.run.rows.at(-1);
+  return pullDone(x) && end
+    ? {
+        ratio: x.ratio,
+        status: x.run.status,
+        done: true as const,
+        time: end.time_s,
+        fuel: end.fuel_g,
+        rate: end.fuel_g / end.time_s,
+      }
+    : { ratio: x.ratio, status: x.run.status, done: false as const };
+};
 
-// Which locked gear burns less fuel for the same 40–80 km/h pull. Within
-// 2% the two are called the same.
-export function roadLesson(flat: [Pull, Pull], hill: [Pull, Pull]) {
-  const [a0, b0] = flat.map(pull),
-    [a, b] = hill.map(pull);
-  const outcome: RoadOutcome =
-    Math.abs(a.fuel - b.fuel) < 0.02 * Math.min(a.fuel, b.fuel)
-      ? "same"
-      : a.fuel < b.fuel
-        ? "a"
-        : "b";
-  return { outcome, flat: [a0, b0], hill: [a, b] };
+// Which locked gear burns less fuel for the same 40–80 km/h pull on the
+// hill. Runs are matched to the level pulls by ratio, not by position, so
+// swapping the gears afterwards cannot relabel them. A gear that cannot
+// finish loses; if neither finishes there is no verdict. Within 2% the
+// two are called the same.
+export function roadLesson(flat: [Pull, Pull], hill: Pull[]) {
+  const matched = flat.map((f) => hill.find((h) => h.ratio === f.ratio));
+  if (matched.some((h) => !h)) return;
+  const [a, b] = matched.map((h) => pull(h!));
+  const level = flat.map(pull);
+  let outcome: RoadOutcome | undefined;
+  if (a.done && b.done)
+    outcome =
+      Math.abs(a.fuel - b.fuel) < 0.02 * Math.min(a.fuel, b.fuel)
+        ? "same"
+        : a.fuel < b.fuel
+          ? "a"
+          : "b";
+  else if (a.done) outcome = "a";
+  else if (b.done) outcome = "b";
+  // The lower gear has the larger overall ratio.
+  const lower = a.ratio > b.ratio ? 0 : 1;
+  return { outcome, flat: level, hill: [a, b], lower };
 }
 
 export type MapOutcome = "slow" | "fast" | "same";
