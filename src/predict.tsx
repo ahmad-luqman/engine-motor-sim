@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 
 // Commit to an answer, take the action that tests it, then read why.
 // State stays local: a shared link reopens the lab, not the lesson.
+// An answer computed after the action, as in a worker, may arrive later.
 export function Predict<T extends string>({
   question,
   hint,
@@ -13,9 +14,9 @@ export function Predict<T extends string>({
   question: string;
   hint: ReactNode;
   choices: { id: T; label: string }[];
-  answer: T;
+  answer?: T;
   test: { label: string; run: () => void };
-  explain: ReactNode;
+  explain?: ReactNode;
 }) {
   const [guess, setGuess] = useState<T>();
   const [tested, setTested] = useState(false);
@@ -47,7 +48,8 @@ export function Predict<T extends string>({
           {test.label}
         </button>
       )}
-      {tested && (
+      {tested && answer === undefined && <p>Running the test…</p>}
+      {tested && answer !== undefined && (
         <p role="status">
           <b>{guess === answer ? "Yes." : "Not quite."}</b> {explain}
         </p>

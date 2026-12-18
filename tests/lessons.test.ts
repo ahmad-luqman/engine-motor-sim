@@ -8,7 +8,17 @@ import {
 } from "../src/sim/catalog";
 import { balance } from "../src/sim/balance";
 import { driveSweep } from "../src/sim/driveSweep";
-import { balanceLesson, driveLesson, throws } from "../src/sim/lessons";
+import {
+  balanceLesson,
+  driveLesson,
+  lessonGrade,
+  pullDone,
+  roadLesson,
+  throws,
+} from "../src/sim/lessons";
+import { roadRun } from "../src/sim/road";
+import { roadDefaults } from "../src/sim/roadPlan";
+type Pull = { ratio: number; run: ReturnType<typeof roadRun> };
 
 test("the drive lesson answer follows the sweep at the held speed", () => {
   const m = getMachine("pmsm"),
@@ -50,5 +60,27 @@ test("the balance lesson finds a rocking moment, not a force, on the sequential 
   assert.ok(lesson.now.primaryMoment < 1 && lesson.next.primaryMoment > 300);
   assert.ok(
     Math.abs(lesson.now.secondaryForce - lesson.next.secondaryForce) < 1e-6,
+  );
+});
+
+test("the road lesson flips from the taller gear on the level to the lower gear uphill", () => {
+  const m = getMachine("i4"),
+    p: Params = { ...defaults(m), throttle: 100 };
+  const pulls = (grade: number) =>
+    [5, 8].map((ratio) => ({
+      ratio,
+      run: roadRun(m, p, { ...roadDefaults(), ratio, grade }),
+    })) as [Pull, Pull];
+  const level = pulls(0),
+    hill = pulls(lessonGrade);
+  assert.ok([...level, ...hill].every(pullDone));
+  const lesson = roadLesson(level, hill);
+  assert.ok(lesson.flat[0].fuel < lesson.flat[1].fuel, "A wins on the level");
+  assert.equal(lesson.outcome, "b");
+  assert.ok(lesson.hill[1].rate > lesson.hill[0].rate, "B burns faster");
+  assert.ok(
+    lesson.hill[0].time / lesson.flat[0].time >
+      lesson.hill[1].time / lesson.flat[1].time,
+    "the hill stretches A's pull more",
   );
 });
