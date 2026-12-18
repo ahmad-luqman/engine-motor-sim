@@ -102,6 +102,7 @@ import { balance } from "./sim/balance";
 import { companionFrame, firingComparison } from "./sim/firing";
 import { FiringPanel, FiringPlot } from "./firingLab";
 import { savedLink, SetupsDialog, useSetups } from "./setups";
+import { useWelcome, Welcome } from "./welcome";
 const Library = lazy(() => import("./library"));
 function App({ initialDialog }: { initialDialog?: MachineTool }) {
   const [startup] = useState(readLocation);
@@ -121,6 +122,8 @@ function App({ initialDialog }: { initialDialog?: MachineTool }) {
   const [reading, setReading] = useState<ShaftReading>();
   const [fragment, freezeLink] = useState("");
   const [instance, refresh] = useState(0);
+  const welcome = useWelcome();
+  const [guided, openGuided] = useState(false);
   const activity = pair ? guides.firing.name : lab && guides[lab].name;
   const [page, setPage] = useWorkspaceView(m.name, activity),
     [modal, show] = useState<string>(
@@ -218,6 +221,7 @@ function App({ initialDialog }: { initialDialog?: MachineTool }) {
   const close = () => {
     show("");
     warn("");
+    openGuided(false);
   };
   function pick(name: string, index?: number) {
     setPart(name);
@@ -783,6 +787,16 @@ function App({ initialDialog }: { initialDialog?: MachineTool }) {
                   {full ? <Minimize /> : <Maximize />}
                 </button>
               </div>
+              {welcome.open && !activity && (
+                <Welcome
+                  start={() => {
+                    welcome.done();
+                    openGuided(true);
+                    show("Experiments");
+                  }}
+                  dismiss={welcome.done}
+                />
+              )}
               <div className="status">
                 <i className={play ? "" : "paused"} />
                 {play ? "Running" : "Paused"}
@@ -1138,6 +1152,7 @@ function App({ initialDialog }: { initialDialog?: MachineTool }) {
         >
           <Library
             initial={modal}
+            filter={guided ? "Guided" : undefined}
             current={m}
             params={p}
             close={close}
@@ -1152,11 +1167,12 @@ function App({ initialDialog }: { initialDialog?: MachineTool }) {
               rememberExperiment();
               location.hash = benchDestination(item, view);
             }}
-            openGuide={(id) =>
+            openGuide={(id) => {
+              welcome.done();
               navigate(
                 startGuide(id, { machine: m, params: p, frame: frame.current }),
-              )
-            }
+              );
+            }}
             openTool={(name, target) => {
               if (target.id !== m.id) navigate(preset(target));
               if (isAnalysis(name)) sciencePage();
@@ -1343,9 +1359,7 @@ function Root() {
     setRoute({ lab: false, initialDialog: analysis ? undefined : name });
   };
   if (lab) return Workshop ? <Workshop openTool={openTool} /> : null;
-  return (
-    <App initialDialog={initialDialog} />
-  );
+  return <App initialDialog={initialDialog} />;
 }
 createRoot(document.getElementById("root")!).render(<Root />);
 // The built app keeps working without a network after one visit.

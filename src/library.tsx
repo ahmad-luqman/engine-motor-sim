@@ -89,6 +89,8 @@ const Builder = lazy(() =>
 
 type Props = {
   initial: LibraryMode;
+  // The filter to open on, such as Guided from the welcome chip.
+  filter?: LibraryFilter;
   current?: Machine | BenchEntry;
   params?: Params;
   choose: (machine: Machine, params?: Params) => void;
@@ -101,6 +103,7 @@ type Props = {
 
 export default function Library({
   initial,
+  filter: start,
   current,
   params,
   choose,
@@ -114,7 +117,7 @@ export default function Library({
   const [mode, setMode] = useState(initial);
   const [family, setFamily] = useState("");
   const [filter, setFilter] = useState<LibraryFilter>(
-    close ? "All" : "Workshop",
+    start ?? (close ? "All" : "Workshop"),
   );
   const [query, setQuery] = useState("");
   const input = useRef<HTMLInputElement>(null);

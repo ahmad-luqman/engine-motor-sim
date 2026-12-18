@@ -373,6 +373,43 @@ option {
   left: 24px;
   color: #bbc1cc;
 }
+.welcome {
+  position: absolute;
+  right: 22px;
+  bottom: 68px;
+  display: flex;
+  align-items: center;
+  padding: 3px;
+  gap: 2px;
+  border: 1px solid #ff7a3d55;
+  border-radius: 8px;
+  background: #1b1e24e6;
+  box-shadow: 0 6px 18px #0006;
+}
+.welcome button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 5px;
+  font-size: 12px;
+  color: #e8ebf0;
+}
+.welcome button:hover {
+  background: #2a2e36;
+}
+.welcome svg {
+  width: 15px;
+  height: 15px;
+}
+.welcome .welcomeStart svg {
+  color: #ff8a4c;
+}
+.welcome .welcomeClose {
+  padding: 0 7px;
+  color: #9299a6;
+}
 .status i {
   width: 7px;
   height: 7px;
@@ -971,6 +1008,15 @@ kbd {
   .status {
     bottom: 71px;
     font-size: 10px;
+  }
+  .welcome {
+    right: 12px;
+    bottom: 64px;
+  }
+  .welcome button {
+    height: 26px;
+    padding: 0 8px;
+    font-size: 11px;
   }
   .status span {
     display: inline;

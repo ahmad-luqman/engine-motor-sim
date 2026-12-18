@@ -61,6 +61,27 @@ await withChrome(async (browser, base) => {
     await close();
   };
 
+  // A first visit to the bare address offers the guided experiments once.
+  // Arriving by a link does not, and the chip stays away once used.
+  const welcome = page.getByRole("button", {
+    name: "New here? Try a guided experiment",
+  });
+  await page.goto(base + "#i4");
+  await view("Simulator");
+  assert.equal(await welcome.count(), 0);
+  await page.goto(base);
+  await page.reload();
+  await welcome.click();
+  await dialog
+    .getByRole("button", { name: "Guided", exact: true })
+    .and(page.locator('[aria-pressed="true"]'))
+    .waitFor();
+  await dialog.getByText("Field weakening").first().waitFor();
+  await close();
+  await page.reload();
+  await view("Simulator");
+  assert.equal(await welcome.count(), 0);
+
   await page.goto(base + "#i4?v=1&d=1&rpm=3600");
   await view("Simulator");
   assert.equal(await page.title(), "Inline-4 · TorqueLab");
