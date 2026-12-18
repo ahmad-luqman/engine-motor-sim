@@ -1,5 +1,5 @@
 import { overlay, type Effect, type Overlay } from "./paths";
-import { LightingRig, baseLight, type Lighting } from "./lighting";
+import { LightingRig, baseLight, castsShadow, type Lighting } from "./lighting";
 import { placeLabels } from "./labels";
 import { fit } from "./framing";
 import { Peer, planes, paneBox, type PeerSetup } from "./paired";
@@ -136,8 +136,35 @@ export class Stage {
       pick(o?.name ?? "", index);
     };
   }
+  // Each opaque part's bounding radius over the machine's diagonal.
+  private parts = new Map<T.Mesh, number>();
+  private measureParts(rig: Rig) {
+    this.parts.clear();
+    rig.root.updateMatrixWorld(true);
+    const box = new T.Box3().setFromObject(rig.root);
+    const diagonal = box.getSize(new T.Vector3()).length() || 1;
+    rig.root.traverse((o) => {
+      if (!(o instanceof T.Mesh) || o.material.transparent) return;
+      if (o instanceof T.InstancedMesh) o.computeBoundingSphere();
+      else o.geometry.computeBoundingSphere();
+      const sphere =
+        o instanceof T.InstancedMesh
+          ? o.boundingSphere
+          : o.geometry.boundingSphere;
+      const radius = sphere!.radius * o.matrixWorld.getMaxScaleOnAxis();
+      this.parts.set(o, radius / diagonal);
+    });
+  }
+  private shadows() {
+    for (const [o, size] of this.parts) {
+      o.castShadow = castsShadow(size, this.lighting.quality);
+      o.receiveShadow = true;
+    }
+  }
   configure(config: Lighting) {
+    const quality = this.lighting?.quality;
     this.lighting = config;
+    if (quality !== config.quality) this.shadows();
     this.lights.apply(config, this.renderer);
     this.finish.quality(config.quality !== "Fast");
     const ratio = this.lights.resolution(
@@ -250,12 +277,8 @@ export class Stage {
                 : pistonRig
     )(m, p, v);
     batchRigid(this.rig);
-    this.rig.root.traverse((o) => {
-      if (o instanceof T.Mesh && !o.material.transparent) {
-        o.castShadow = true;
-        o.receiveShadow = true;
-      }
-    });
+    this.measureParts(this.rig);
+    this.shadows();
     this.scene.add(this.rig.root);
     this.orientation = steamEngine(m)
       ? m.kind === "steamTurbine"
