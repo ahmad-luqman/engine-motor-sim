@@ -6,6 +6,8 @@ import type { driveSweep } from "./sim/driveSweep";
 import type { PMDrive } from "./sim/pmDrive";
 import { solverRevision, type Experiment } from "./sim/experiment";
 import { TracePlot } from "./tracePlot";
+import { Predict } from "./predict";
+import { driveChoices, driveLesson } from "./sim/lessons";
 import { Adjustment, csv, fmt } from "./widgets";
 
 type Curves = ReturnType<typeof driveSweep>;
@@ -246,8 +248,12 @@ export function DrivePanel({
   exit: () => void;
 }) {
   const [tune, edit] = useState(false);
+  const [tried, setTried] = useState(false);
   const d = f.r.field!.drive!;
   const row = rows.find((r) => r.rpm === e.rpm)!;
+  const lesson = driveLesson(rows, e.rpm!);
+  // The q-only reading is the answer, so it waits for a prediction.
+  const asking = !!lesson?.ready && !!p.weakening && !tried;
   const reference = p.weakening
     ? {
         label: "q only",
@@ -331,6 +337,45 @@ export function DrivePanel({
           </section>
         ) : (
           <>
+            {lesson && !lesson.ready && !tried && (
+              <section className="predict">
+                <h3>What does field weakening buy?</h3>
+                <p>
+                  Below base speed ({fmt(lesson.base, 0)} rpm) both controllers
+                  agree. Raise the imposed speed above it to try a prediction.
+                </p>
+              </section>
+            )}
+            {lesson?.ready && (!!p.weakening || tried) && (
+              <Predict
+                key={e.rpm}
+                question={`At ${fmt(e.rpm!, 0)} rpm, what happens if you switch field weakening off?`}
+                hint={`That is ${fmt(e.rpm! / lesson.base, 2)}× base speed. Predict before you look at the q-only curve.`}
+                choices={driveChoices}
+                answer={lesson.outcome!}
+                test={{
+                  label: "Switch field weakening off",
+                  run: () => {
+                    setTried(true);
+                    set({ ...p, weakening: 0 });
+                  },
+                }}
+                explain={
+                  <>
+                    Above base speed the magnet&apos;s back EMF meets the{" "}
+                    {fmt(d.limit_V, 1)} V limit. With field weakening, negative
+                    d-axis current opposes the magnet flux and the motor makes{" "}
+                    {fmt(lesson.withField!, 2)} N·m here.{" "}
+                    {lesson.outcome === "opens"
+                      ? `Without it the drive cannot regulate current from ${fmt(lesson.dropout!, 0)} rpm, so it opens and only shaft drag remains (${fmt(lesson.without!, 2)} N·m).`
+                      : lesson.outcome === "drops"
+                        ? `Without it the voltage limit squeezes the q current and torque falls to ${fmt(lesson.without!, 2)} N·m.`
+                        : `Without it torque stays at ${fmt(lesson.without!, 2)} N·m, because the voltage limit is not yet binding.`}{" "}
+                    Switch it back on in Current control.
+                  </>
+                }
+              />
+            )}
             <section className="limitCard">
               <div className="row">
                 Base speed<b>{fmt(d.base_rpm, 0)} rpm</b>
@@ -347,11 +392,13 @@ export function DrivePanel({
               <div className="row">
                 Shaft torque<b>{fmt(f.r.torque, 2)} N·m</b>
               </div>
-              <div className="row">
-                {reference.label} ·{" "}
-                {reference.controlled ? "steady torque" : "shaft drag"}
-                <b>{fmt(reference.torque, 2)} N·m</b>
-              </div>
+              {!asking && (
+                <div className="row">
+                  {reference.label} ·{" "}
+                  {reference.controlled ? "steady torque" : "shaft drag"}
+                  <b>{fmt(reference.torque, 2)} N·m</b>
+                </div>
+              )}
               <div className="row">
                 Phase current
                 <b>
