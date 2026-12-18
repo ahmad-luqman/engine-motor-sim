@@ -2,6 +2,7 @@ import type { Balance } from "./balance";
 import { offset, type Machine } from "./catalog";
 import type { driveSweep } from "./driveSweep";
 import type { RoadRun } from "./road";
+import type { OperatingMap } from "./maps";
 
 // Prediction lessons for the guided experiments. Each answer is computed
 // from the same solver output the lab plots, so a lesson opened on a live,
@@ -95,4 +96,45 @@ export function roadLesson(flat: [Pull, Pull], hill: [Pull, Pull]) {
         ? "a"
         : "b";
   return { outcome, flat: [a0, b0], hill: [a, b] };
+}
+
+export type MapOutcome = "slow" | "fast" | "same";
+
+// Two grid cells that make about the same power, one slow at heavy load
+// and one at about 2.4 times the speed at light load. Only fuel-burning
+// machines with a fuel-per-kWh map take part.
+export function mapLesson(grid: OperatingMap) {
+  const cells = grid.cells
+    .map((c, index) => ({
+      index,
+      x: c.x,
+      y: c.y,
+      power: c.values.power_kW ?? 0,
+      bsfc: c.values.bsfc_g_kWh,
+    }))
+    .filter((c) => c.bsfc != null && c.power > 0);
+  if (!cells.length) return;
+  const target = 0.3 * Math.max(...cells.map((c) => c.power));
+  const near = cells.filter((c) => Math.abs(c.power - target) < 0.03 * target);
+  if (near.length < 2) return;
+  const lowest = Math.min(...near.map((c) => c.x));
+  const slow = near
+    .filter((c) => c.x === lowest)
+    .reduce((a, b) =>
+      Math.abs(a.power - target) <= Math.abs(b.power - target) ? a : b,
+    );
+  const fast = near
+    .filter((c) => c.x > 1.6 * slow.x)
+    .reduce<(typeof near)[number] | undefined>(
+      (a, b) =>
+        !a || Math.abs(b.x - 2.4 * slow.x) < Math.abs(a.x - 2.4 * slow.x)
+          ? b
+          : a,
+      undefined,
+    );
+  if (!fast) return;
+  const [s, f] = [slow.bsfc!, fast.bsfc!];
+  const outcome: MapOutcome =
+    Math.abs(s - f) < 0.03 * Math.min(s, f) ? "same" : s < f ? "slow" : "fast";
+  return { target, slow, fast, outcome };
 }

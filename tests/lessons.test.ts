@@ -12,11 +12,13 @@ import {
   balanceLesson,
   driveLesson,
   lessonGrade,
+  mapLesson,
   pullDone,
   roadLesson,
   throws,
 } from "../src/sim/lessons";
 import { roadRun } from "../src/sim/road";
+import { operatingMap } from "../src/sim/maps";
 import { roadDefaults } from "../src/sim/roadPlan";
 type Pull = { ratio: number; run: ReturnType<typeof roadRun> };
 
@@ -83,4 +85,19 @@ test("the road lesson flips from the taller gear on the level to the lower gear 
       lesson.hill[1].time / lesson.flat[1].time,
     "the hill stretches A's pull more",
   );
+});
+
+test("the map lesson compares two cells of equal power and finds the slow one cheaper", () => {
+  const m = getMachine("i4"),
+    grid = operatingMap(m, defaults(m));
+  const lesson = mapLesson(grid)!;
+  const { slow, fast, target } = lesson;
+  for (const c of [slow, fast])
+    assert.ok(Math.abs(c.power - target) < 0.03 * target, "same power");
+  assert.ok(fast.x > 1.6 * slow.x && slow.y > fast.y, "fast at light load");
+  assert.equal(lesson.outcome, "slow");
+  assert.ok(fast.bsfc! > 1.2 * slow.bsfc!);
+  // Machines without a fuel map have no lesson.
+  const motor = getMachine("pmsm");
+  assert.equal(mapLesson(operatingMap(motor, defaults(motor))), undefined);
 });
