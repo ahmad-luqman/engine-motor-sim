@@ -26,6 +26,13 @@ import {
 import { useBatch } from "./useBatch";
 import { Adjustment, csv, fmt } from "./widgets";
 import { TracePlot, download } from "./tracePlot";
+import { Predict } from "./predict";
+import {
+  lessonGrade,
+  pullDone,
+  roadLesson,
+  type RoadOutcome,
+} from "./sim/lessons";
 
 type Trial = RoadInput & { run: RoadRun };
 function ResultLine({
@@ -431,6 +438,33 @@ export function RoadLab({
   }
   const sameRoute =
     plan.trip && b?.plan.trip === plan.trip && b.plan.grade === plan.grade;
+  // The lesson starts from a level pull and tests it on a steeper hill.
+  type Pulls = [
+    { ratio: number; run: RoadRun },
+    { ratio: number; run: RoadRun },
+  ];
+  const pulls: Pulls | undefined =
+    a && b
+      ? [
+          { ratio: a.plan.ratio, run: a.run },
+          { ratio: b.plan.ratio, run: b.run },
+        ]
+      : undefined;
+  const done = !!pulls && pulls.every(pullDone);
+  const [flat, keepFlat] = useState<Pulls>();
+  const asking = !pinned && !plan.trip && !flat && plan.grade === 0 && done;
+  const hill =
+    flat && pulls && done && plan.grade === lessonGrade && !pinned
+      ? roadLesson(flat, pulls)
+      : undefined;
+  const level = flat ?? pulls;
+  const gear = (i: number) =>
+    level ? `Gear ${"AB"[i]} (${fmt(level[i].ratio, 1)})` : "";
+  const choices: { id: RoadOutcome; label: string }[] = [
+    { id: "a", label: gear(0) + " uses less" },
+    { id: "b", label: gear(1) + " uses less" },
+    { id: "same", label: "About the same" },
+  ];
   return (
     <>
       <div className="page trialPage">
@@ -551,6 +585,42 @@ export function RoadLab({
           </button>
         </div>
         <div className="scroll">
+          {(asking || flat) && level && (
+            <Predict
+              question={`On a ${lessonGrade}% hill, which gear burns less fuel from 40 to 80 km/h?`}
+              hint={`On the level road ${gear(0)} burns ${fmt(level[0].run.rows.at(-1)!.fuel_g, 2)} g and ${gear(1)} ${fmt(level[1].run.rows.at(-1)!.fuel_g, 2)} g at full throttle.`}
+              choices={choices}
+              answer={hill?.outcome}
+              test={{
+                label: `Set a ${lessonGrade}% grade`,
+                run: () => {
+                  keepFlat(pulls);
+                  update({ ...plan, grade: lessonGrade });
+                },
+              }}
+              explain={
+                hill && (
+                  <>
+                    Climbing stretches the pull from {fmt(hill.flat[0].time, 2)}{" "}
+                    to {fmt(hill.hill[0].time, 2)} s in A but only from{" "}
+                    {fmt(hill.flat[1].time, 2)} to {fmt(hill.hill[1].time, 2)} s
+                    in B. The lower gear spins the engine faster, so B burns
+                    more each second ({fmt(hill.hill[1].rate, 2)} against{" "}
+                    {fmt(hill.hill[0].rate, 2)} g/s), and A totals{" "}
+                    {fmt(hill.hill[0].fuel, 2)} g against B&apos;s{" "}
+                    {fmt(hill.hill[1].fuel, 2)} g.{" "}
+                    {hill.outcome === "b"
+                      ? hill.flat[0].fuel < hill.flat[1].fuel
+                        ? "On the level the taller gear's lower rate wins, but uphill its small margin of thrust over the load makes the pull drag on, and time wins."
+                        : "Uphill the taller gear's small margin of thrust over the load makes the pull drag on, and time wins."
+                      : hill.outcome === "a"
+                        ? "Here the taller gear's lower rate still outweighs its longer pull."
+                        : "The faster pull and the lower rate nearly cancel."}
+                  </>
+                )
+              }
+            />
+          )}
           <div className="switchPanel labTabs">
             <button aria-pressed={!editing} onClick={() => edit(false)}>
               Vehicle

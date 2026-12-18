@@ -1,6 +1,7 @@
 import type { Balance } from "./balance";
 import { offset, type Machine } from "./catalog";
 import type { driveSweep } from "./driveSweep";
+import type { RoadRun } from "./road";
 
 // Prediction lessons for the guided experiments. Each answer is computed
 // from the same solver output the lab plots, so a lesson opened on a live,
@@ -65,4 +66,33 @@ export function balanceLesson(now: Balance, next: Balance) {
         ? "moment"
         : "none";
   return { outcome, now: now.peak, next: next.peak };
+}
+
+export type RoadOutcome = "a" | "b" | "same";
+export const lessonGrade = 6;
+type Pull = { ratio: number; run: RoadRun };
+const pull = ({ ratio, run }: Pull) => {
+  const end = run.rows.at(-1)!;
+  return {
+    ratio,
+    time: end.time_s,
+    fuel: end.fuel_g,
+    rate: end.fuel_g / end.time_s,
+  };
+};
+export const pullDone = (x: Pull) =>
+  x.run.status === "complete" && x.run.rows.length > 0;
+
+// Which locked gear burns less fuel for the same 40–80 km/h pull. Within
+// 2% the two are called the same.
+export function roadLesson(flat: [Pull, Pull], hill: [Pull, Pull]) {
+  const [a0, b0] = flat.map(pull),
+    [a, b] = hill.map(pull);
+  const outcome: RoadOutcome =
+    Math.abs(a.fuel - b.fuel) < 0.02 * Math.min(a.fuel, b.fuel)
+      ? "same"
+      : a.fuel < b.fuel
+        ? "a"
+        : "b";
+  return { outcome, flat: [a0, b0], hill: [a, b] };
 }

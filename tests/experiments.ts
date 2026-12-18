@@ -9,6 +9,7 @@ import {
   preset,
 } from "../src/sim/experiment";
 import { driveSweep } from "../src/sim/driveSweep";
+import { startGuide } from "../src/sim/activities";
 import { firingComparison, firingTable } from "../src/sim/firing";
 
 await withChrome(async (browser, base) => {
@@ -390,6 +391,18 @@ await withChrome(async (browser, base) => {
   await button("Simulator").click();
   await page.locator(".telemetry").waitFor();
   await page.setViewportSize({ width: 1024, height: 768 });
+  // The road guide asks about a hill after showing the level pull.
+  await page.goto(base + encodeExperiment(startGuide("road")));
+  await page.locator(".predict").waitFor();
+  assert.match(await text(".predict"), /On the level road Gear A \(5\.0\)/);
+  await button("Gear B (8.0) uses less").click();
+  await button("Set a 6% grade").click();
+  assert.match(
+    await text(".predict [role=status]"),
+    /Yes\..*in A but only.*in B.*B burns more each second/s,
+  );
+  assert.match(await text(".roadPage, .trialPage"), /6\.0% grade/);
+  await check();
   console.log(
     "Verified rolling pulls, cruise, edits, pinned A/B replay, map return and road limits",
   );
