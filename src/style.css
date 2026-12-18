@@ -373,9 +373,10 @@ option {
   left: 24px;
   color: #bbc1cc;
 }
+/* Left of the tools column, above the orbit hint. */
 .welcome {
   position: absolute;
-  right: 22px;
+  right: 72px;
   bottom: 68px;
   display: flex;
   align-items: center;
@@ -1009,9 +1010,10 @@ kbd {
     bottom: 71px;
     font-size: 10px;
   }
+  /* Above the status line, which grows when the speed is held. */
   .welcome {
     right: 12px;
-    bottom: 64px;
+    bottom: 100px;
   }
   .welcome button {
     height: 26px;

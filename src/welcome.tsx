@@ -11,6 +11,8 @@ export function shouldWelcome(hash: string, seen: string | null) {
   return hash === "" && seen === null;
 }
 
+// When storage cannot be read (some private modes), stay quiet rather than
+// offer the chip on every visit.
 function seen() {
   try {
     return localStorage.getItem(storage);
@@ -22,7 +24,7 @@ function remember() {
   try {
     localStorage.setItem(storage, "done");
   } catch {
-    // Without storage the chip simply returns on the next visit.
+    // A refused write only means the chip returns on the next visit.
   }
 }
 

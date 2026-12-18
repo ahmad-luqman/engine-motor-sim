@@ -218,10 +218,14 @@ function App({ initialDialog }: { initialDialog?: MachineTool }) {
         : {}),
   });
   const experiment = currentExperiment(f);
+  // The chip opens Experiments on Guided once; any other dialog, or the
+  // next opening, starts on the usual filter.
+  useEffect(() => {
+    if (modal !== "Experiments") openGuided(false);
+  }, [modal]);
   const close = () => {
     show("");
     warn("");
-    openGuided(false);
   };
   function pick(name: string, index?: number) {
     setPart(name);
@@ -1152,7 +1156,7 @@ function App({ initialDialog }: { initialDialog?: MachineTool }) {
         >
           <Library
             initial={modal}
-            filter={guided ? "Guided" : undefined}
+            filter={guided && modal === "Experiments" ? "Guided" : undefined}
             current={m}
             params={p}
             close={close}
