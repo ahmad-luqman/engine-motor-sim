@@ -139,7 +139,7 @@ A visit to the bare address shows a "New here? Try a guided experiment" chip in 
 - **Flight conditions.** Inlet and high-speed flight effects wait for supporting data.
 - **The economy line has no interior optimum.** In the inline-four model, fuel at fixed power rises with speed, so the best point always rests on a constraint. The bench reports which one.
 
-**One decision stays with the maintainer:** claiming a knock limit is outside this plan. TorqueLab is MIT-licensed and published on [GitHub Pages](https://ahmad-luqman.github.io/torquelab/) from each passing push to `main`.
+**Knock:** the simulator shows an uncalibrated [knock indicator](PHYSICS.md#knock-indicator) that moves with spark advance, compression, boost, intake heat, speed and fuel. It claims no knock limit and stops no setting. TorqueLab is MIT-licensed and published on [GitHub Pages](https://ahmad-luqman.github.io/torquelab/) from each passing push to `main`.
 
 ## Reproduce the checks
 

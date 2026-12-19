@@ -1,3 +1,4 @@
+import { endGas } from "./knock";
 import { type Machine, type Params, displacement } from "./catalog";
 import {
   clamp,
@@ -6,11 +7,40 @@ import {
   type Sample,
   type Result,
   type Exhaust,
+  type Reading,
 } from "./common";
-export const fuels = [
-  { name: "Iso-octane", formula: "C₈H₁₈", C: 8, H: 18, O: 0, lhv: 44.3 },
-  { name: "Ethanol", formula: "C₂H₆O", C: 2, H: 6, O: 1, lhv: 26.8 },
-  { name: "Methane", formula: "CH₄", C: 1, H: 4, O: 0, lhv: 50 },
+// Octane numbers drive the knock indicator only. Iso-octane is 100 by
+// definition; ethanol and methane use typical research octane numbers,
+// although the delay correlation was fitted to reference fuels. Hydrogen
+// and the diesel surrogate have no octane here and show no indicator.
+export const fuels: {
+  name: string;
+  formula: string;
+  C: number;
+  H: number;
+  O: number;
+  lhv: number;
+  octane?: number;
+}[] = [
+  {
+    name: "Iso-octane",
+    formula: "C₈H₁₈",
+    C: 8,
+    H: 18,
+    O: 0,
+    lhv: 44.3,
+    octane: 100,
+  },
+  {
+    name: "Ethanol",
+    formula: "C₂H₆O",
+    C: 2,
+    H: 6,
+    O: 1,
+    lhv: 26.8,
+    octane: 108,
+  },
+  { name: "Methane", formula: "CH₄", C: 1, H: 4, O: 0, lhv: 50, octane: 120 },
   { name: "Hydrogen", formula: "H₂", C: 0, H: 2, O: 0, lhv: 120 },
   { name: "Diesel surrogate", formula: "C₁₂H₂₆", C: 12, H: 26, O: 0, lhv: 43 },
 ];
@@ -79,8 +109,13 @@ export function combustion(m: Machine, p: Params, rpm: number, step = 1) {
     exhaust[species] =
       lit.exhaust![species] * share + off.exhaust![species] * (1 - share);
   }
-  const details = lit.details.map(
-    ([name, value, unit], index): [string, number, string] => {
+  // The knock reading exists only while fuel burns, so an unfired cycle
+  // has no matching row; it describes the firing cylinders.
+  const knock = active ? lit.knock : undefined;
+  const details = lit.details
+    .filter(([name]) => knock || !name.startsWith("Knock"))
+    .map(([name, value, unit], index): [string, number, string] => {
+      if (name.startsWith("Knock")) return [name, value, unit];
       const cold = off.details[index][1];
       const total = ["Fuel flow", "Ideal CO₂", "Ideal H₂O"].includes(name);
       const perCylinder = [
@@ -99,8 +134,7 @@ export function combustion(m: Machine, p: Params, rpm: number, step = 1) {
             : share * value + (1 - share) * cold,
         unit,
       ];
-    },
-  );
+    });
   details.push(["Fueled cylinders", active, "of " + m.n]);
   const stream = { ...lit.stream! };
   const hot = stream.out * share,
@@ -114,6 +148,7 @@ export function combustion(m: Machine, p: Params, rpm: number, step = 1) {
     cylinders,
     exhaust,
     cycle: cylinders[0],
+    knock,
     fuel: lit.fuel * share,
     heat: lit.heat * share,
     warning: active ? active + " / " + m.n + " enabled" : "Fuel cut",
@@ -214,6 +249,12 @@ function singleZone(
   const torque = ((work - friction) * m.n) / ((rotary ? 2 : 4) * Math.PI);
   const rate = (m.n * rpm) / (rotary ? 60 : 120);
   const exhaustFlow = products(mix, air * rate, fuel * rate);
+  const octane = d ? undefined : fuels[p.fuel].octane;
+  const knock =
+    // A stopped shaft gives the end gas no time scale.
+    octane && fuel && rpm > 0
+      ? endGas(cycle, { T: t0, P: inlet }, rpm, octane, quarter)
+      : undefined;
   return result(
     rpm,
     torque,
@@ -232,9 +273,13 @@ function singleZone(
       rotary
         ? ["Rotor speed", rpm / 3, "rpm"]
         : ["Mean piston speed", (((2 * p.stroke) / 1000) * rpm) / 60, "m/s"],
+      ...(knock
+        ? [["Knock integral, uncalibrated", knock.integral, ""] as Reading]
+        : []),
     ],
     {
       cycle,
+      knock,
       stream: {
         ambient: incoming,
         intakeT: t0,

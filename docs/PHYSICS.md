@@ -70,6 +70,18 @@ The one-degree loop splits adiabatic compression or expansion around an isochori
 
 See [NASA Glenn on Otto-cycle thermodynamics](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/engine-thermodynamic-analysis/) for the ideal-cycle background. TorqueLab adds finite burn duration, pumping and empirical losses.
 
+### Knock indicator
+
+Spark-ignition cycles report an uncalibrated knock integral, shown as **Knock** on the stage and as a reading on Analysis. The end gas, the charge the flame has not yet reached, is compressed adiabatically from the intake state with γ = 1.3. From the start of compression until 98% of the charge has burned, the model adds up the Livengood–Wu integral with the Douaud–Eyzat ignition delay that the [iso-octane knock bench](KNOCK.md) checks against six published cycles:
+
+    Tu = Tintake (p / pintake)^((γ − 1)/γ)
+    τ  = 17.68 (ON/100)^3.402 (p/atm)^−1.7 exp(3800/Tu)   ms
+    I  = Σ Δt / τ
+
+At I = 1 the model's end gas would autoignite before the flame arrives, and the stage turns the reading hot. Iso-octane uses ON = 100, ethanol 108 and methane 120. The correlation was fitted to reference fuels, so the last two are assumptions. Hydrogen and diesel cycles show no indicator.
+
+The indicator shows which way spark advance, compression ratio, boost, intake temperature, speed and fuel move the margin. It does not set a knock limit or stop any setting. The end gas starts at the intake temperature without residual gas or wall heating, so absolute values read low, and the single-zone pressure trace has no cycle-to-cycle variation. On the Inline-4 at full throttle and 1,500 rpm the integral is about 1.06; at 6,000 rpm it is 0.16.
+
 ### Reciprocating balance
 
 For a constant mean angular velocity, take the first two cosine coefficients of the slider displacement above using 360 samples per revolution. Multiply the kth coefficient by −k²ω² and the equal reciprocating mass per cylinder to get its reaction amplitude. This retains the actual rod ratio in the second harmonic. Each force acts along the bank axis (0, cos β, sin β) with the firing offset for that cylinder. Sum the forces and the transverse moments (0, −xFz, xFy) about the crank midpoint separately. See [NPTEL on unbalanced inertial forces, section 9.13.2](https://archive.nptel.ac.in/content/storage2/courses/105108069/mod09/lec09.pdf#page=39).
