@@ -2,6 +2,7 @@ import * as T from "three";
 import type { Machine, Params } from "../sim/catalog";
 import type { Frame } from "../sim/bench";
 import { batchRigid } from "./batch";
+import { shareUnits } from "./share";
 import { fit } from "./framing";
 import { type Lighting } from "./lighting";
 import { overlay, type Overlay } from "./paths";
@@ -60,8 +61,11 @@ export class Peer {
     const { machine, params, view, mode, frame } = config;
     this.rig = pistonRig(machine, params, view);
     batchRigid(this.rig);
+    const sharing = shareUnits(this.rig);
     this.rig.update(frame);
     this.effect = overlay(mode, this.rig.root, machine, params, view);
+    // An overlay recolours single cylinders, which shared draws cannot.
+    if (this.effect) sharing?.set(false);
     this.rig.root.visible = false;
     scene.add(this.rig.root);
   }
