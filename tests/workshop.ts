@@ -243,6 +243,12 @@ await withChrome(async (browser, base) => {
       "Double the drive pipe length",
       /Yes\..*37\.5 to 18\.7.*stays at 6\.95 L\/min/s,
     ],
+    [
+      "capacitor-start-motor",
+      "It rises by more than 1%",
+      "Fit the 400 µF capacitor",
+      /Not quite\..*89\.8° to 37\.0°.*falls from 11\.13 to 8\.60 N·m/s,
+    ],
   ] as const;
   for (const [id, guess, run, verdict] of lessons) {
     await page.goto(base + "#lab/" + id + "?v=1");

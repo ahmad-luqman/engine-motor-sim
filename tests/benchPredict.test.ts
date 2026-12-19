@@ -12,6 +12,7 @@ const answer = (id: string, change: Params = {}) => {
 
 test("bench predictions give the solver's answer at the defaults", () => {
   assert.deepEqual(asked.map((b) => b.id).sort(), [
+    "capacitor-start-motor",
     "heat-pump",
     "hydraulic-ram",
     "marine-propeller-load",
@@ -33,6 +34,31 @@ test("bench predictions give the solver's answer at the defaults", () => {
     ram.explain,
     /185\.6 to 371\.2 mL.*37\.5 to 18\.7.*6\.95 L\/min/,
   );
+  const motor = answer("capacitor-start-motor");
+  assert.equal(motor.id, "fall");
+  assert.match(
+    motor.explain,
+    /10\.09 to 12\.95 A.*falls from 11\.13 to 8\.60 N·m/,
+  );
+});
+
+test("a larger start capacitor can also raise torque or leave it close", () => {
+  const id = "capacitor-start-motor";
+  const smaller = answer(id, { cap: 20 });
+  assert.equal(smaller.id, "rise");
+  assert.match(smaller.explain, /rises from 1\.26 to 8\.60 N·m/);
+  const close = answer(id, { cap: 395 });
+  assert.equal(close.id, "close");
+  assert.match(close.explain, /0\.85% change/);
+  const b = benches.find((x) => x.id === id)!;
+  const blocked: Params[] = [
+    { speed: 100 },
+    { start: 1 },
+    { start: 2 },
+    { cap: 400 },
+  ];
+  for (const change of blocked)
+    assert.ok(b.predict!.unready!({ ...benchDefaults(b), ...change }));
 });
 
 test("the ram needs room to double the pipe and enough pressure to deliver", () => {
