@@ -28,8 +28,13 @@ function shape(geometry: T.BufferGeometry) {
       h = Math.imul(h ^ Math.round(array[i] * 1e5), 16777619);
     h = Math.imul(h ^ array.length, 16777619);
   };
-  for (const name of Object.keys(geometry.attributes).sort())
-    mix((geometry.attributes[name] as T.BufferAttribute).array);
+  for (const name of Object.keys(geometry.attributes).sort()) {
+    const attribute = geometry.attributes[name] as T.BufferAttribute;
+    for (let i = 0; i < name.length; i++)
+      h = Math.imul(h ^ name.charCodeAt(i), 16777619);
+    h = Math.imul(h ^ attribute.itemSize, 16777619);
+    mix(attribute.array);
+  }
   if (geometry.index) mix(geometry.index.array);
   for (const g of geometry.groups)
     mix([g.start, g.count, g.materialIndex ?? 0]);
@@ -127,6 +132,8 @@ export function shareUnits(rig: Rig): Sharing | undefined {
       // Moving instances would leave a cached sphere behind, which culling
       // and picking both rely on.
       batch.computeBoundingSphere();
+      // Box3.setFromObject caches the box on first use, so drop it too.
+      batch.boundingBox = null;
     }
   };
   const update = rig.update;
