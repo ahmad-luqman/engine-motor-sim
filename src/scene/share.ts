@@ -43,7 +43,13 @@ function shape(geometry: T.BufferGeometry) {
 type Shared = { batch: T.InstancedMesh; units: Unit[] };
 
 type Selection = ReadonlyMap<T.Mesh, T.Material>;
-export type Sharing = { set: (on: boolean, selected?: Selection) => void };
+export type Tint = (
+  batch: T.InstancedMesh,
+  materials: T.Mesh["material"][],
+) => T.Material | undefined;
+export type Sharing = {
+  set: (on: boolean, selected?: Selection, tint?: Tint) => void;
+};
 
 export function shareUnits(rig: Rig): Sharing | undefined {
   const { root } = rig;
@@ -138,11 +144,26 @@ export function shareUnits(rig: Rig): Sharing | undefined {
     update(frame);
     refresh();
   };
-  const set = (on: boolean, selected?: Selection) => {
+  const set = (on: boolean, selected?: Selection, tint?: Tint) => {
+    // Overlays swap materials on the originals, including hidden ones.
+    // Compare identities when the layer changes: equal colours can diverge
+    // on the next frame. Look through a highlight to its underlying layer.
+    const finish = (mesh: T.Mesh) => selected?.get(mesh) ?? mesh.material;
     for (const { batch, units } of shared) {
+      const first = finish(units[0].mesh);
+      // Airflow dims the hardware uniformly and draws its traces separately.
+      // Mixed groups use the overlay's instance colours if it can reproduce
+      // every finish. Otherwise only that group returns to the originals.
+      const material = units.every(({ mesh }) => finish(mesh) === first)
+        ? first
+        : tint?.(
+            batch,
+            units.map(({ mesh }) => finish(mesh)),
+          );
+      if (material) batch.material = material;
       batch.visible = false;
       for (const { mesh } of units) {
-        const instanced = on && !selected?.has(mesh);
+        const instanced = on && !!material && !selected?.has(mesh);
         mesh.visible = !instanced;
         mesh.userData.sharedOriginal = instanced;
         if (instanced) batch.visible = true;

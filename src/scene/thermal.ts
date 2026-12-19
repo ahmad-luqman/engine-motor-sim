@@ -16,6 +16,26 @@ import { pumpMotion } from "../sim/newcomen";
 import { cylinderEnds } from "../steamData";
 import { clamp, mod } from "../sim/common";
 import { unitIndex, type Parent } from "./parts";
+import type { Tint } from "./share";
+
+const diffuse = 0.32,
+  glow = 0.65;
+
+// All opaque sensors use the same finish. Three multiplies the diffuse
+// colour by instanceColor, but the emissive term needs the same tint.
+function instancedHeat(base: T.MeshStandardMaterial) {
+  const paint = base.clone();
+  paint.color.setScalar(diffuse);
+  paint.emissive.setScalar(1);
+  paint.emissiveIntensity = glow;
+  paint.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <emissivemap_fragment>",
+      "#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor.rgb;",
+    );
+  };
+  return paint;
+}
 
 export const thermalRange = (m: Machine) =>
   steamEngine(m)
@@ -242,13 +262,38 @@ export function thermal(root: Parent, m: Machine) {
     }
     o.material = paint;
   });
+  const tinted = new Map<T.InstancedMesh, T.Color[]>();
+  let heat: T.MeshStandardMaterial | undefined;
+  const tint: Tint = (batch, materials) => {
+    if (tinted.has(batch)) return heat;
+    const colors: T.Color[] = [];
+    for (const mat of materials) {
+      // Neutral metal and transparent gas have different surface properties.
+      if (
+        !(mat instanceof T.MeshStandardMaterial) ||
+        mat === shades.get(undefined) ||
+        mat.transparent
+      )
+        return;
+      heat ??= instancedHeat(mat);
+      // Keep the live colour even when a highlight replaces the mesh's material.
+      colors.push(mat.emissive);
+    }
+    tinted.set(batch, colors);
+    return heat;
+  };
   return {
+    tint,
     update(f: Frame, p: Params) {
       for (const [read, mat] of shades) {
         if (!read) continue;
         temperatureColor((read(f, p) - lo) / (hi - lo), mat.emissive);
-        mat.color.copy(mat.emissive).multiplyScalar(0.32);
-        mat.emissiveIntensity = 0.65;
+        mat.color.copy(mat.emissive).multiplyScalar(diffuse);
+        mat.emissiveIntensity = glow;
+      }
+      for (const [batch, colors] of tinted) {
+        colors.forEach((color, index) => batch.setColorAt(index, color));
+        batch.instanceColor!.needsUpdate = true;
       }
     },
     dispose() {
@@ -256,6 +301,16 @@ export function thermal(root: Parent, m: Machine) {
       lights.forEach((light) => (light.visible = true));
       original.forEach((v, o) => (o.material = v));
       shades.forEach((mat) => mat.dispose());
+      for (const [batch] of tinted) {
+        // White is neutral in Studio and Airflow. Keep the buffers on the
+        // mesh until the rig is disposed: disposing it here would also
+        // invalidate the matrix buffer used by the other shader programs.
+        if (batch.instanceColor) {
+          batch.instanceColor.array.fill(1);
+          batch.instanceColor.needsUpdate = true;
+        }
+      }
+      heat?.dispose();
     },
   };
 }

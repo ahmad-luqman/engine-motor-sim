@@ -75,7 +75,7 @@ export class Stage {
         obj.material.emissive.set(0xd94c14);
         obj.material.emissiveIntensity = 0.55;
       });
-    this.sharing?.set(!this.effect, this.selected);
+    this.sharing?.set(true, this.selected, this.effect?.tint);
   }
   constructor(
     public canvas: HTMLCanvasElement,
@@ -263,7 +263,7 @@ export class Stage {
     this.effect?.dispose();
     this.params = p;
     if (this.rig) this.effect = overlay(mode, this.rig.root, m, p, v);
-    this.sharing?.set(!this.effect);
+    this.sharing?.set(true, this.selected, this.effect?.tint);
     this.dirty = true;
   }
   build(m: Machine, p: Params, v: View, reset: boolean, frame: Frame) {
