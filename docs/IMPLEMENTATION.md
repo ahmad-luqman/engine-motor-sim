@@ -84,15 +84,17 @@ Each repeated cylinder part draws once for the whole engine. [`shareUnits`](../s
 
 Measured with `npm run profile -- --dist --headed --repeat=3` on the phone profile (CPU slowed fourfold):
 
-| Engine | Draws per frame | Main thread per frame |
-| --- | --- | --- |
-| Inline-4 | 605 → 305 | 9.9 → 5.4 ms |
-| Boxer-4 | 730 → 467 | 11.0 → 7.7 ms |
-| V6 | 898 → 440 | 14.1 → 8.0 ms |
-| V8 | 1,084 → 449 | 17.2 → 9.2 ms |
-| V12 | 1,483 → 476 | 23.4 → 10.9 ms |
+| Engine | Draws per frame | Main thread per frame | Ready after load |
+| --- | --- | --- | --- |
+| Inline-4 | 605 → 305 | 9.9 → 6.3 ms | 616 → 637 ms |
+| Boxer-4 | 730 → 467 | 11.0 → 8.8 ms | 600 → 675 ms |
+| V6 | 898 → 440 | 14.1 → 8.1 ms | 649 → 712 ms |
+| V8 | 1,084 → 449 | 17.2 → 8.9 ms | 681 → 751 ms |
+| V12 | 1,483 → 476 | 23.4 → 9.6 ms | 766 → 803 ms |
 
-Screenshots of five engines in three views at three crank angles, with a highlight and with the thermal overlay, match the unshared rendering within 0.01% of pixels, and test clicks pick the same part and cylinder.
+The gain applies in the Studio overlay with no part selected. Selecting a part or choosing another overlay draws the original meshes, at the earlier cost. Loading costs up to about 75 ms more on the phone profile, mostly for the instanced shader variants. To keep that down, `mergeShapes` builds each merged shape once and reuses it for identical cylinders.
+
+Screenshots of seven piston and rotary engines in three views at several crank angles match the unshared rendering within 0.01% of pixels. So do a cut cylinder, the airflow and thermal overlays, a highlight, and a page that switched overlays and selected a part before moving the crank. Test clicks pick the same part and cylinder.
 
 ### Calibration with measured records
 

@@ -98,16 +98,32 @@ function mergeShapes(root: T.Object3D, motion: Set<T.Object3D>) {
     if (!groups.has(key)) groups.set(key, { owner, name, items: [] });
     groups.get(key)!.items.push(o);
   });
+  // Cylinders repeat the same parts at the same offsets from their owner,
+  // so build each merged shape once and reuse it. That also lets
+  // shareUnits recognise the copies without comparing their contents.
+  const built = new Map<string, T.BufferGeometry | undefined>();
   for (const { owner, name, items } of groups.values()) {
     if (items.length < 2) continue;
     const inverse = owner.matrixWorld.clone().invert();
-    const shapes = items.map((o) =>
-      o.geometry
-        .clone()
-        .applyMatrix4(new T.Matrix4().multiplyMatrices(inverse, o.matrixWorld)),
+    const placed = items.map((o) =>
+      new T.Matrix4().multiplyMatrices(inverse, o.matrixWorld),
     );
-    const geometry = mergeGeometries(shapes);
-    shapes.forEach((g) => g.dispose());
+    const recipe = items
+      .map(
+        (o, i) =>
+          o.geometry.id +
+          ":" +
+          placed[i].elements.map((v) => Math.round(v * 1e5)).join(","),
+      )
+      .join(";");
+    if (!built.has(recipe)) {
+      const shapes = items.map((o, i) =>
+        o.geometry.clone().applyMatrix4(placed[i]),
+      );
+      built.set(recipe, mergeGeometries(shapes) ?? undefined);
+      shapes.forEach((g) => g.dispose());
+    }
+    const geometry = built.get(recipe);
     if (!geometry) continue;
     const merged = new T.Mesh(geometry, items[0].material);
     merged.name = name;
