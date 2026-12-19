@@ -10,10 +10,8 @@ import { unitIndex, type Rig } from "./parts";
 // originals stay in the tree, hidden, and keep animating; after every
 // rig.update each instance copies its original's world transform.
 //
-// Highlights and overlays (thermal, airflow, field, particles) recolour
-// single meshes, so while any of them is active the originals are shown
-// instead and the shared draws are hidden. Picks always land on the
-// original mesh, so part names and unit indices keep their meaning.
+// A highlighted original draws its own emissive material. The other
+// instances in the same draw keep following their hidden originals.
 type Unit = { mesh: T.Mesh; index?: number };
 
 // Merged shapes are rebuilt per cylinder, so identical parts arrive as
@@ -44,7 +42,8 @@ function shape(geometry: T.BufferGeometry) {
 }
 type Shared = { batch: T.InstancedMesh; units: Unit[] };
 
-export type Sharing = { set: (on: boolean) => void };
+type Selection = ReadonlyMap<T.Mesh, T.Material>;
+export type Sharing = { set: (on: boolean, selected?: Selection) => void };
 
 export function shareUnits(rig: Rig): Sharing | undefined {
   const { root } = rig;
@@ -97,7 +96,6 @@ export function shareUnits(rig: Rig): Sharing | undefined {
     shared.push({ batch, units });
   }
   if (!shared.length) return;
-  const meshes = new Set(shared.flatMap((s) => s.units.map((u) => u.mesh)));
   // The raycaster also tests hidden meshes, and Stage accepts hidden
   // originals marked sharedOriginal, so picks land on the original mesh.
   for (const { batch } of shared) batch.raycast = () => {};
@@ -106,21 +104,20 @@ export function shareUnits(rig: Rig): Sharing | undefined {
     local = new T.Matrix4(),
     matrix = new T.Matrix4(),
     hidden = new T.Matrix4().makeScale(0, 0, 0);
-  // An original counts as shown when its parents are. Its own flag is the
-  // sharing switch, so it is skipped.
-  const shown = (o: T.Object3D) => {
+  // A visible original draws itself. A hidden ancestor hides both copies.
+  const showInstance = (o: T.Object3D) => {
+    if (o.visible) return false;
     for (let a = o.parent; a && a !== root; a = a.parent)
       if (!a.visible) return false;
     return true;
   };
-  let on = false;
   const refresh = () => {
-    if (!on) return;
     root.updateMatrixWorld();
     for (const { batch, units } of shared) {
+      if (!batch.visible) continue;
       inverse.multiplyMatrices(root.matrixWorld, batch.matrix).invert();
       units.forEach(({ mesh, index }, i) => {
-        if (!shown(mesh)) return batch.setMatrixAt(i, hidden);
+        if (!showInstance(mesh)) return batch.setMatrixAt(i, hidden);
         matrix.multiplyMatrices(inverse, mesh.matrixWorld);
         if (index !== undefined && mesh instanceof T.InstancedMesh) {
           mesh.getMatrixAt(index, local);
@@ -141,13 +138,15 @@ export function shareUnits(rig: Rig): Sharing | undefined {
     update(frame);
     refresh();
   };
-  const set = (next: boolean) => {
-    if (next === on) return;
-    on = next;
-    for (const { batch } of shared) batch.visible = on;
-    for (const mesh of meshes) {
-      mesh.visible = !on;
-      mesh.userData.sharedOriginal = on;
+  const set = (on: boolean, selected?: Selection) => {
+    for (const { batch, units } of shared) {
+      batch.visible = false;
+      for (const { mesh } of units) {
+        const instanced = on && !selected?.has(mesh);
+        mesh.visible = !instanced;
+        mesh.userData.sharedOriginal = instanced;
+        if (instanced) batch.visible = true;
+      }
     }
     refresh();
   };
