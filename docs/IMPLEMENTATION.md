@@ -150,8 +150,9 @@ A bench can declare a `predict` field: a question, choices, a test that changes 
 | Propeller test stand | What does 8 m/s tunnel air do to thrust and efficiency? | Airspeed 6.7 → 8 m/s | Both fall: J passes the efficiency peak near 0.36, 55.3% → 51.0% |
 | Heat pump | What does halving the lift do to the heating COP? | Lift 30 → 15 K | It roughly doubles, 7.53 → 14.59, keeping about 72% of the Carnot COP |
 | Marine propeller load | Does the cubic law hold with a 15 kN tow? | Tow 0 → 15 kN | It predicts too little: 18.7 kW against 30.8 kW at half shaft speed |
+| Hydraulic ram | Does a longer drive pipe deliver more water per minute? | Length 12 → 24 m | Delivery stays at 6.95 L/min as each beat delivers twice as much water at half the beat rate |
 
-[`benchPredict.test.ts`](../tests/benchPredict.test.ts) checks these answers and runs each prediction at every control's limits. The [Workshop browser test](../tests/workshop.ts) answers all three.
+[`benchPredict.test.ts`](../tests/benchPredict.test.ts) checks these answers and runs each prediction at every control's limits. The [Workshop browser test](../tests/workshop.ts) answers each question and checks that the verdict survives a reset and a visit to the Physics tab.
 
 ### First visit
 
