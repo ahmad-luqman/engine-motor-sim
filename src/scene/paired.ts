@@ -64,8 +64,7 @@ export class Peer {
     const sharing = shareUnits(this.rig);
     this.rig.update(frame);
     this.effect = overlay(mode, this.rig.root, machine, params, view);
-    // An overlay recolours single cylinders, which shared draws cannot.
-    if (this.effect) sharing?.set(false);
+    if (this.effect) sharing?.set(true, undefined, this.effect.tint);
     this.rig.root.visible = false;
     scene.add(this.rig.root);
   }

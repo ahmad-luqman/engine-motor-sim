@@ -433,3 +433,96 @@ test("a selected part leaves the other instances animated and pickable", () => {
   assert.equal(instance(0).getMaxScaleOnAxis(), 1);
   dispose(root);
 });
+
+test("overlays share uniform finishes and keep each port's live temperature", () => {
+  const m = getMachine("i4"),
+    p = defaults(m),
+    rig = pistonRig(m, p, "Cutaway");
+  batchRigid(rig);
+  const sharing = shareUnits(rig)!;
+  const batches = rig.root.children.filter(
+    (o): o is T.InstancedMesh =>
+      o instanceof T.InstancedMesh && !!o.userData.sharedFrom,
+  );
+  const original = (o: T.InstancedMesh): T.Mesh => o.userData.sharedFrom;
+  const named = (name: string) =>
+    batches.find(
+      (o) => (original(o).name || original(o).parent!.name) === name,
+    )!;
+  const intake = named("Intake runner"),
+    exhaust = named("Exhaust header");
+  const studio = batches.map((o) => o.material);
+
+  const heat = overlay("Thermal", rig.root, m, p, "Cutaway")!;
+  // Without support for the mixed group, only its originals come back.
+  sharing.set(true);
+  assert.ok(intake.visible && !original(intake).visible);
+  assert.equal(intake.material, original(intake).material);
+  assert.ok(!exhaust.visible && original(exhaust).visible);
+
+  sharing.set(true, undefined, heat.tint);
+  assert.ok(exhaust.visible && !original(exhaust).visible);
+  const ports = (cut: number) => {
+    const q = { ...p, cut },
+      f = initial(m, q);
+    rig.update(f);
+    heat.update(f, q);
+    return Array.from({ length: exhaust.count }, (_, i) => {
+      const color = new T.Color();
+      exhaust.getColorAt(i, color);
+      return color.getHex();
+    });
+  };
+  // The initially identical readings must be able to diverge without
+  // rebuilding the rig or changing overlays.
+  assert.equal(new Set(ports(0)).size, 1);
+  const cut = ports(1);
+  assert.equal(new Set(cut).size, 2);
+  assert.equal(
+    cut[0],
+    (original(exhaust).material as T.MeshStandardMaterial).emissive.getHex(),
+  );
+  assert.equal(intake.instanceColor, null);
+  const port = original(exhaust);
+  const sensor = port.material as T.MeshStandardMaterial;
+  port.material = sensor.clone();
+  sharing.set(true, new Map([[port, sensor]]), heat.tint);
+  assert.ok(port.visible && exhaust.visible && intake.visible);
+  const next = ports(2);
+  assert.equal(next[1], cut[0]);
+  assert.equal(next[0], cut[1]);
+  port.material.dispose();
+  port.material = sensor;
+  sharing.set(true, undefined, heat.tint);
+  assert.ok(!port.visible && exhaust.visible);
+
+  let disposed = false;
+  exhaust.addEventListener("dispose", () => (disposed = true));
+  heat.dispose();
+  assert.ok(!disposed, "the next overlay still needs the instance matrices");
+  assert.ok(exhaust.instanceColor!.array.every((v) => v === 1));
+
+  const flow = overlay("Airflow", rig.root, m, p, "Cutaway")!;
+  sharing.set(true);
+  for (const [i, batch] of batches.entries()) {
+    assert.ok(batch.visible && !original(batch).visible);
+    assert.equal(batch.material, original(batch).material);
+    assert.notEqual(batch.material, studio[i]);
+  }
+  const mesh = original(intake);
+  const dimmed = mesh.material as T.MeshStandardMaterial;
+  mesh.material = dimmed.clone();
+  sharing.set(true, new Map([[mesh, dimmed]]));
+  assert.ok(mesh.visible && intake.visible && exhaust.visible);
+  assert.equal(intake.material, dimmed);
+  mesh.material.dispose();
+  mesh.material = dimmed;
+  flow.dispose();
+  sharing.set(true);
+  for (const [i, batch] of batches.entries()) {
+    assert.ok(batch.visible && !original(batch).visible);
+    assert.equal(batch.material, studio[i]);
+  }
+  dispose(rig.root);
+  assert.ok(disposed);
+});

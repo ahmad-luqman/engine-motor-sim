@@ -15,12 +15,14 @@ import { clamp, mod, rad } from "../sim/common";
 import { vec, dispose, tau, type Parent, type View } from "./parts";
 import { particles } from "./spaceParticles";
 import { thermal } from "./thermal";
+import type { Tint } from "./share";
 
 import type { Overlay } from "../sim/registry";
 export type { Overlay };
 export type Effect = {
   update: (f: Frame, p: Params) => void;
   dispose: () => void;
+  tint?: Tint;
 };
 const blue = 0x00a3ff,
   amber = 0xff520e;

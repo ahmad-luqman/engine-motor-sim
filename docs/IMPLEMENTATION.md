@@ -84,6 +84,8 @@ Run `npm run build` followed by `npm run profile:comparison -- --dist --subpath`
 
 Selecting a part shows the highlighted originals and scales just their instances to zero. The other cylinders keep sharing the draw. Picking still tests the originals, including hidden ones marked `sharedOriginal`, so part names and cylinder numbers stay the same.
 
+An overlay changes the materials on the originals. If a group gets the same material throughout, the shared draw takes that material. Airflow dims the hardware this way and draws the flow traces separately. Thermal gives each cylinder its own readings. For opaque surfaces with the same finish, each instance takes its sensor colour for both reflected and emitted light. A group that mixes incompatible finishes draws its originals. Leaving Thermal resets instance colours to white and keeps the transform buffers for the next view.
+
 Measured with `npm run profile -- --dist --headed --repeat=3` on the phone profile (CPU slowed fourfold):
 
 | Engine | Draws per frame | Main thread per frame | Ready after load |
@@ -94,9 +96,17 @@ Measured with `npm run profile -- --dist --headed --repeat=3` on the phone profi
 | V8 | 1,084 → 449 | 17.2 → 8.9 ms | 681 → 751 ms |
 | V12 | 1,483 → 476 | 23.4 → 9.6 ms | 766 → 803 ms |
 
-These measurements cover Studio with no part selected. The other overlays still draw the original meshes. Loading costs up to about 75 ms more on the phone profile, mostly for the instanced shader variants. To keep that down, `mergeShapes` builds each merged shape once and reuses it for identical cylinders.
+These measurements cover Studio with no part selected. Loading costs up to about 75 ms more on the phone profile, mostly for the instanced shader variants. To keep that down, `mergeShapes` builds each merged shape once and reuses it for identical cylinders.
 
-Screenshots of seven piston and rotary engines in three views at several crank angles match the unshared rendering within 0.01% of pixels. So do a cut cylinder, the airflow and thermal overlays, a highlight, and a page that switched overlays and selected a part before moving the crank. Test clicks pick the same part and cylinder.
+The selection and overlay comparison used `0af49e1` as the baseline. That version stopped sharing all groups in these views. After the first draw, the test selected **Piston** or turned on one overlay, then sampled 90 frames after 10 warm-up frames. The table gives median draws and main-thread time (`scriptMsPerFrame`) across three headed runs on the same phone profile.
+
+| View | V8 draws | V8 ms/frame | V12 draws | V12 ms/frame |
+| --- | --- | --- | --- | --- |
+| Piston selected | 1,084 → 487 | 18.41 → 10.48 | 1,483 → 515 | 24.69 → 12.15 |
+| Thermal | 1,092 → 457 | 16.35 → 9.94 | 1,495 → 488 | 22.23 → 12.11 |
+| Airflow | 1,104 → 469 | 18.29 → 10.37 | 1,514 → 507 | 24.50 → 12.42 |
+
+The screenshot comparison covered the V12, V8, Inline-4, Boxer-4 and Twin-rotor Wankel in Cutaway, Assembled and Exploded, with and without a selection in Studio, Thermal and Airflow. Across 90 pairs, at most 21 of 601,155 pixels differed with Pixelmatch at threshold 0.1 including antialiasing (0.0035%). Counting every RGB change, even one level, gave up to 2.22%. Additional checks covered a cut cylinder and crank movement after switching overlays. All 165 test clicks gave the same part and probe readings or the same miss.
 
 ### Calibration with measured records
 
