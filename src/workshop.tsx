@@ -6,6 +6,8 @@ import {
   useState,
   useLayoutEffect,
   useRef,
+  type Dispatch,
+  type SetStateAction,
 } from "react";
 import {
   ArrowUpRight,
@@ -330,6 +332,10 @@ function BenchPage({
   }, [page]);
   const simulator = link.embed || page === "Simulator";
   const output = useMemo(() => bench.solve(p), [bench, p]);
+  const [lesson, setLesson] = useState<BenchLesson>({
+    bench: bench.id,
+    tested: false,
+  });
   const plots = useMemo(() => bench.plots(p), [bench, p]);
   const checks = useMemo(() => bench.checks(p), [bench, p]);
   const change = (key: string, value: number) => {
@@ -485,8 +491,13 @@ function BenchPage({
             <div className="scroll" key={physics ? "physics" : "parameters"}>
               {!physics && bench.predict && (
                 <BenchPredict
-                  key={bench.id}
                   predict={bench.predict}
+                  lesson={
+                    lesson.bench === bench.id
+                      ? lesson
+                      : { bench: bench.id, tested: false }
+                  }
+                  setLesson={setLesson}
                   p={p}
                   apply={(next) => {
                     setParams(next);
@@ -648,17 +659,37 @@ export default function Workshop({ openTool }: { openTool: OpenTool }) {
 
 // The verdict is computed when the test runs and then kept, so later edits
 // cannot relabel it. Until the settings allow the question, a note says
-// what to change.
+// what to change. The page holds the state, so switching to Physics and
+// back keeps the learner's answer.
+export type BenchLesson = {
+  bench: string;
+  guess?: string;
+  tested: boolean;
+  verdict?: { id: string; explain: string };
+};
 function BenchPredict({
   predict,
   p,
   apply,
+  lesson,
+  setLesson,
 }: {
   predict: NonNullable<Bench["predict"]>;
   p: Params;
   apply: (next: Params) => void;
+  lesson: BenchLesson;
+  setLesson: Dispatch<SetStateAction<BenchLesson>>;
 }) {
-  const [verdict, keep] = useState<{ id: string; explain: string }>();
+  const { verdict } = lesson;
+  // Predict and the test both write; merge into the latest state, starting
+  // afresh when the bench has changed.
+  const update = (change: Partial<BenchLesson>) =>
+    setLesson((prev) => ({
+      ...(prev.bench === lesson.bench
+        ? prev
+        : { bench: lesson.bench, tested: false }),
+      ...change,
+    }));
   const note = verdict ? undefined : predict.unready?.(p);
   if (note)
     return (
@@ -672,11 +703,15 @@ function BenchPredict({
       question={predict.question}
       choices={predict.choices}
       answer={verdict?.id}
+      state={{
+        value: lesson,
+        set: update,
+      }}
       test={{
         label: predict.test.label,
         run: () => {
           const next = predict.test.apply(p);
-          keep(predict.answer(p, next));
+          update({ tested: true, verdict: predict.answer(p, next) });
           apply(next);
         },
       }}
