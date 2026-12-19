@@ -677,6 +677,15 @@ export function Maps({
               ["Cold side", fmt(deg(p.cold)) + "°C", cool],
               ["Hot side", fmt(deg(p.hot)) + "°C", hot],
             ];
+  // The knock indicator as a share of the autoignition threshold. Amber
+  // from 70%, hot once the model's end gas would autoignite.
+  const knock = f.r.knock;
+  if (knock)
+    values.push([
+      "Knock",
+      fmt(100 * knock.integral, 0) + "%",
+      knock.integral >= 1 ? hot : knock.integral >= 0.7 ? "#ffc24d" : "#9fd9b5",
+    ]);
   return (
     <div className="maps">
       <div className="mapButtons">
@@ -711,7 +720,14 @@ export function Maps({
       >
         {[...values, [b.name, fmt(b.temp) + "°C", "#c1cadd"]].map(
           ([label, value, color]) => (
-            <span key={label}>
+            <span
+              key={label}
+              title={
+                label === "Knock"
+                  ? "End-gas autoignition integral, uncalibrated. At 100% the model's unburned charge would ignite before the flame reaches it."
+                  : undefined
+              }
+            >
               <i style={{ background: color }} />
               {label}
               <b style={{ color }}>{value}</b>

@@ -1,3 +1,4 @@
+import type { Knock } from "./knock";
 export const rad = Math.PI / 180,
   rpmRad = Math.PI / 30;
 export const clamp = (v: number, lo = 0, hi = 1) =>
@@ -60,6 +61,7 @@ export type Result = {
   heat: number;
   current: number;
   cycle: Sample[];
+  knock?: Knock;
   cylinders?: Sample[][];
   details: Reading[];
   warning: string;
