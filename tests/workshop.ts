@@ -248,6 +248,16 @@ await withChrome(async (browser, base) => {
     const said = await status.innerText();
     await page.getByRole("button", { name: "Reset" }).click();
     assert.equal(await status.innerText(), said, id + " stays after a reset");
+    // Inspecting the physics unmounts the panel; the verdict must return.
+    await page.getByRole("button", { name: "Physics", exact: true }).click();
+    await page.getByRole("button", { name: "Parameters", exact: true }).click();
+    assert.equal(await status.innerText(), said, id + " stays after Physics");
+    assert.equal(
+      await page
+        .getByRole("button", { name: guess, exact: true })
+        .getAttribute("aria-pressed"),
+      "true",
+    );
     await check(id + " prediction");
   }
   // At the test's own setting the bench says what to change instead.
