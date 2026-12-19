@@ -110,7 +110,8 @@ export function combustion(m: Machine, p: Params, rpm: number, step = 1) {
       lit.exhaust![species] * share + off.exhaust![species] * (1 - share);
   }
   // The knock reading exists only while fuel burns, so an unfired cycle
-  // has no matching row; it describes the firing cylinders.
+  // has no matching row; it describes the firing cylinders. It is the last
+  // row, so every earlier row still lines up with the unfired details.
   const knock = active ? lit.knock : undefined;
   const details = lit.details
     .filter(([name]) => knock || !name.startsWith("Knock"))

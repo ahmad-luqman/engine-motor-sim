@@ -7,6 +7,15 @@ import {
   type Params,
 } from "../src/sim/catalog";
 import { combustion } from "../src/sim/thermal";
+import { endGas } from "../src/sim/knock";
+import {
+  integrateKnock,
+  pressureAt,
+  reference,
+  start,
+  end,
+} from "../src/sim/workshop/knock";
+import { pressureTraces } from "../src/sim/workshop/data/knock-traces";
 
 const i4 = getMachine("i4");
 const knock = (change: Partial<Params> = {}, rpm = 1500, m = i4) =>
@@ -53,4 +62,46 @@ test("only fuelled spark-ignition cycles carry the indicator", () => {
   for (const m of machines)
     if (m.kind === "diesel")
       assert.equal(combustion(m, defaults(m), 2000).knock, undefined, m.id);
+});
+
+test("the cycle integrator reproduces the bench on the six published traces", () => {
+  for (const trace of pressureTraces) {
+    const bench = integrateKnock(trace, reference.rpm, reference.initial);
+    const cycle = [];
+    for (let i = 0; i <= (end - start) * 10; i++) {
+      const angle = start + i / 10;
+      cycle.push({
+        angle: angle + 360,
+        pressure: pressureAt(trace, angle) * 101325,
+        volume: 0,
+        temp: 0,
+        burn: 0,
+      });
+    }
+    // Start the end gas where the bench does: 640 K at the first reading,
+    // 40° before top dead centre, inside the default compression window.
+    const k = endGas(
+      cycle,
+      { T: reference.initial, P: trace[0] * 101325 },
+      reference.rpm,
+      100,
+    );
+    assert.ok(
+      Math.abs(k.onset! - bench.onset!) < 1e-9,
+      `${k.onset} ${bench.onset}`,
+    );
+  }
+});
+
+test("the integral does not depend on the solver's angle step", () => {
+  for (const change of [
+    {},
+    { boost: 1 },
+    { advance: 30 },
+  ] as Partial<Params>[]) {
+    const p = { ...defaults(i4), throttle: 100, ...change };
+    const fine = combustion(i4, p, 1500, 1).knock!.integral,
+      coarse = combustion(i4, p, 1500, 2).knock!.integral;
+    assert.ok(Math.abs(coarse / fine - 1) < 0.03, `${fine} ${coarse}`);
+  }
 });
