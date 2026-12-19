@@ -13,7 +13,7 @@ export function Predict<T extends string>({
   note,
 }: {
   question: string;
-  hint: ReactNode;
+  hint?: ReactNode;
   choices: { id: T; label: string }[];
   answer?: T;
   test: { label: string; run: () => void };
@@ -26,7 +26,7 @@ export function Predict<T extends string>({
   return (
     <section className="predict">
       <h3>{question}</h3>
-      <p>{hint}</p>
+      {hint && <p>{hint}</p>}
       <div className="pills">
         {choices.map((c) => (
           <button
