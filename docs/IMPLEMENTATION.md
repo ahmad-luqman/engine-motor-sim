@@ -129,6 +129,18 @@ Every guided experiment now asks a question, takes a real control change as the 
 
 The q-only reading in the drive's limit card and the balance hint stay hidden until the prediction is tested; the drive plot still draws the q-only curve. The road verdict is frozen when the hill runs arrive and matched to gears by ratio, so swapping gears afterwards cannot relabel it. Answers differ by machine: on the V8 and V12 the taller gear still wins uphill, on the twin it times out, and the single cannot climb 6% in either gear. Diesels get no throttling explanation, because their intake is not throttled in the model. [`lessons.test.ts`](../tests/lessons.test.ts) checks each answer against the solver, and the [browser tests](../tests/experiments.ts) predict, test and read each explanation.
 
+### Bench predictions
+
+A bench can declare a `predict` field: a question, choices, a test that changes the settings, and an `answer` that compares `solve()` before and after. The page keeps the verdict from the moment the test runs. Where the question has no clear answer, such as the test control already at its limit, `unready` returns a note saying what to change.
+
+| Bench | Question | Test | Answer at the defaults |
+| --- | --- | --- | --- |
+| Propeller test stand | What does 8 m/s tunnel air do to thrust and efficiency? | Airspeed 6.7 → 8 m/s | Both fall: J passes the efficiency peak near 0.36, 55.3% → 51.0% |
+| Heat pump | What does halving the lift do to the heating COP? | Lift 30 → 15 K | It roughly doubles, 7.53 → 14.59, keeping about 72% of the Carnot COP |
+| Marine propeller load | Does the cubic law hold with a 15 kN tow? | Tow 0 → 15 kN | It predicts too little: 18.7 kW against 30.8 kW at half shaft speed |
+
+[`benchPredict.test.ts`](../tests/benchPredict.test.ts) checks these answers and runs each prediction at every control's limits. The [Workshop browser test](../tests/workshop.ts) answers all three.
+
 ### First visit
 
 A visit to the bare address shows a "New here? Try a guided experiment" chip in the lower right of the stage. It opens Experiments on the Guided tab. Using it, dismissing it or opening any guide sets `torquelab.welcome.1` in local storage, and the chip does not return. Links never show it, and neither does a browser whose storage cannot be read.

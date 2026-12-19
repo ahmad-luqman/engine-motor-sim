@@ -10,6 +10,7 @@ import {
   check,
   control,
   near,
+  reading,
   type Bench,
   type Params,
   type Shape,
@@ -636,5 +637,46 @@ export const heatPumpBench: Bench = {
         `Flash quality ${(100 * r.quality).toFixed(2)} %, entropy rise ${r.entropy.valve.toFixed(2)} J/(kg·K). ${(r.power_W / 1000).toFixed(2)} kW of work + ${(r.cooling_W / 1000).toFixed(2)} kW absorbed = ${(setup.heating_W / 1000).toFixed(2)} kW delivered.`,
       ),
     ];
+  },
+  predict: {
+    question:
+      "Halve the temperature lift at the same evaporating temperature. What happens to the heating COP?",
+    choices: [
+      { id: "little", label: "It rises a little" },
+      { id: "double", label: "It roughly doubles" },
+      { id: "more", label: "It rises far more than double" },
+    ],
+    test: {
+      label: "Halve the lift",
+      apply: (p) => ({ ...p, lift: Math.round(p.lift / 2) }),
+    },
+    unready: (p) =>
+      p.lift < 20
+        ? "Halving this lift would go below the 10 K minimum. Raise the lift to try a prediction."
+        : undefined,
+    answer(before, after) {
+      const read = (q: Params) => {
+        const out = heatPumpBench.solve(q);
+        return {
+          cop: reading(out, "Heating COP"),
+          carnot: reading(out, "Carnot heating COP"),
+          share: reading(out, "Share of the Carnot COP"),
+          work: reading(out, "Compressor power"),
+        };
+      };
+      const a = read(before),
+        b = read(after),
+        ratio = b.cop / a.cop;
+      const id = ratio < 1.45 ? "little" : ratio < 2.6 ? "double" : "more";
+      const hot = (q: Params) => (q.evap + q.lift + 273.15).toFixed(0);
+      return {
+        id,
+        explain: [
+          `The heating COP goes from ${a.cop.toFixed(2)} to ${b.cop.toFixed(2)}, ${ratio.toFixed(2)} times as much.`,
+          `The Carnot limit is the delivery temperature over the lift: ${hot(before)} K / ${before.lift} K = ${a.carnot.toFixed(2)} before and ${hot(after)} K / ${after.lift} K = ${b.carnot.toFixed(2)} after, ${(b.carnot / a.carnot).toFixed(2)} times as much.`,
+          `The real cycle keeps a similar share of it, ${a.share.toFixed(1)}% then ${b.share.toFixed(1)}%, and the compressor power for the same heat falls from ${a.work.toFixed(1)} to ${b.work.toFixed(1)} kW.`,
+        ].join(" "),
+      };
+    },
   },
 };

@@ -6,6 +6,7 @@ import {
   check,
   control,
   near,
+  reading,
   type Bench,
   type Params,
   type Shape,
@@ -615,5 +616,48 @@ export const marinePropellerLoad: Bench = {
         `Now ${fixed(100 * now.openWater, 1)}% against ${fixed(100 * idealEfficiency(now.J), 1)}% ideal. The smallest margin over J = 0.01–0.99 is ${fixed(100 * margin, 2)} points.`,
       ),
     ];
+  },
+  predict: {
+    question:
+      "Put a 15 kN tow on the rope. Does the cubic law still predict the power at half shaft speed?",
+    choices: [
+      { id: "close", label: "Yes, within 10%" },
+      { id: "low", label: "No, it predicts too little" },
+      { id: "high", label: "No, it predicts too much" },
+    ],
+    test: { label: "Add a 15 kN tow", apply: (p) => ({ ...p, tow: 15 }) },
+    unready: (p) =>
+      p.tow > 5
+        ? "A tow is already on the rope. Set the tow rope pull to 0 to try a prediction."
+        : undefined,
+    answer(before, after) {
+      const read = (q: Params) => {
+        const out = marinePropellerLoad.solve(q);
+        return {
+          hull: reading(out, "Power at half shaft speed, this hull"),
+          cube: reading(out, "Power at half shaft speed, cubic law"),
+          speed: reading(out, "Ship speed"),
+        };
+      };
+      const a = read(before),
+        b = read(after),
+        error = (b.cube - b.hull) / b.hull;
+      const id = Math.abs(error) < 0.1 ? "close" : error < 0 ? "low" : "high";
+      const gap = (x: { hull: number; cube: number }) =>
+        `${x.hull.toFixed(1)} kW needed against ${x.cube.toFixed(1)} kW from the cubic law`;
+      return {
+        id,
+        explain: [
+          `Free running at half shaft speed: ${gap(a)}. With the tow: ${gap(b)}.`,
+          "Hull resistance grows roughly with the square of speed, so the power it absorbs follows the cube of shaft speed.",
+          id === "low"
+            ? "A tow rope pulls about as hard at any speed, so at half speed it still needs nearly the full force, and the power falls much less than the cube."
+            : id === "close"
+              ? "Here the tow is small next to the hull's own resistance, so the cube still holds."
+              : "Here the power falls faster than the cube, so the law overstates it.",
+          `At this admission the ship slows from ${a.speed.toFixed(2)} to ${b.speed.toFixed(2)} kn.`,
+        ].join(" "),
+      };
+    },
   },
 };

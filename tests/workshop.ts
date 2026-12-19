@@ -215,5 +215,48 @@ await withChrome(async (browser, base) => {
   await page.locator("canvas").waitFor();
   assert.equal(await page.locator(".workshopBody").count(), 0);
   await check("return to the simulator");
-  console.log(`Verified ${benches.length} workshop benches, links and layout`);
+
+  // Bench predictions: choose, run the test, read a verdict that later
+  // edits cannot change. Answers come from the same solve() as the page.
+  const lessons = [
+    [
+      "propeller-stand",
+      "Both fall",
+      "Set the airspeed to 8 m/s",
+      /Yes\..*55\.3% to 51\.0%/s,
+    ],
+    [
+      "heat-pump",
+      "It roughly doubles",
+      "Halve the lift",
+      /Yes\..*7\.53 to 14\.59/s,
+    ],
+    [
+      "marine-propeller-load",
+      "Yes, within 10%",
+      "Add a 15 kN tow",
+      /Not quite\..*30\.8 kW needed against 18\.7 kW/s,
+    ],
+  ] as const;
+  for (const [id, guess, run, verdict] of lessons) {
+    await page.goto(base + "#lab/" + id + "?v=1");
+    await page.locator(".predict").waitFor();
+    await page.getByRole("button", { name: guess, exact: true }).click();
+    await page.getByRole("button", { name: run, exact: true }).click();
+    const status = page.locator(".predict [role=status]");
+    assert.match(await status.innerText(), verdict, id);
+    const said = await status.innerText();
+    await page.getByRole("button", { name: "Reset" }).click();
+    assert.equal(await status.innerText(), said, id + " stays after a reset");
+    await check(id + " prediction");
+  }
+  // At the test's own setting the bench says what to change instead.
+  await page.goto(base + "#lab/propeller-stand?v=1&air=8");
+  await page
+    .locator(".predict")
+    .getByText("already close to its top speed")
+    .waitFor();
+  console.log(
+    `Verified ${benches.length} workshop benches, links, layout and three predictions`,
+  );
 });

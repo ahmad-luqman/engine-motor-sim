@@ -64,6 +64,15 @@
   letter-spacing: 0.9px;
   color: #adb5c4;
 }
+/* A prediction asks a full question, not a section label. */
+.benchSide .predict h3 {
+  margin-bottom: 10px;
+  font-size: 13px;
+  line-height: 1.45;
+  text-transform: none;
+  letter-spacing: 0;
+  color: #e8ebf0;
+}
 .benchNotes {
   display: grid;
   gap: 16px;

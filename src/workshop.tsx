@@ -47,6 +47,7 @@ import {
   type Vec,
 } from "./sim/workshop/types";
 import { Adjustment, csv, fmt, Modal, InspectorHeader } from "./widgets";
+import { Predict } from "./predict";
 import { Range } from "./range";
 import { TracePlot } from "./tracePlot";
 import "./workshop.css";
@@ -482,6 +483,17 @@ function BenchPage({
               }}
             />
             <div className="scroll" key={physics ? "physics" : "parameters"}>
+              {!physics && bench.predict && (
+                <BenchPredict
+                  key={bench.id}
+                  predict={bench.predict}
+                  p={p}
+                  apply={(next) => {
+                    setParams(next);
+                    history.replaceState(history.state, "", currentLink(next));
+                  }}
+                />
+              )}
               {!physics &&
                 bench.controls
                   .filter((s) => s.visible?.(p) ?? true)
@@ -630,6 +642,45 @@ export default function Workshop({ openTool }: { openTool: OpenTool }) {
       openBench={(item, view) => {
         location.hash = benchDestination(item, view);
       }}
+    />
+  );
+}
+
+// The verdict is computed when the test runs and then kept, so later edits
+// cannot relabel it. Until the settings allow the question, a note says
+// what to change.
+function BenchPredict({
+  predict,
+  p,
+  apply,
+}: {
+  predict: NonNullable<Bench["predict"]>;
+  p: Params;
+  apply: (next: Params) => void;
+}) {
+  const [verdict, keep] = useState<{ id: string; explain: string }>();
+  const note = verdict ? undefined : predict.unready?.(p);
+  if (note)
+    return (
+      <section className="predict">
+        <h3>{predict.question}</h3>
+        <p>{note}</p>
+      </section>
+    );
+  return (
+    <Predict
+      question={predict.question}
+      choices={predict.choices}
+      answer={verdict?.id}
+      test={{
+        label: predict.test.label,
+        run: () => {
+          const next = predict.test.apply(p);
+          keep(predict.answer(p, next));
+          apply(next);
+        },
+      }}
+      explain={verdict?.explain}
     />
   );
 }

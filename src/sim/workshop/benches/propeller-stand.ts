@@ -14,6 +14,7 @@ import {
   check,
   control,
   near,
+  reading,
   type Bench,
   type Params,
   type Shape,
@@ -583,5 +584,59 @@ export const propellerStand: Bench = {
         `Now ${point.thrust_N.toFixed(3)} N against ${point.ideal_N.toFixed(3)} N ideal. In still air ${still.thrust_N.toFixed(3)} N against ${still.ideal_N.toFixed(3)} N.`,
       ),
     ];
+  },
+  predict: {
+    question:
+      "Open the tunnel to its top speed of 8 m/s at the same propeller speed. What happens to thrust and efficiency?",
+    choices: [
+      { id: "both-rise", label: "Both rise" },
+      { id: "thrust-falls", label: "Thrust falls, efficiency rises" },
+      { id: "both-fall", label: "Both fall" },
+    ],
+    test: {
+      label: "Set the airspeed to 8 m/s",
+      apply: (p) => ({ ...p, air: 8 }),
+    },
+    unready: (p) =>
+      p.air > 7.5
+        ? "The tunnel is already close to its top speed. Lower the airspeed to try a prediction."
+        : undefined,
+    answer(before, after) {
+      const read = (q: Params) => {
+        const out = propellerStand.solve(q);
+        return {
+          thrust: reading(out, "Thrust"),
+          eta: reading(out, "Propeller efficiency"),
+          J: reading(out, "Advance ratio J"),
+        };
+      };
+      const a = read(before),
+        b = read(after);
+      // Sweep the airspeed at this propeller speed to find the best J.
+      let best = { ...a, air: before.air };
+      for (let air = 0.5; air <= 8.001; air += 0.05) {
+        const x = read({ ...before, air });
+        if (x.eta > best.eta) best = { ...x, air };
+      }
+      const id =
+        b.thrust > a.thrust
+          ? "both-rise"
+          : b.eta > a.eta
+            ? "thrust-falls"
+            : "both-fall";
+      const pct = (v: number) => v.toFixed(1) + "%";
+      const explain = [
+        `Faster air raises the advance ratio J from ${a.J.toFixed(3)} to ${b.J.toFixed(3)}, so each blade meets the air at a smaller angle and thrust falls from ${a.thrust.toFixed(3)} to ${b.thrust.toFixed(3)} N.`,
+        `Efficiency, thrust times airspeed over shaft power, goes from ${pct(a.eta)} to ${pct(b.eta)}.`,
+        best.air > 7.95
+          ? "Within the tunnel's range it keeps rising all the way to 8 m/s."
+          : b.J < best.J
+            ? `It peaks near J = ${best.J.toFixed(2)} (${pct(best.eta)}), beyond this change.`
+            : b.eta > a.eta
+              ? `It peaks near J = ${best.J.toFixed(2)} (${pct(best.eta)}) on the way and falls back, but still ends above where it started.`
+              : `It peaks near J = ${best.J.toFixed(2)} (${pct(best.eta)}). Past that point thrust falls faster than airspeed grows, so efficiency falls too.`,
+      ].join(" ");
+      return { id, explain };
+    },
   },
 };

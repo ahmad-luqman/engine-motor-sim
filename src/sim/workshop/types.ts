@@ -110,7 +110,28 @@ export type Bench = {
   plots(p: Params): Plot[]; // one to three
   draw(p: Params, phase: number): Shape[]; // phase in [0, 1)
   checks(p: Params): Check[];
+  predict?: Prediction;
 };
+
+// A guided question on a bench. The learner picks an answer, then the test
+// applies one control change. The verdict is computed from solve() before
+// and after that change, so it holds for whatever settings are current.
+export type Prediction = {
+  question: string;
+  choices: { id: string; label: string }[];
+  test: { label: string; apply: (p: Params) => Params };
+  // Settings at which the question has no clear answer, such as the test
+  // control already at its limit, return a note instead of asking.
+  unready?: (p: Params) => string | undefined;
+  answer(before: Params, after: Params): { id: string; explain: string };
+};
+
+// The value of a reading by label, for prediction answers and tests.
+export function reading(output: Output, label: string) {
+  const r = output.readings.find((x) => x.label === label);
+  if (!r) throw new Error("No reading " + label);
+  return r.value;
+}
 
 export type BenchSummary = Pick<
   Bench,
