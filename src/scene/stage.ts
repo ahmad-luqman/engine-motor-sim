@@ -48,35 +48,34 @@ export class Stage {
   stacked = false;
   clip: T.Plane[] = [];
   sharing?: Sharing;
-  // Share draws across cylinders only while nothing recolours one of them.
-  private share() {
-    this.sharing?.set(!this.selected.size && !this.effect);
-  }
-  highlight(name: string, index?: number) {
+  private clearHighlight() {
     for (const [obj, base] of this.selected) {
       if (obj.material instanceof T.Material) obj.material.dispose();
       obj.material = base;
     }
     this.selected.clear();
+  }
+  highlight(name: string, index?: number) {
+    if (!this.rig || (!name && !this.selected.size)) return;
+    this.clearHighlight();
     this.dirty = true;
-    this.share();
-    if (!name || !this.rig) return;
-    const target = name;
-    this.rig.root.traverse((obj) => {
-      if (
-        !(obj instanceof T.Mesh) ||
-        !(obj.material instanceof T.MeshStandardMaterial)
-      )
-        return;
-      let owner: T.Object3D | null = obj;
-      while (owner && owner.name !== target) owner = owner.parent;
-      if (!owner || (index !== undefined && unitIndex(obj) !== index)) return;
-      this.selected.set(obj, obj.material);
-      obj.material = obj.material.clone();
-      obj.material.emissive.set(0xd94c14);
-      obj.material.emissiveIntensity = 0.55;
-    });
-    this.share();
+    if (name)
+      this.rig.root.traverse((obj) => {
+        if (
+          !(obj instanceof T.Mesh) ||
+          obj.userData.sharedFrom ||
+          !(obj.material instanceof T.MeshStandardMaterial)
+        )
+          return;
+        let owner: T.Object3D | null = obj;
+        while (owner && owner.name !== name) owner = owner.parent;
+        if (!owner || (index !== undefined && unitIndex(obj) !== index)) return;
+        this.selected.set(obj, obj.material);
+        obj.material = obj.material.clone();
+        obj.material.emissive.set(0xd94c14);
+        obj.material.emissiveIntensity = 0.55;
+      });
+    this.sharing?.set(!this.effect, this.selected);
   }
   constructor(
     public canvas: HTMLCanvasElement,
@@ -260,15 +259,15 @@ export class Stage {
     this.dirty = true;
   }
   inspect(mode: Overlay, m: Machine, p: Params, v: View) {
-    this.highlight("");
+    this.clearHighlight();
     this.effect?.dispose();
     this.params = p;
     if (this.rig) this.effect = overlay(mode, this.rig.root, m, p, v);
-    this.share();
+    this.sharing?.set(!this.effect);
     this.dirty = true;
   }
   build(m: Machine, p: Params, v: View, reset: boolean, frame: Frame) {
-    this.highlight("");
+    this.clearHighlight();
     this.effect?.dispose();
     this.effect = undefined;
     if (this.rig) {
@@ -367,7 +366,7 @@ export class Stage {
   }
   destroy() {
     this.peer?.destroy();
-    this.highlight("");
+    this.clearHighlight();
     this.effect?.dispose();
     this.observer.disconnect();
     this.orbit.dispose();

@@ -373,3 +373,63 @@ test("repeated cylinder parts share one draw that follows the originals", () => 
     dispose(rig.root);
   }
 });
+
+test("a selected part leaves the other instances animated and pickable", () => {
+  const root = new T.Group(),
+    geometry = new T.BoxGeometry(),
+    metal = new T.MeshStandardMaterial();
+  // Two bolt circles, each already instanced by the rigid batcher.
+  const [left, right] = [0, 1].map((cylinder) => {
+    const parent = new T.Group();
+    parent.userData.cylinder = cylinder;
+    parent.position.x = cylinder * 3;
+    const bolts = new T.InstancedMesh(geometry, metal, 2);
+    bolts.setMatrixAt(1, new T.Matrix4().makeTranslation(0, 2, 0));
+    parent.add(bolts);
+    root.add(parent);
+    return bolts;
+  });
+  const rig = {
+    root,
+    labels: new Map(),
+    focus: new T.Vector3(),
+    size: 5,
+    update: () => {
+      right.position.x += 1;
+    },
+  };
+  const sharing = shareUnits(rig)!;
+  const batch = root.children.find(
+    (o) => o.userData.sharedFrom === left,
+  ) as T.InstancedMesh;
+  const matrix = new T.Matrix4();
+  const instance = (i: number) => {
+    batch.getMatrixAt(i, matrix);
+    return matrix;
+  };
+  assert.equal(batch.count, 4);
+  sharing.set(true, new Map([[left, metal]]));
+  rig.update();
+  assert.ok(left.visible && !left.userData.sharedOriginal);
+  assert.ok(batch.visible && !right.visible && right.userData.sharedOriginal);
+  assert.equal(instance(0).getMaxScaleOnAxis(), 0);
+  assert.equal(instance(1).getMaxScaleOnAxis(), 0);
+  assert.equal(instance(2).elements[12], 4);
+  assert.equal(instance(3).elements[13], 2);
+  const ray = new T.Raycaster(new T.Vector3(4, 2, 5), new T.Vector3(0, 0, -1));
+  const hits = ray.intersectObject(root);
+  assert.ok(hits.length && hits.every((hit) => hit.object === right));
+
+  sharing.set(true, new Map([[right, metal]]));
+  assert.ok(!left.visible && right.visible);
+  assert.equal(instance(0).getMaxScaleOnAxis(), 1);
+  assert.equal(instance(3).getMaxScaleOnAxis(), 0);
+  sharing.set(true);
+  assert.ok(!left.visible && !right.visible);
+  assert.equal(instance(3).getMaxScaleOnAxis(), 1);
+  right.parent!.visible = false;
+  rig.update();
+  assert.equal(instance(3).getMaxScaleOnAxis(), 0);
+  assert.equal(instance(0).getMaxScaleOnAxis(), 1);
+  dispose(root);
+});

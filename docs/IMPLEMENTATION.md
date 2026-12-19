@@ -80,7 +80,9 @@ Run `npm run build` followed by `npm run profile:comparison -- --dist --subpath`
 
 ### Shared cylinder draws
 
-Each repeated cylinder part draws once for the whole engine. [`shareUnits`](../src/scene/share.ts) groups the meshes that belong to a cylinder or rotor by geometry content, finish and shadow setting, and draws each group as one instanced mesh. The original meshes stay in the scene, hidden, and keep animating. After every update each instance copies its original's position, and mirrored parts share a mirrored draw. A highlight or an overlay (thermal, airflow, field or particles) colours single cylinders, so while one is active the original meshes are drawn instead. Picks always land on the original mesh, so part names and cylinder numbers do not change.
+[`shareUnits`](../src/scene/share.ts) groups repeated cylinder and rotor meshes by geometry, finish, shadow setting and handedness. Each group draws as one instanced mesh. The hidden originals keep animating. After each update the instances copy their world transforms.
+
+Selecting a part shows the highlighted originals and scales just their instances to zero. The other cylinders keep sharing the draw. Picking still tests the originals, including hidden ones marked `sharedOriginal`, so part names and cylinder numbers stay the same.
 
 Measured with `npm run profile -- --dist --headed --repeat=3` on the phone profile (CPU slowed fourfold):
 
@@ -92,7 +94,7 @@ Measured with `npm run profile -- --dist --headed --repeat=3` on the phone profi
 | V8 | 1,084 → 449 | 17.2 → 8.9 ms | 681 → 751 ms |
 | V12 | 1,483 → 476 | 23.4 → 9.6 ms | 766 → 803 ms |
 
-The gain applies in the Studio overlay with no part selected. Selecting a part or choosing another overlay draws the original meshes, at the earlier cost. Loading costs up to about 75 ms more on the phone profile, mostly for the instanced shader variants. To keep that down, `mergeShapes` builds each merged shape once and reuses it for identical cylinders.
+These measurements cover Studio with no part selected. The other overlays still draw the original meshes. Loading costs up to about 75 ms more on the phone profile, mostly for the instanced shader variants. To keep that down, `mergeShapes` builds each merged shape once and reuses it for identical cylinders.
 
 Screenshots of seven piston and rotary engines in three views at several crank angles match the unshared rendering within 0.01% of pixels. So do a cut cylinder, the airflow and thermal overlays, a highlight, and a page that switched overlays and selected a part before moving the crank. Test clicks pick the same part and cylinder.
 
