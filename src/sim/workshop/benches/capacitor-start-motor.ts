@@ -5,6 +5,7 @@ import {
   choice,
   control,
   near,
+  reading,
   type Bench,
   type Params,
   type Shape,
@@ -885,5 +886,48 @@ export const capacitorStartMotor: Bench = {
         `${normal.torque_Nm.toFixed(3)} N·m as wired and ${reversed.torque_Nm.toFixed(3)} N·m reversed, with the auxiliary branch connected.`,
       ),
     ];
+  },
+  predict: {
+    question:
+      "With the shaft at rest, increase the start capacitor to 400 µF. What happens to starting torque?",
+    choices: [
+      { id: "rise", label: "It rises by more than 1%" },
+      { id: "close", label: "It stays within 1% of the original" },
+      { id: "fall", label: "It falls by more than 1%" },
+    ],
+    test: {
+      label: "Fit the 400 µF capacitor",
+      apply: (p) => ({ ...p, cap: 400 }),
+    },
+    unready(p) {
+      if (p.start !== 0 || p.speed !== 0)
+        return "Choose Capacitor start and hold the shaft at 0 rpm to compare the winding currents at rest.";
+      if (p.cap >= 400)
+        return "The start capacitor is already at 400 µF. Choose a smaller one to try a prediction.";
+    },
+    answer(before, after) {
+      const read = (p: Params) => {
+        const out = capacitorStartMotor.solve(p);
+        return {
+          torque: reading(out, "Starting torque, this circuit"),
+          current: reading(out, "Auxiliary current"),
+          lead: reading(out, "Auxiliary leads main by"),
+        };
+      };
+      const a = read(before),
+        b = read(after),
+        change = a.torque ? (100 * (b.torque - a.torque)) / a.torque : 0;
+      const id = Math.abs(change) <= 1 ? "close" : change > 0 ? "rise" : "fall";
+      const result =
+        id === "close" ? "changes little" : id === "rise" ? "rises" : "falls";
+      return {
+        id,
+        explain: [
+          `Auxiliary current goes from ${a.current.toFixed(2)} to ${b.current.toFixed(2)} A. Its lead over the main current goes from ${a.lead.toFixed(1)}° to ${b.lead.toFixed(1)}°.`,
+          "At rest, torque depends on that current times the sine of the lead angle.",
+          `Starting torque ${result} from ${a.torque.toFixed(2)} to ${b.torque.toFixed(2)} N·m (${Math.abs(change).toFixed(2)}% change).`,
+        ].join(" "),
+      };
+    },
   },
 };
