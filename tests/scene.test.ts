@@ -20,6 +20,7 @@ import { overlay } from "../src/scene/paths";
 import { temperatureColor, thermalRange } from "../src/scene/thermal";
 import { pumpTrace } from "../src/sim/newcomen";
 import { batchRigid } from "../src/scene/batch";
+import { shareUnits } from "../src/scene/share";
 import { dispose } from "../src/scene/parts";
 import { castsShadow, type Lighting } from "../src/scene/lighting";
 
@@ -322,4 +323,53 @@ test("shadow casters thin out from Ultra to Fast and keep large parts", () => {
   assert.deepEqual(casters("Ultra"), [0.001, 0.015, 0.025, 0.2]);
   assert.deepEqual(casters("High"), [0.025, 0.2]);
   assert.deepEqual(casters("Fast"), [0.2]);
+});
+
+test("repeated cylinder parts share one draw that follows the originals", () => {
+  const drawn = (root: T.Object3D) => {
+    let n = 0;
+    root.traverseVisible((o) => {
+      if (o instanceof T.Mesh) n++;
+    });
+    return n;
+  };
+  for (const id of ["v12", "i4", "flat"]) {
+    const m = getMachine(id),
+      p = defaults(m),
+      rig = pistonRig(m, p, "Cutaway");
+    batchRigid(rig);
+    const before = drawn(rig.root);
+    const sharing = shareUnits(rig)!;
+    rig.update(scrub(m, initial(m, p), 137));
+    const after = drawn(rig.root);
+    // The more cylinders, the more there is to share.
+    assert.ok(
+      after < before * (m.n >= 12 ? 0.35 : 0.7),
+      `${id}: ${before} → ${after}`,
+    );
+    // Every instance sits where its hidden original is.
+    rig.root.updateMatrixWorld(true);
+    const a = new T.Matrix4(),
+      b = new T.Matrix4();
+    let checked = 0;
+    rig.root.traverse((o) => {
+      if (!(o instanceof T.InstancedMesh) || !o.userData.sharedFrom) return;
+      const from: T.Mesh = o.userData.sharedFrom;
+      assert.equal(from.visible, false);
+      if (from instanceof T.InstancedMesh) return;
+      o.getMatrixAt(0, a);
+      // The shared draw's own transform (a mirror for one bank) comes first.
+      b.multiplyMatrices(o.matrixWorld, a);
+      a.copy(from.matrixWorld);
+      a.elements.forEach((v, i) =>
+        assert.ok(Math.abs(v - b.elements[i]) < 1e-6, `${id} ${o.name}`),
+      );
+      checked++;
+    });
+    assert.ok(checked > 0, id);
+    // Switching sharing off shows the originals again.
+    sharing.set(false);
+    assert.equal(drawn(rig.root) - before, 0, id);
+    dispose(rig.root);
+  }
 });

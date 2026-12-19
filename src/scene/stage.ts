@@ -4,6 +4,7 @@ import { placeLabels } from "./labels";
 import { fit } from "./framing";
 import { Peer, planes, paneBox, type PeerSetup } from "./paired";
 import { batchRigid } from "./batch";
+import { shareUnits, type Sharing } from "./share";
 import { Finish } from "./finish";
 import * as T from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
@@ -46,6 +47,11 @@ export class Stage {
   distance = 1;
   stacked = false;
   clip: T.Plane[] = [];
+  sharing?: Sharing;
+  // Share draws across cylinders only while nothing recolours one of them.
+  private share() {
+    this.sharing?.set(!this.selected.size && !this.effect);
+  }
   highlight(name: string, index?: number) {
     for (const [obj, base] of this.selected) {
       if (obj.material instanceof T.Material) obj.material.dispose();
@@ -53,6 +59,7 @@ export class Stage {
     }
     this.selected.clear();
     this.dirty = true;
+    this.share();
     if (!name || !this.rig) return;
     const target = name;
     this.rig.root.traverse((obj) => {
@@ -69,6 +76,7 @@ export class Stage {
       obj.material.emissive.set(0xd94c14);
       obj.material.emissiveIntensity = 0.55;
     });
+    this.share();
   }
   constructor(
     public canvas: HTMLCanvasElement,
@@ -126,7 +134,7 @@ export class Stage {
             return false;
           let obj: T.Object3D | null = hit.object;
           while (obj) {
-            if (!obj.visible) return false;
+            if (!obj.visible && !obj.userData.sharedOriginal) return false;
             obj = obj.parent;
           }
           return true;
@@ -154,6 +162,9 @@ export class Stage {
       const radius = sphere!.radius * o.matrixWorld.getMaxScaleOnAxis();
       this.parts.set(o, radius / diagonal);
     });
+    for (const o of this.parts.keys())
+      if (o.userData.sharedFrom)
+        this.parts.set(o, this.parts.get(o.userData.sharedFrom) ?? 0);
   }
   private shadows() {
     for (const [o, size] of this.parts) {
@@ -253,6 +264,7 @@ export class Stage {
     this.effect?.dispose();
     this.params = p;
     if (this.rig) this.effect = overlay(mode, this.rig.root, m, p, v);
+    this.share();
     this.dirty = true;
   }
   build(m: Machine, p: Params, v: View, reset: boolean, frame: Frame) {
@@ -277,6 +289,7 @@ export class Stage {
                 : pistonRig
     )(m, p, v);
     batchRigid(this.rig);
+    this.sharing = shareUnits(this.rig);
     this.scene.add(this.rig.root);
     this.orientation = steamEngine(m)
       ? m.kind === "steamTurbine"
