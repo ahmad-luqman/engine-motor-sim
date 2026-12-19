@@ -4,6 +4,7 @@ import {
   check,
   control,
   near,
+  reading,
   type Bench,
   type Params,
   type Shape,
@@ -619,5 +620,49 @@ export const hydraulicRam: Bench = {
         `${c.kinetic_J.toFixed(3)} J in the moving column against ${raised_J.toFixed(3)} J to lift ${(lifted * 1000).toFixed(4)} L through ${(setup.lift_m - setup.fall_m).toFixed(1)} m.`,
       ),
     ];
+  },
+  predict: {
+    question:
+      "Double the drive pipe length at the same supply fall and delivery lift. How much water reaches the tank each minute?",
+    choices: [
+      { id: "more", label: "More water" },
+      { id: "same", label: "The same amount" },
+      { id: "less", label: "Less water" },
+    ],
+    test: {
+      label: "Double the drive pipe length",
+      apply: (p) => ({ ...p, pipe: Math.min(40, 2 * p.pipe) }),
+    },
+    unready(p) {
+      if (p.pipe > 20)
+        return "Shorten the drive pipe to 20 m or less so doubling it stays within the 40 m limit.";
+      if (hydraulicRam.solve(p).warning)
+        return "The pressure pulse cannot open the delivery valve. Lower the lift or raise the supply fall.";
+    },
+    answer(before, after) {
+      const read = (p: Params) => {
+        const out = hydraulicRam.solve(p);
+        const flow = reading(out, "Delivered to the tank"),
+          beats = reading(out, "Beats");
+        return { flow, beats, ml: (1000 * flow) / beats };
+      };
+      const a = read(before),
+        b = read(after);
+      const id = near(a.flow, b.flow)
+        ? "same"
+        : b.flow > a.flow
+          ? "more"
+          : "less";
+      return {
+        id,
+        explain: [
+          "The longer water column takes more time to accelerate and stop. The model keeps the loss coefficient fixed.",
+          `Delivery per beat goes from ${a.ml.toFixed(1)} to ${b.ml.toFixed(1)} mL and the beat rate goes from ${a.beats.toFixed(1)} to ${b.beats.toFixed(1)} per minute.`,
+          id === "same"
+            ? `The changes cancel. Tank delivery stays at ${b.flow.toFixed(2)} L/min.`
+            : `Tank delivery ${id === "more" ? "rises" : "falls"} from ${a.flow.toFixed(2)} to ${b.flow.toFixed(2)} L/min.`,
+        ].join(" "),
+      };
+    },
   },
 };

@@ -237,6 +237,12 @@ await withChrome(async (browser, base) => {
       "Add a 15 kN tow",
       /Not quite\..*30\.8 kW needed against 18\.7 kW/s,
     ],
+    [
+      "hydraulic-ram",
+      "The same amount",
+      "Double the drive pipe length",
+      /Yes\..*37\.5 to 18\.7.*stays at 6\.95 L\/min/s,
+    ],
   ] as const;
   for (const [id, guess, run, verdict] of lessons) {
     await page.goto(base + "#lab/" + id + "?v=1");
@@ -267,6 +273,6 @@ await withChrome(async (browser, base) => {
     .getByText("already close to its top speed")
     .waitFor();
   console.log(
-    `Verified ${benches.length} workshop benches, links, layout and three predictions`,
+    `Verified ${benches.length} workshop benches, links, layout and ${lessons.length} predictions`,
   );
 });
