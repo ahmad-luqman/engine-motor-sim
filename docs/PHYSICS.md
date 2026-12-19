@@ -72,7 +72,7 @@ See [NASA Glenn on Otto-cycle thermodynamics](https://www1.grc.nasa.gov/beginner
 
 ### Knock indicator
 
-Spark-ignition cycles report an uncalibrated knock integral, shown as **Knock** on the stage and as a reading on Analysis. The end gas, the charge the flame has not yet reached, is compressed adiabatically from the intake state with γ = 1.3. From the start of compression until 98% of the charge has burned, the model adds up the Livengood–Wu integral with the Douaud–Eyzat ignition delay that the [iso-octane knock bench](KNOCK.md) checks against six published cycles:
+Spark-ignition cycles report an uncalibrated knock integral, shown as **Knock** on the stage and as a reading on Analysis. The end gas, the charge the flame has not yet reached, is compressed adiabatically from the intake state with γ = 1.3. From 60° before top dead centre, before which the gas is too cool to contribute, until 98% of the charge has burned, the model adds up the Livengood–Wu integral with the Douaud–Eyzat ignition delay that the [iso-octane knock bench](KNOCK.md) checks against six published cycles. The integrator is new, but on those six pressure records it gives the bench's onsets exactly:
 
     Tu = Tintake (p / pintake)^((γ − 1)/γ)
     τ  = 17.68 (ON/100)^3.402 (p/atm)^−1.7 exp(3800/Tu)   ms
@@ -80,7 +80,7 @@ Spark-ignition cycles report an uncalibrated knock integral, shown as **Knock** 
 
 At I = 1 the model's end gas would autoignite before the flame arrives, and the stage turns the reading hot. Iso-octane uses ON = 100, ethanol 108 and methane 120. The correlation was fitted to reference fuels, so the last two are assumptions. Hydrogen and diesel cycles show no indicator.
 
-The indicator shows which way spark advance, compression ratio, boost, intake temperature, speed and fuel move the margin. It does not set a knock limit or stop any setting. The end gas starts at the intake temperature without residual gas or wall heating, so absolute values read low, and the single-zone pressure trace has no cycle-to-cycle variation. On the Inline-4 at full throttle and 1,500 rpm the integral is about 1.06; at 6,000 rpm it is 0.16.
+The indicator shows which way spark advance, compression ratio, boost, intake temperature, speed and fuel move the margin. It does not set a knock limit or stop any setting. The end gas starts at the intake temperature without residual gas or wall heating, and how far that and the adiabatic core shift absolute values is unquantified. The single-zone pressure trace has no cycle-to-cycle variation. On the Inline-4 at full throttle and 1,500 rpm the integral is about 1.04; at 6,000 rpm it is 0.16.
 
 ### Reciprocating balance
 

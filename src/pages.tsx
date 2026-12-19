@@ -836,8 +836,19 @@ function lessons({ m, p, f }: Props): Lesson[] {
       [
         "Work and efficiency",
         "ΔU = Q − ∫p dV     W = ∮p dV",
-        "The enclosed loop area measures indicated work. Friction reduces useful shaft power. Charge mass uses an empirical filling curve, and heat retention is prescribed. This single-zone model excludes knock and detailed valve flow.",
+        "The enclosed loop area measures indicated work. Friction reduces useful shaft power. Charge mass uses an empirical filling curve, and heat retention is prescribed. This single-zone model excludes detailed valve flow and has no flame front; the knock indicator follows the unburned charge on its own.",
       ],
+      ...(f.r.knock
+        ? [
+            [
+              "Knock indicator, uncalibrated",
+              "Tᵤ = T₀ (p/p₀)^0.23     I = Σ Δt / τ(p, Tᵤ, ON)",
+              "The unburned charge is compressed adiabatically from the intake state. Its ignition delay τ is the Douaud–Eyzat correlation that the iso-octane knock bench checks against six published cycles. At I = 1, here " +
+                fmt(100 * f.r.knock.integral, 0) +
+                "%, the model's end gas would autoignite before the flame arrives. It shows which way spark advance, compression, boost, intake heat, speed and fuel move the margin. It is not calibrated against engines and sets no knock limit.",
+            ] as Lesson,
+          ]
+        : []),
       power,
       ...(k === "prop" ? [propLesson] : [common]),
       ...wall,

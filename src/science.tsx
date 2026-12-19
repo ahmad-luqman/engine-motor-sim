@@ -683,7 +683,8 @@ export function Maps({
   if (knock)
     values.push([
       "Knock",
-      fmt(100 * knock.integral, 0) + "%",
+      // Past the threshold the integral has no further meaning.
+      knock.integral >= 1 ? "100%+" : fmt(100 * knock.integral, 0) + "%",
       knock.integral >= 1 ? hot : knock.integral >= 0.7 ? "#ffc24d" : "#9fd9b5",
     ]);
   return (
@@ -724,7 +725,7 @@ export function Maps({
               key={label}
               title={
                 label === "Knock"
-                  ? "End-gas autoignition integral, uncalibrated. At 100% the model's unburned charge would ignite before the flame reaches it."
+                  ? "End-gas autoignition integral, uncalibrated. At 100% the model's unburned charge would ignite before the flame reaches it. Open Physics for the model."
                   : undefined
               }
             >

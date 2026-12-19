@@ -28,6 +28,19 @@ await withChrome(async (browser, base) => {
   const text = async (s: string) => page.locator(s).first().innerText();
   const exact = (label: string) =>
     page.getByText(label, { exact: true }).first().click();
+  // The stage reports the uncalibrated knock indicator for spark ignition
+  // only, capped once the end gas would autoignite.
+  const probe = page.locator(".liveProbe");
+  await page.goto(base + "#i4?v=1&d=1&throttle=100&boost=1&rpm=1500");
+  await probe.getByText("Knock").waitFor();
+  assert.match(await probe.innerText(), /Knock\s+100%\+/);
+  await page.goto(base + "#d4");
+  await probe.getByText("Exhaust").waitFor();
+  assert.doesNotMatch(await probe.innerText(), /Knock/);
+  await page.goto(base);
+  await page.reload();
+  await probe.getByText("Knock").waitFor();
+  assert.match(await probe.innerText(), /Knock\s+\d+%/);
   const capturePNG = async () => {
     const [dl] = await Promise.all([
       page.waitForEvent("download"),
