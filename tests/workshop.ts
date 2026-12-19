@@ -249,6 +249,12 @@ await withChrome(async (browser, base) => {
       "Fit the 400 µF capacitor",
       /Not quite\..*89\.8° to 37\.0°.*falls from 11\.13 to 8\.60 N·m/s,
     ],
+    [
+      "wind-turbine",
+      "Thrust alone",
+      "Raise axial induction to 0.45",
+      /Yes\..*344\.6 to 385\.8 kN.*falls from 2,078 to 1,910 kW/s,
+    ],
   ] as const;
   for (const [id, guess, run, verdict] of lessons) {
     await page.goto(base + "#lab/" + id + "?v=1");

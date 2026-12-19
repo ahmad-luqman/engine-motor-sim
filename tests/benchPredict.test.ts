@@ -17,6 +17,7 @@ test("bench predictions give the solver's answer at the defaults", () => {
     "hydraulic-ram",
     "marine-propeller-load",
     "propeller-stand",
+    "wind-turbine",
   ]);
   const prop = answer("propeller-stand");
   assert.equal(prop.id, "both-fall");
@@ -40,6 +41,22 @@ test("bench predictions give the solver's answer at the defaults", () => {
     motor.explain,
     /10\.09 to 12\.95 A.*falls from 11\.13 to 8\.60 N·m/,
   );
+  const wind = answer("wind-turbine");
+  assert.equal(wind.id, "thrust");
+  assert.match(
+    wind.explain,
+    /344\.6 to 385\.8 kN.*falls from 2,078 to 1,910 kW/,
+  );
+});
+
+test("starting from lower induction can increase both disk power and thrust", () => {
+  const wind = answer("wind-turbine", { induction: 0.2 });
+  assert.equal(wind.id, "both");
+  assert.match(wind.explain, /rises from 1,796 to 1,910 kW/);
+  const b = benches.find((x) => x.id === "wind-turbine")!;
+  const p = benchDefaults(b);
+  assert.match(b.predict!.unready!({ ...p, mode: 1 })!, /Set by hand/);
+  assert.match(b.predict!.unready!({ ...p, induction: 0.45 })!, /maximum/);
 });
 
 test("a larger start capacitor can also raise torque or leave it close", () => {

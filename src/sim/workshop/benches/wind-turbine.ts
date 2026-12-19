@@ -5,6 +5,7 @@ import {
   choice,
   control,
   near,
+  reading,
   type Bench,
   type Params,
   type Shape,
@@ -534,5 +535,56 @@ export const windTurbine: Bench = {
         `At the best tip-speed ratio the rating is reached at ${knee.toFixed(2)} m/s. ${kW(below.power_W)} kW at 80% of that speed, ${kW(above.power_W)} kW at 150%. Ct falls from ${below.disk.ct.toFixed(3)} to ${above.disk.ct.toFixed(3)}.`,
       ),
     ];
+  },
+  predict: {
+    question:
+      "Keep the upstream wind speed fixed and raise axial induction to 0.45. What increases at the ideal disk?",
+    choices: [
+      { id: "both", label: "Both thrust and disk power" },
+      { id: "power", label: "Disk power alone" },
+      { id: "thrust", label: "Thrust alone" },
+    ],
+    test: {
+      label: "Raise axial induction to 0.45",
+      apply: (p) => ({ ...p, induction: 0.45 }),
+    },
+    unready(p) {
+      if (p.mode !== 0)
+        return "The rotor curve controls induction. Choose Set by hand to try a prediction.";
+      if (p.induction >= 0.45)
+        return "Axial induction is already at its maximum. Lower it to try a prediction.";
+    },
+    answer(before, after) {
+      const read = (p: Params) => {
+        const out = windTurbine.solve(p);
+        return {
+          speed: reading(out, "Wind at the rotor"),
+          thrust: reading(out, "Thrust"),
+          power: reading(out, "Disk power"),
+        };
+      };
+      const a = read(before),
+        b = read(after);
+      const samePower = near(a.power, b.power),
+        powerRises = !samePower && b.power > a.power;
+      const id = !powerRises
+        ? "thrust"
+        : b.thrust > a.thrust
+          ? "both"
+          : "power";
+      // Keep small changes visible even at the lowest wind speed.
+      const show = (v: number) =>
+        v.toLocaleString("en-US", { maximumSignificantDigits: 4 });
+      return {
+        id,
+        explain: [
+          `Thrust goes from ${show(a.thrust)} to ${show(b.thrust)} kN as the wind at the disk slows from ${a.speed.toFixed(2)} to ${b.speed.toFixed(2)} m/s.`,
+          "Disk power is thrust times the wind speed through the disk.",
+          samePower
+            ? `The changes cancel and power stays at ${show(b.power)} kW.`
+            : `Power ${powerRises ? "rises" : "falls"} from ${show(a.power)} to ${show(b.power)} kW because the ${powerRises ? "gain in thrust" : "drop in speed"} has the larger effect.`,
+        ].join(" "),
+      };
+    },
   },
 };

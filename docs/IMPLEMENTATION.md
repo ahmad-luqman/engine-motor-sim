@@ -152,6 +152,7 @@ A bench can declare a `predict` field: a question, choices, a test that changes 
 | Marine propeller load | Does the cubic law hold with a 15 kN tow? | Tow 0 → 15 kN | It predicts too little: 18.7 kW against 30.8 kW at half shaft speed |
 | Hydraulic ram | Does a longer drive pipe deliver more water per minute? | Length 12 → 24 m | Delivery stays at 6.95 L/min as each beat delivers twice as much water at half the beat rate |
 | Capacitor-start induction motor | Does a bigger capacitor increase starting torque? | Capacitance 120 → 400 µF | Auxiliary current rises from 10.09 to 12.95 A, but its phase lead shrinks and torque falls from 11.13 to 8.60 N·m |
+| Horizontal-axis wind turbine | Do thrust and disk power rise together? | Axial induction 0.33 → 0.45 | Thrust rises from 344.6 to 385.8 kN as the air slows at the disk. Power falls from 2,078 to 1,910 kW |
 
 [`benchPredict.test.ts`](../tests/benchPredict.test.ts) checks these answers and runs each prediction at every control's limits. The [Workshop browser test](../tests/workshop.ts) answers each question and checks that the verdict survives a reset and a visit to the Physics tab.
 
